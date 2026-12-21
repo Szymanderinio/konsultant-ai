@@ -23,7 +23,7 @@ services:
       retries: 12
 
   redis:
-    image: redis:8.12
+    image: redis:8.12.2
     ports:
       - "127.0.0.1:56379:6379"
     mem_limit: 256m
@@ -34,7 +34,7 @@ services:
       retries: 12
 
   postgres:
-    image: postgres:18
+    image: postgres:18.7
     environment:
       POSTGRES_USER: konsultant
       POSTGRES_PASSWORD: konsultant  # local only; never reused outside this compose file

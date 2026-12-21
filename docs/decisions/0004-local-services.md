@@ -16,7 +16,7 @@ collisions.
 
 `compose.yaml` runs Qdrant, Redis and Postgres for development and the integration tests:
 
-- tags pinned: `qdrant/qdrant:v1.20.2`, `redis:8.12`, `postgres:18` (pulled and run on 2026-12-21);
+- tags pinned to a patch version: `qdrant/qdrant:v1.20.2`, `redis:8.12.2`, `postgres:18.7` (pulled and run on 2026-12-21; the floating `redis:8.12` and `postgres:18` had the same image ids);
 - ports bound to `127.0.0.1` only, on non-default host ports: Qdrant 56333, Redis 56379,
   Postgres 55433;
 - memory limits: Qdrant 1 GB, Postgres 512 MB, Redis 256 MB (idle use measured with `docker stats`:
