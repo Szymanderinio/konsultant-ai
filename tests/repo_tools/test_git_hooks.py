@@ -24,6 +24,8 @@ FAKE_HF = "hf" + "_" + "A" * 34
         "fix: cancel probes when the client disconnects",
         "feat(api)!: drop the v0 health route\n\nBREAKING CHANGE: use /health/ready",
         "Merge branch 'feat/rag'",
+        'Revert "feat: add config"\n\nThis reverts commit abc.',
+        "fixup! feat(health): readiness",
         "docs: decisions log\n\n# Please enter the commit message (git comment)",
     ],
 )
@@ -155,4 +157,28 @@ def test_verbose_commit_with_polish_text_in_the_diff_passes(repo: Path) -> None:
     run = subprocess.run(
         ["git", "-C", str(repo), "commit", "-v"], capture_output=True, text=True, env=env
     )
+    assert run.returncode == 0, run.stderr
+
+
+def test_env_file_is_refused_end_to_end(repo: Path) -> None:
+    _ = (repo / ".env").write_text("X=1\n")
+    _ = git(repo, "add", "-f", ".env")
+    blocked = git(repo, "commit", "-m", "feat: add env")
+    assert blocked.returncode != 0
+    assert ".env: secrets" in blocked.stderr
+
+
+def test_file_over_1_mb_is_refused_end_to_end(repo: Path) -> None:
+    _ = (repo / "big.bin").write_bytes(b"0" * 1_500_000)
+    _ = git(repo, "add", "big.bin")
+    blocked = git(repo, "commit", "-m", "feat: add big")
+    assert blocked.returncode != 0
+    assert "1 MB" in blocked.stderr
+
+
+def test_git_revert_passes_end_to_end(repo: Path) -> None:
+    _ = (repo / "a.py").write_text("A = 1\n")
+    _ = git(repo, "add", "a.py")
+    assert git(repo, "commit", "-m", "feat: add a").returncode == 0
+    run = git(repo, "revert", "--no-edit", "HEAD")
     assert run.returncode == 0, run.stderr
