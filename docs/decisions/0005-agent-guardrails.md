@@ -57,10 +57,11 @@ The bash hook stops mistakes, not an adversary. Known misses, by design:
 
 False alarms it keeps on purpose: a heredoc fed to `python3 -` that mentions `.env` (the guard cannot
 tell code from a string; try the guard through pytest), `git -c core.hooksPath=...` with any value,
+`git config core.hooksPath ./.githooks` (only the exact value `.githooks` is allowed),
 and any `.env.*` name but `.env.example`, which matches `.gitignore`.
 
 `test_known_misses_listed_in_decision_0005` pins this list, so it stays true when the guard changes.
 
 The git hooks are the second line for what matters most (secrets, attribution), and the key's
-spending limit is the last. Two independent reviews on 2026-12-21 found 15 and 14 issues; each
-bypass and false alarm they proved is now a test case.
+spending limit is the last. Three independent reviews on 2026-12-21 found 15, 14 and 10 issues;
+each bypass and false alarm they proved is now a test case.

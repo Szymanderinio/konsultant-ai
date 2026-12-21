@@ -1,9 +1,9 @@
 # konsultant-ai
 
 A first-line customer-service assistant for motor insurance, in Polish, built milestone by milestone.
-Its goal: answer questions about OC, AC and assistance cover **only with a citation** from the
-insurer's public policy terms (OWU), and otherwise hand the case to a human consultant with a
-structured summary. Every claim about quality, cost and latency will be a number from a script in
+Its goal: answer questions about third-party liability (OC), own-damage (AC) and assistance cover
+**only with a citation** from the insurer's public general terms of insurance (OWU), and otherwise
+hand the case to a human consultant with a structured summary. Every claim about quality, cost and latency will be a number from a script in
 this repo.
 
 > **Status:** M0 (foundation) is built: the service skeleton with health checks, the quality gates and
@@ -22,9 +22,6 @@ $ docker compose stop redis && curl -s localhost:8000/health/ready   # HTTP 503,
  {"name":"redis","status":"down","latency_ms":5.5,"error":"ConnectionError"},
  {"name":"postgres","status":"ok","latency_ms":52.7,"error":null}]}
 
-# an agent tries to force-push behind a wrapper; the Bash hook refuses with exit 2:
-Blocked by tools/hooks/bash_guard.py: `timeout 60 git push --force origin main` rewrites or
-deletes pushed history; push a new commit instead.
 ```
 
 Captured on 2026-12-21 against `make up` (line breaks added in the JSON).
@@ -35,23 +32,10 @@ Captured on 2026-12-21 against `make up` (line breaks added in the JSON).
   hanging or failing service gives 503 with its name and the exception type, never its message (a
   driver error can carry a password). Liveness touches no dependency.
 - **Quality gates in one command.** `make ci`: lint, types with warnings as errors, layer contracts,
-  a docs check, an audit clock and 255 tests (plus 5 against the real services), each written to
+  a docs check, an audit clock and 278 tests (plus 5 against the real services), each written to
   fail on the bug it guards ([below](#how-it-is-kept-correct)).
 - **Guardrails for AI coding agents.** A Bash hook, git hooks and deny rules, tested on what they
   refuse and on what they must let through ([below](#built-with-ai-coding-agents-under-guardrails)).
-
-## What it will show
-
-- **No answer without a source.** 15 questions the policy terms do not answer measure hallucination;
-  the right answer to them is a hand-off.
-- **Polish in retrieval, measured.** BM25 with and without lemmatisation, sparse vectors from bge-m3,
-  dense models side by side, on questions with paragraph numbers and inflected forms.
-- **A hand-off a consultant can use.** A structured summary, scored on whether the consultant would
-  have to ask the customer again.
-- **Cost and latency next to quality.** Time to first token, p95 and cost per conversation in every
-  results table.
-- **Guardrails in Polish.** Presidio with Polish identifiers, prompt-injection classifiers tested on
-  Polish attacks (in questions and inside retrieved documents), content safety with Bielik Guard.
 
 ## Architecture
 
@@ -86,22 +70,24 @@ code goes.
 
 ## Results
 
-Filled in by the milestones in [`docs/spec.md`](docs/spec.md), each with its command and date.
+What the milestones in [`docs/spec.md`](docs/spec.md) will measure, each result with its command
+and date. Quality is always reported with time to first token, p95 latency and cost.
 
 | Question | Milestone | Result |
 |---|---|---|
-| Which embedding model and chunking work best on Polish policy terms? | M2 | not measured yet |
-| How much do hybrid search and a reranker add, and what do they cost in latency? | M3 | not measured yet |
-| How often does the assistant answer a question the terms do not cover? | M6 | not measured yet |
-| Which injection classifier works on Polish attacks? | M7 | not measured yet |
+| Which embedding model and chunking work best on Polish policy terms (paragraph numbers, inflected forms)? | M2 | not measured yet |
+| How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | not measured yet |
+| Does the hand-off summary spare the consultant a question back to the customer? | M5 | not measured yet |
+| How often does it answer one of 15 questions the terms do not cover? The right answer is a hand-off. | M6 | not measured yet |
+| Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
 
 ## How it is kept correct
 
 | Net | What it pins | Tests (2026-12-21) |
 |---|---|---|
-| Unit | readiness rules: deadlines (from settings), concurrency, cancellation, no error text leaks, HTTP codes, a dependency that answers "not ready", client cleanup | 19 |
-| Guardrails | the agent hook, git hooks, audit clock, docs check: refused and allowed cases | 236 |
+| Unit | readiness rules: deadlines (from settings), concurrency, cancellation, no error text leaks (logged server-side with credentials masked), HTTP codes, a dependency that answers "not ready", client cleanup | 21 |
+| Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 257 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop | 5 |
 
 Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`.
@@ -123,12 +109,13 @@ the hook and the deny rules are Claude Code features:
   results are measurements, tests with every change, async all the way, secrets stay in `.env`,
   and what to do when a guard says no.
 - **Guardrails that block, each tested:** a `PreToolUse` hook refuses staging everything, force
-  pushes, skipped or moved git hooks and reading `.env`, also behind a path, a wrapper, `bash -c`, a
-  pipe into a shell or a git option prefix. It asks before `runpodctl` starts paid GPU time and before
-  git commands that throw away work (`reset --hard`, `restore`, `checkout -- .`, `clean -f`). Git hooks refuse secrets, big files and AI attribution
-  lines. The bypasses and false alarms found by two independent reviews are
-  tests now; what the guards still miss is
-  listed in [decision 0005](docs/decisions/0005-agent-guardrails.md).
+  pushes, skipped or moved git hooks and reading `.env`, also behind a path, a wrapper, `bash -c` or
+  a git option prefix. It asks before paid GPU time and before git commands that throw work away.
+  Git hooks refuse secrets, big files and AI attribution lines. Every bypass and false alarm found
+  by three independent reviews is a test case; what the guard still misses is listed, and pinned by
+  a test, in [decision 0005](docs/decisions/0005-agent-guardrails.md). Example:
+  `timeout 60 git push --force origin main` → exit 2, "rewrites or deletes pushed history; push a
+  new commit instead".
 - **Decisions with evidence:** [`docs/decisions/`](docs/decisions/README.md), one record per choice,
   with what was measured or read.
 - **A periodic audit on a clock:** `make ci` fails after 20 commits without a new report in

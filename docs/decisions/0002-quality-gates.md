@@ -13,14 +13,15 @@ owner hit it in an earlier project: 26 of 139 end-to-end tests hung).
 
 ## Decision
 
-`make ci` must pass before every commit (by instruction: rule 9 of `CLAUDE.md`; GitHub Actions
-enforces it on every push and pull request), and it fails on:
+`make ci` must pass before every commit (locally by instruction: rule 9 of `CLAUDE.md`; the GitHub Actions
+workflow runs it on pushes to `main` and on pull requests once the repository is published), and it fails on:
 
 - ruff with `E, W, F, I, UP, B, SIM, RUF`, `ASYNC` (blocking calls in async code), `S` (bandit),
   `PT`, and complexity limits (`C901` 10, branches 12, statements 50);
 - `ruff format --check`;
 - basedpyright in `recommended` mode with `failOnWarnings = true`; `# type: ignore` is disabled, so a
-  deliberate exception is a named `# pyright: ignore[rule]`;
+  deliberate exception is a named `# pyright: ignore[rule]` with its reason; one rule is off,
+  `reportUnusedCallResult` (a discarded return value such as `write_text`'s byte count is not a bug);
 - import-linter layer contracts;
 - pytest with `filterwarnings = error`, `--strict-markers`, `--strict-config`;
 - the docs check and the audit clock ([0005](0005-agent-guardrails.md)).

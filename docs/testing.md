@@ -9,7 +9,8 @@ A test earns its place when it fails on a real bug and says which one. Coverage 
 - **Fails on the bug it guards.** When you add a test, break the code it protects for a moment and
   watch it fail (for example: put `str(exc)` back into the health report and see the leak test fail).
   The lines that most often survive: a setting passed through (a deadline), a status check
-  (`raise_for_status()`), a cleanup (`aclose()`).
+  (`raise_for_status()`), a cleanup (`aclose()`). An end-to-end test of a hook proves the hook ran
+  (`git revert --no-edit` never runs commit-msg).
 - **Names the rule in its name:** `test_hanging_probe_times_out_within_the_deadline_and_is_cancelled`.
 - **Uses fakes for rules, real services for wiring.** Unit tests prove the runner's rules with fake
   probes; integration tests prove that each real client keeps them (it answers, and it yields to the

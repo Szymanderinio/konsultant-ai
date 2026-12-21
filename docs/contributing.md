@@ -35,10 +35,15 @@ Copy `.env.example` to `.env` for the API keys. `.env` never leaves your machine
 | Layer | Where | What it stops |
 |---|---|---|
 | Claude Code deny rules | `.claude/settings.json` | the plain forms: `git add -A`, `push -f`, reading `.env` |
-| Bash hook | `tools/hooks/bash_guard.py` | the disguised forms (`git -C x add -A`, `bash -c "cat .env"`); asks before paid GPU time |
+| Bash hook | `tools/hooks/bash_guard.py` | the disguised forms (`git -C x add -A`, `bash -c "cat .env"`); asks before paid GPU time and before git commands that throw work away |
 | Git hooks | `.githooks/`, `tools/git_hooks/` | secrets and big files in commits; bad commit messages |
 | Lint | `pyproject.toml` | blocking calls in async code (ruff `ASYNC`), layer breaks (import-linter), type holes (basedpyright, warnings fail) |
 | Audit clock | `tools/audit_due.py` | more than 20 commits without a quality audit |
 | Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md`, incomplete decision records |
 
 Each guardrail has tests in `tests/repo_tools/`, including the commands it must let through.
+
+Two settings in `.claude/settings.json` are not guardrails: `attribution` set to empty strings
+stops Claude Code from adding its own co-author line to commits and pull requests, and
+`env.KIT_STACK` selects the owner's Claude Code plugin rules for Python and Docker (without that
+plugin it does nothing).
