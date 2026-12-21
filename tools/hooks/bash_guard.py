@@ -12,7 +12,8 @@ Reads one hook payload (JSON on stdin), splits the command into simple commands 
   (`runpodctl pod create|start`, `runpodctl serverless create` and the legacy `create|start pod`,
   all in the runpodctl docs/ folder, github.com/runpod/runpodctl, read 2026-12-21) and before git
   commands that throw away work: `reset --hard`, `clean -f`, `branch -D`, `stash drop|clear`,
-  `restore` of the working tree, `checkout -- | . | -f`, `switch -f|--discard-changes`.
+  `restore` of the working tree, `checkout -- | . | -f | <rev> <path> | --ours|--theirs`,
+  `switch -f|--discard-changes`.
 
 It resolves what a command really runs: a path (`/usr/bin/git`), wrappers with their options
 (`env -i`, `nice -n 5`, `timeout 60`, `uv run`), `sh -c` / `bash -lc` / `eval` bodies, `$(...)` and
@@ -123,6 +124,42 @@ def strip_heredocs(command: str) -> tuple[str, list[tuple[str, bool]]]:
     return "\n".join(kept), bodies
 
 
+def normalize(text: str) -> str:
+    """Drop `#` comments and backslash-newlines the way bash does, outside quotes.
+
+    shlex would start a comment at any `#` (`issue#12 && git add -A` hid the `git add`), and a
+    backslash-newline is deleted, not turned into a space (`git add -\\` + `A` is `git add -A`).
+    """
+    out: list[str] = []
+    quote = ""
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            if ch == "\\" and quote == '"' and i + 1 < len(text):
+                out.append(text[i : i + 2])
+                i += 2
+                continue
+            quote = "" if ch == quote else quote
+            out.append(ch)
+        elif ch == "\\" and i + 1 < len(text):
+            if text[i + 1] != "\n":  # backslash-newline joins the lines
+                out.append(text[i : i + 2])
+            i += 2
+            continue
+        elif ch in "'\"":
+            quote = ch
+            out.append(ch)
+        elif ch == "#" and (not out or out[-1][-1:] in " \t\n;&|()<>"):
+            while i < len(text) and text[i] != "\n":
+                i += 1
+            continue
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def substitutions(text: str) -> list[str]:
     return [m.group(1) or m.group(2) or "" for m in SUBSTITUTION.finditer(text)]
 
@@ -131,6 +168,7 @@ def split_argvs(command: str) -> list[list[str]]:
     """Split on shell operators outside quotes; a quoted `(` or `;` stays part of its word."""
     lexer = shlex.shlex(command.replace("\n", " ; "), posix=True, punctuation_chars=OPERATORS)
     lexer.whitespace_split = True
+    lexer.commenters = ""  # `normalize` already dropped the comments bash would drop
     argvs: list[list[str]] = [[]]
     for token in lexer:
         if token and set(token) <= set(OPERATORS):
@@ -303,6 +341,37 @@ def moves_hooks(args: list[str]) -> bool:
     return writes and (unset or positional[-1:] != [".githooks"])
 
 
+# Git options whose value is text (a message, a search pattern, a ref), never a file name.
+GIT_TEXT_OPTIONS = {
+    "-m", "--message", "-S", "-G", "--grep", "-e", "--regexp", "--author", "--committer",
+    "--format", "--pretty", "--date", "--trailer", "-c", "-C", "--fixup", "--squash",
+}  # fmt: skip
+
+
+def git_file_args(sub: str, args: list[str]) -> list[str]:
+    """Every git argument that may name a file: positionals, `-F x`, `--file=x`, `-Fx`."""
+    out: list[str] = []
+    skip = False
+    pattern_first = sub == "grep" and not {"-e", "-f", "--regexp", "--file"} & set(args)
+    for i, arg in enumerate(args):
+        if skip:
+            skip = False
+        elif arg == "--":
+            out += args[i + 1 :]
+            break
+        elif arg in GIT_TEXT_OPTIONS:
+            skip = True
+        elif arg.split("=", 1)[0] in GIT_TEXT_OPTIONS or arg[:2] in {"-m", "-S", "-G", "-e"}:
+            continue
+        elif pattern_first and not arg.startswith("-"):
+            pattern_first = False
+        else:
+            out.append(arg)
+            if re.fullmatch(r"-[A-Za-z].+", arg):  # a short option with its value attached
+                out.append(arg[2:])
+    return out
+
+
 def git_refusal(sub: str, args: list[str], global_opts: list[str]) -> str | None:
     if touches_hooks_path(global_opts) or any(is_prefix(a, "--no-verify", 8) for a in args):
         return HOOKS_REASON
@@ -314,10 +383,7 @@ def git_refusal(sub: str, args: list[str], global_opts: list[str]) -> str | None
         return "commits everything or skips hooks; stage named files, then `git commit -m`"
     if sub == "push" and pushes_destructively(args):
         return "rewrites or deletes pushed history; push a new commit instead"
-    _, _, operands = parse_options(sub, args)  # a commit message or a -S pattern is not a file
-    if sub == "grep" and not {"-e", "-f"} & set(args):
-        operands = operands[1:]
-    if sub not in GIT_NAMES_ONLY and any(is_secret(a) for a in operands):
+    if sub not in GIT_NAMES_ONLY and any(is_secret(a) for a in git_file_args(sub, args)):
         return SECRET_REASON
     return None
 
@@ -358,11 +424,20 @@ def greps_the_repo(argv: list[str]) -> bool:
     recursive = bool({"r", "R"} & short_flags(args)) or any(
         a in {"--recursive", "--dereference-recursive"} for a in args
     )
-    excluded = any(
-        a.startswith("--include") or (a.startswith("--exclude") and ".env" in a) for a in args
+    narrowed = any(
+        (a.startswith("--include=") and not fnmatch.fnmatchcase(".env", a.split("=", 1)[1]))
+        or (a.startswith("--exclude=") and fnmatch.fnmatchcase(".env", a.split("=", 1)[1]))
+        for a in args
     )
-    paths = [a for a in file_operands(argv) if not a.startswith("-")]
-    return recursive and not excluded and (not paths or any(whole_tree(a) for a in paths))
+    paths = [a for a in file_operands(argv) if not a.startswith("-")] or ["."]
+    return recursive and not narrowed and any(covers_project(a) for a in paths)
+
+
+def covers_project(path: str) -> bool:
+    """The path is the project root or a folder above it (where `.env` lives)."""
+    root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    target = os.path.realpath(os.path.expandvars(os.path.expanduser(path)))
+    return root == target or root.startswith(target.rstrip(os.sep) + os.sep)
 
 
 def refusal(argv: list[str]) -> str | None:
@@ -416,7 +491,8 @@ def destroys_work(sub: str, args: list[str]) -> bool:
             )
             return not staged_only
         case "checkout":
-            return "--" in args or forced or any(whole_tree(a) for a in positional)
+            overwrites = len(positional) >= 2 or has("--ours", 4) or has("--theirs", 4)
+            return "--" in args or forced or overwrites or any(whole_tree(a) for a in positional)
         case "switch":
             return forced or has("--discard-changes", 4)
         case _:
@@ -473,7 +549,7 @@ def check(command: str, depth: int = 0) -> tuple[str | None, list[str]]:
     if depth > MAX_DEPTH:
         return None, []
     text, bodies = strip_heredocs(command)
-    text = text.replace("\\\n", " ")  # a line continuation joins one command, not two
+    text = normalize(text)
     nested = substitutions(outside_single_quotes(text))
     nested += [s for body, quoted in bodies if not quoted for s in substitutions(body)]
     try:

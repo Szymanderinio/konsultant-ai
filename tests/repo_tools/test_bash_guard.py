@@ -14,7 +14,8 @@ import pytest
 
 from tools.hooks.bash_guard import decide
 
-GUARD = Path(__file__).resolve().parents[2] / "tools" / "hooks" / "bash_guard.py"
+ROOT = Path(__file__).resolve().parents[2]
+GUARD = ROOT / "tools" / "hooks" / "bash_guard.py"
 # Claude Code's own pattern for a multi-line commit message.
 HEREDOC_COMMIT = """git commit -m "$(cat <<'EOF'
 fix(guard): close bypasses
@@ -138,6 +139,24 @@ def guard(stdin: str) -> subprocess.CompletedProcess[str]:
         "git show HEAD:.env",
         "uv run --env-file .env env",
         "git config set core.hooksPath /dev/null",
+        # A `#` inside a word is not a comment; bash deletes backslash-newline without a space.
+        "echo issue#12 && git add -A",
+        "curl -s localhost:8000/docs#/health && git push -f origin main",
+        "git add -\\\nA",
+        # A .env named as the value of a git option that takes a file.
+        "git add --pathspec-from-file=.env",
+        "git diff --output=.env",
+        "git commit -F .env",
+        "git commit -F.env",
+        "git commit --template=.env",
+        "git grep -f .env x",
+        "git config --file=.env --list",
+        # A recursive grep that reaches the project root by another spelling.
+        "grep -rn KEY ..",
+        f"grep -rn KEY {ROOT}",
+        'grep -rn KEY "$PWD"',
+        "grep -rn --include='.env*' KEY .",
+        "grep -rn --include='*' KEY .",
     ],
 )
 def test_refuses(command: str) -> None:
@@ -206,6 +225,9 @@ def test_refuses(command: str) -> None:
         "grep -rn KEY src tests",
         'grep -rn ".env" --include=*.py .',
         "git log --all --oneline -- .env",
+        'echo "a" # x; git add -A',
+        "grep -r foo *",
+        "git commit -mrefuse-cat-.env",
         "git checkout feat/x",
         "git restore --staged tools/hooks/bash_guard.py",
         "git switch -c feat/m1",
@@ -271,6 +293,8 @@ def test_asks_before_paid_gpu_time_behind_a_path_or_wrapper(command: str) -> Non
         "git branch -df x",
         "git branch --delete --force x",
         "bash -c 'git reset --hard'",
+        "git checkout HEAD src/konsultant_ai/config.py",
+        "git checkout --theirs docs/spec.md",
     ],
 )
 def test_asks_before_destroying_uncommitted_work(command: str) -> None:
