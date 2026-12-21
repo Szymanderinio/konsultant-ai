@@ -13,7 +13,8 @@ owner hit it in an earlier project: 26 of 139 end-to-end tests hung).
 
 ## Decision
 
-`make ci` must pass before every commit, and it fails on:
+`make ci` must pass before every commit (by instruction: rule 9 of `CLAUDE.md`; GitHub Actions
+enforces it on every push and pull request), and it fails on:
 
 - ruff with `E, W, F, I, UP, B, SIM, RUF`, `ASYNC` (blocking calls in async code), `S` (bandit),
   `PT`, and complexity limits (`C901` 10, branches 12, statements 50);

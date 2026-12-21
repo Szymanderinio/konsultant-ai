@@ -25,7 +25,8 @@ review: it reads what is there, not what was meant.
 5. **Secrets and data:** no secret in history:
    `git log -p --all | uv run python -c "import sys; from tools.git_hooks.pre_commit import text_problems; print(text_problems(sys.stdin.read()))"`
    prints `[]`. Errors that leave the process carry no message text; raw data stays out of git.
-6. **Docs truth:** every number in README and `docs/` has a command and a date; `docs/status.md`
+6. **Docs truth:** every number in README and `docs/` has a command and a date; every claim about
+   what a guard does names the cases, and each case is a test; `docs/status.md`
    matches the code; `CLAUDE.md` rules still describe how work is done; module docstrings match.
 7. **Decisions:** choices made since the last audit have a record; `Proposed` records older than a
    week are raised with the user.

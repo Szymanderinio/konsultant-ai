@@ -17,6 +17,9 @@ data/raw/
 data/converted/
 data/cache/
 
+# Throwaway scripts and notes (CLAUDE.md, rule 11)
+scratch/
+
 # Local tooling
 .DS_Store
 .idea/

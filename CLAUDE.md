@@ -27,6 +27,7 @@ Where things are, one place each:
 5. **Async all the way.** Request paths are `async def` with async clients. A blocking call goes
    through `asyncio.to_thread`. Every external call has a deadline (`asyncio.timeout`).
 6. **Secrets stay in `.env`.** Never read, print or copy `.env`; the names are in `.env.example`.
+   Code gets a key only as a `SecretStr` field of `Settings` (`src/konsultant_ai/config.py`).
    Errors that leave the process carry the exception type, not its message.
 7. **Paid runs need a yes.** GPU time, Batch API jobs and evaluation runs over ~1 USD start only after
    the user approved a written cost estimate.
@@ -40,6 +41,10 @@ Where things are, one place each:
    never bypass either.
 10. **Learn once.** A mistake goes to `docs/lessons.md`. The second time, it becomes a test, a hook or a
     rule here (the `wrapup` skill).
+11. **A guard said no:** if the command was wrong, fix the command. If a guard refused legitimate
+    work, stop, tell the user, and add the command to the guard's allowed tests; never rephrase a
+    command to get past a guard. Throwaway scripts go to `scratch/` (ignored), not `experiments/`,
+    which is type-checked and committed.
 
 ## Layout
 
@@ -77,4 +82,6 @@ contract in `pyproject.toml` in the same commit.
   other projects on the owner's machine).
 - The Qdrant image has no curl: its healthcheck speaks HTTP over bash `/dev/tcp`.
 - `pytest` deselects `integration` by default; `filterwarnings = error` turns any warning into a failure.
+- Search with `rg` or `git grep`: they skip ignored files. `grep -r` over the repo also reads `.env`,
+  and the Bash hook refuses it.
 - Language: everything in the repo in English; the user is answered in Polish.

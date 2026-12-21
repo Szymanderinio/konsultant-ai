@@ -11,6 +11,35 @@ this repo.
 > next milestones; the results table below stays empty until they are measured.
 > Progress: [`docs/status.md`](docs/status.md).
 
+```console
+$ curl -s localhost:8000/health/ready            # all three services up: HTTP 200
+{"status":"ok","probes":[{"name":"qdrant","status":"ok","latency_ms":21.7,"error":null},
+ {"name":"redis","status":"ok","latency_ms":21.5,"error":null},
+ {"name":"postgres","status":"ok","latency_ms":27.8,"error":null}]}
+
+$ docker compose stop redis && curl -s localhost:8000/health/ready   # HTTP 503, the cause named
+{"status":"degraded","probes":[{"name":"qdrant","status":"ok","latency_ms":31.3,"error":null},
+ {"name":"redis","status":"down","latency_ms":5.5,"error":"ConnectionError"},
+ {"name":"postgres","status":"ok","latency_ms":52.7,"error":null}]}
+
+# an agent tries to force-push behind a wrapper; the Bash hook refuses with exit 2:
+Blocked by tools/hooks/bash_guard.py: `timeout 60 git push --force origin main` rewrites or
+deletes pushed history; push a new commit instead.
+```
+
+Captured on 2026-12-21 against `make up` (line breaks added in the JSON).
+
+## In it today
+
+- **Readiness that cannot hang.** Each dependency probe runs concurrently under its own deadline; a
+  hanging or failing service gives 503 with its name and the exception type, never its message (a
+  driver error can carry a password). Liveness touches no dependency.
+- **Quality gates in one command.** `make ci`: lint, types with warnings as errors, layer contracts,
+  a docs check, an audit clock and 255 tests (plus 5 against the real services), each written to
+  fail on the bug it guards ([below](#how-it-is-kept-correct)).
+- **Guardrails for AI coding agents.** A Bash hook, git hooks and deny rules, tested on what they
+  refuse and on what they must let through ([below](#built-with-ai-coding-agents-under-guardrails)).
+
 ## What it will show
 
 - **No answer without a source.** 15 questions the policy terms do not answer measure hallucination;
@@ -26,18 +55,20 @@ this repo.
 
 ## Architecture
 
-The target design; dashed boxes are planned, solid ones are built.
+The target design; dashed boxes and arrows are planned, solid ones are built.
 
 ```mermaid
 flowchart LR
   subgraph ingest [Ingest, offline]
-    PDF[OWU PDFs] --> DOC[Docling] --> CH[3 chunkers] --> IDX[(Qdrant<br/>dense + sparse)]
+    PDF[OWU PDFs] -.-> DOC[Docling] -.-> CH[3 chunkers] -.-> IDX[(Qdrant<br/>dense + sparse)]
   end
-  Q[customer question] --> G[guardrails<br/>PII · injection · safety] --> A[LangGraph agent]
-  A --> R[hybrid search<br/>+ reranker] --> IDX
-  A --> L[LiteLLM<br/>Claude · Bielik] --> ANS[answer with citation<br/>or hand-off]
-  A --> T[Langfuse traces]
+  Q[customer question] -.-> G[guardrails<br/>PII · injection · safety] -.-> A[LangGraph agent]
+  A -.-> R[hybrid search<br/>+ reranker] -.-> IDX
+  A -.-> L[LiteLLM<br/>Claude · Bielik] -.-> ANS[answer with citation<br/>or hand-off]
+  A -.-> T[Langfuse traces]
   API[FastAPI app] --> H[readiness probes] --> IDX
+  H --> RD[(Redis)]
+  H --> PG[(Postgres)]
   classDef planned stroke-dasharray: 5 5
   class PDF,DOC,CH,Q,G,A,R,L,ANS,T planned
 ```
@@ -70,7 +101,7 @@ Filled in by the milestones in [`docs/spec.md`](docs/spec.md), each with its com
 | Net | What it pins | Tests (2026-12-21) |
 |---|---|---|
 | Unit | readiness rules: deadlines (from settings), concurrency, cancellation, no error text leaks, HTTP codes, a dependency that answers "not ready", client cleanup | 19 |
-| Guardrails | the agent hook, git hooks, audit clock, docs check: refused and allowed cases | 183 |
+| Guardrails | the agent hook, git hooks, audit clock, docs check: refused and allowed cases | 236 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop | 5 |
 
 Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`.
@@ -88,13 +119,15 @@ Counted with `uv run pytest --collect-only -q -m "integration or not integration
 The repository is set up for Claude Code; other agents get the same map through `AGENTS.md`, while
 the hook and the deny rules are Claude Code features:
 
-- [`CLAUDE.md`](CLAUDE.md): a map under 100 lines (checked) with ten rules: spec first, never guess,
-  results are measurements, tests with every change, async all the way, secrets stay in `.env`.
+- [`CLAUDE.md`](CLAUDE.md): a map under 100 lines (checked) with eleven rules: spec first, never guess,
+  results are measurements, tests with every change, async all the way, secrets stay in `.env`,
+  and what to do when a guard says no.
 - **Guardrails that block, each tested:** a `PreToolUse` hook refuses staging everything, force
   pushes, skipped or moved git hooks and reading `.env`, also behind a path, a wrapper, `bash -c`, a
   pipe into a shell or a git option prefix. It asks before `runpodctl` starts paid GPU time and before
-  git commands that destroy uncommitted work. Git hooks refuse secrets, big files and AI attribution
-  lines. The bypasses found by an independent review are tests now; what the guards still miss is
+  git commands that throw away work (`reset --hard`, `restore`, `checkout -- .`, `clean -f`). Git hooks refuse secrets, big files and AI attribution
+  lines. The bypasses and false alarms found by two independent reviews are
+  tests now; what the guards still miss is
   listed in [decision 0005](docs/decisions/0005-agent-guardrails.md).
 - **Decisions with evidence:** [`docs/decisions/`](docs/decisions/README.md), one record per choice,
   with what was measured or read.
@@ -106,7 +139,7 @@ the hook and the deny rules are Claude Code features:
 ## Tech
 
 Python 3.13 · FastAPI · Pydantic 2 · httpx · redis-py · psycopg 3 · uv · ruff · basedpyright ·
-import-linter · pytest — Qdrant 1.20 · Redis 8.12 · Postgres 18 in Docker Compose · GitHub Actions.
+import-linter · pytest — Qdrant 1.20.2 · Redis 8.12.2 · Postgres 18.7 in Docker Compose · GitHub Actions.
 Planned: Docling, sentence-transformers, LangGraph, LiteLLM, Langfuse, Presidio, vLLM.
 
 ## Run it
@@ -132,3 +165,10 @@ Copy `.env.example` to `.env` for API keys; it says which milestone needs which 
 - [`docs/spec.md`](docs/spec.md): the product, the non-goals and each milestone's acceptance criteria.
 - [`docs/status.md`](docs/status.md): what is done, with the evidence.
 - [`docs/contributing.md`](docs/contributing.md): the workflow and every guardrail in one table.
+
+## Data
+
+The policy terms (OWU) are public documents of their insurers, not part of this project. They are
+never committed: `data/raw/` is ignored and refused by the pre-commit hook. From M1 the repo keeps
+each document's URL and SHA-256 in `data/sources.toml`, with a download script. Customer data in
+tests is synthetic.
