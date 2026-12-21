@@ -1,9 +1,12 @@
 """The two health endpoints over HTTP: liveness never touches a dependency, readiness does."""
 
+import asyncio
+import time
 from typing import final
 
 import httpx
 import pytest
+import redis.asyncio as aioredis
 
 from konsultant_ai.api.app import create_app
 from konsultant_ai.config import Settings
@@ -68,3 +71,58 @@ async def test_health_responses_are_not_cached(path: str) -> None:
         resp = await client.get(path)
 
     assert resp.headers["cache-control"] == "no-store"
+
+
+@final
+class HangingProbe:
+    name: str = "qdrant"
+
+    async def check(self) -> None:
+        await asyncio.sleep(60)
+
+
+async def test_readiness_deadline_comes_from_settings() -> None:
+    app = create_app(Settings(probe_timeout_s=0.1), probes=[HangingProbe()])
+    transport = httpx.ASGITransport(app=app)
+    start = time.perf_counter()
+
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get("/health/ready")
+
+    assert time.perf_counter() - start < 1.0
+    assert resp.status_code == 503
+    assert HealthReport.model_validate_json(resp.content).probes[0].status == "timeout"
+
+
+async def test_readiness_without_probes_is_503_not_a_crash() -> None:
+    async with client_for() as client:
+        resp = await client.get("/health/ready")
+
+    assert resp.status_code == 503
+    assert HealthReport.model_validate_json(resp.content).status == "degraded"
+
+
+@final
+class FakeRedis:
+    def __init__(self) -> None:
+        self.closed: bool = False
+
+    async def aclose(self) -> None:
+        self.closed = True
+
+
+async def test_lifespan_closes_the_redis_client_on_shutdown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeRedis()
+
+    def from_url(*_args: object, **_kwargs: object) -> FakeRedis:
+        return fake
+
+    monkeypatch.setattr(aioredis.Redis, "from_url", from_url)
+    app = create_app(Settings())
+
+    async with app.router.lifespan_context(app):
+        assert not fake.closed
+
+    assert fake.closed

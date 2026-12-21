@@ -24,7 +24,12 @@ def build_health_router(probes: Callable[[], Sequence[Probe]], timeout_s: float)
 
     @router.get("/ready", responses={503: {"model": HealthReport}})
     async def ready(response: Response) -> HealthReport:
-        report = await run_probes(probes(), timeout_s)
+        current = probes()
+        # No probes yet (the lifespan has not started) means not ready, not a server error.
+        if current:
+            report = await run_probes(current, timeout_s)
+        else:
+            report = HealthReport(status="degraded", probes=[])
         response.headers["Cache-Control"] = "no-store"
         if report.status != "ok":
             response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
