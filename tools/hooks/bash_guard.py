@@ -9,9 +9,10 @@ Reads one hook payload (JSON on stdin), splits the command into simple commands 
   in `-c`, `--config-env`, `git config` or a `GIT_CONFIG_*` variable) and reading a secrets file
   (`.env`, `.env.*` other than `.env.example`, also as a glob, a redirect or inside inline code);
 - asks the user first (exit 0 with `permissionDecision: "ask"`) before paid GPU time
-  (`runpodctl pod create|start`, `runpodctl serverless create`: the commands in the runpodctl
-  README, github.com/runpod/runpodctl, read 2026-12-21) and before git commands that destroy
-  uncommitted work (`reset --hard`, `clean -f`, `branch -D`, `stash drop|clear`).
+  (`runpodctl pod create|start`, `runpodctl serverless create` and the legacy `create|start pod`,
+  all in the runpodctl docs/ folder, github.com/runpod/runpodctl, read 2026-12-21) and before git
+  commands that throw away work: `reset --hard`, `clean -f`, `branch -D`, `stash drop|clear`,
+  `restore` of the working tree, `checkout -- | . | -f`, `switch -f|--discard-changes`.
 
 It resolves what a command really runs: a path (`/usr/bin/git`), wrappers with their options
 (`env -i`, `nice -n 5`, `timeout 60`, `uv run`), `sh -c` / `bash -lc` / `eval` bodies, `$(...)` and
@@ -39,7 +40,8 @@ HEREDOC = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
 ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 DURATION = re.compile(r"[\d.]+[smhd]?")
 SECRET_FILE = re.compile(r"(^|/)\.env(\.(?!example$)[^/\s]+)?$")
-SECRET_IN_CODE = re.compile(r"\.env(?![.\w]*example)\b")
+# `(?<!\w)`: `process.env` and `os.environ` are not a file.
+SECRET_IN_CODE = re.compile(r"(?<!\w)\.env(?![.\w]*example)\b")
 INTERPRETER = re.compile(r"python[\d.]*|node|ruby|perl|deno|bun")
 SHELL_CODE_FLAG = re.compile(r"-[A-Za-z]*c[A-Za-z]*")
 
@@ -51,9 +53,9 @@ KEYWORDS = {"{", "}", "!", "if", "then", "else", "elif", "do", "while", "until"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 DECLARE = {"export", "declare", "typeset", "local", "readonly"}
 # These take a file name but never print its content; `cp` writes to its last argument.
-NAMES_ONLY = {"ls", "test", "[", "touch", "stat", "file", "rm", "chmod", "echo", "printf"}
+NAMES_ONLY = {"ls", "test", "[", "[[", "touch", "stat", "file", "rm", "chmod", "echo", "printf"}
 PATTERN_FIRST = {"grep", "egrep", "fgrep", "rg", "sed", "awk"}
-GIT_NAMES_ONLY = {"check-ignore", "status", "ls-files", "rm"}
+GIT_NAMES_ONLY = {"check-ignore", "status", "ls-files", "rm", "log"}
 KNOWN = {"git", "runpodctl", "eval", "cat"} | WRAPPERS | SHELLS | PATTERN_FIRST | DECLARE
 # The runpodctl docs/ folder lists both the current and the legacy (`create pod`) forms.
 PAID_RUNPOD = {
@@ -67,6 +69,9 @@ VALUE_OPTIONS: dict[str, tuple[set[str], set[str]]] = {
                               "--trailer", "--cleanup"}),
     "add": (set[str](), {"--chmod", "--pathspec-from-file"}),
     "push": (set("o"), {"--push-option", "--repo", "--receive-pack", "--exec"}),
+    "checkout": (set("bB"), {"--orphan"}),
+    "log": (set("SG"), {"--grep", "--author", "--committer", "--format", "--pretty"}),
+    "grep": (set("ef"), set[str]()),
 }  # fmt: skip
 MAX_DEPTH = 5
 
@@ -141,7 +146,9 @@ def is_known(token: str) -> bool:
 
 
 def after_wrapper(rest: list[str], assignments: list[str]) -> list[str]:
-    """What a wrapper runs: the first known program, else the first plain word after options."""
+    """What a wrapper runs: the first known program, else the first plain word after options.
+
+    The wrapper's own arguments go to `assignments` too, so `uv run --env-file .env` is checked."""
     start = next((i for i, t in enumerate(rest) if is_known(t)), None)
     if start is None:
         start = next(
@@ -152,12 +159,12 @@ def after_wrapper(rest: list[str], assignments: list[str]) -> list[str]:
             ),
             len(rest),
         )
-    assignments.extend(t for t in rest[:start] if ASSIGNMENT.match(t))
+    assignments.extend(t if ASSIGNMENT.match(t) else f"_={t}" for t in rest[:start])
     return rest[start:]
 
 
 def resolve(argv: list[str]) -> tuple[list[str], list[str]]:
-    """(variable assignments, the command really run) with wrappers removed, argv[0] a basename."""
+    """(assignments and wrapper arguments, the command really run); argv[0] is a basename."""
     assignments: list[str] = []
     while argv:
         name = os.path.basename(argv[0])
@@ -176,7 +183,8 @@ def resolve(argv: list[str]) -> tuple[list[str], list[str]]:
 
 
 def is_secret(token: str) -> bool:
-    for candidate in {token, token.rsplit("=", 1)[-1]}:
+    """`.env`, also as `--env-file=.env`, `HEAD:.env` or a glob that matches it."""
+    for candidate in {token, token.rsplit("=", 1)[-1], token.rsplit(":", 1)[-1]}:
         name = os.path.basename(candidate)
         if SECRET_FILE.search(candidate):
             return True
@@ -246,6 +254,8 @@ def parse_options(sub: str, args: list[str]) -> tuple[set[str], list[str], list[
                 if letter in letters:  # the rest of the word, or else the next arg, is its value
                     skip = j == len(arg) - 2
                     break
+        elif arg.startswith("-") and arg != "-":  # a short option with its value attached: -S.env
+            continue
         else:
             positional.append(arg)
     return flags, long_opts, positional
@@ -280,11 +290,23 @@ def pushes_destructively(args: list[str]) -> bool:
     )
 
 
+def moves_hooks(args: list[str]) -> bool:
+    """`git config` writing core.hooksPath to anything but the repo's `.githooks`."""
+    if not touches_hooks_path(args):
+        return False
+    positional = [a for a in args if not a.startswith("-")]
+    if positional[:1] in (["get"], ["list"]):
+        return False
+    verb = positional[:1] in (["set"], ["unset"])
+    unset = any(a.startswith("--unset") for a in args) or positional[:1] == ["unset"]
+    writes = unset or verb or len(positional) >= 2 or bool({"--add", "--replace-all"} & set(args))
+    return writes and (unset or positional[-1:] != [".githooks"])
+
+
 def git_refusal(sub: str, args: list[str], global_opts: list[str]) -> str | None:
     if touches_hooks_path(global_opts) or any(is_prefix(a, "--no-verify", 8) for a in args):
         return HOOKS_REASON
-    reads_config = {"--get", "get", "--get-all", "--list", "-l"} & set(args)
-    if sub == "config" and touches_hooks_path(args) and not reads_config:
+    if sub == "config" and moves_hooks(args):
         return HOOKS_REASON
     if sub in {"add", "stage"} and stages_everything(args):
         return "stages everything; name the files: git add <path> ..."
@@ -292,7 +314,10 @@ def git_refusal(sub: str, args: list[str], global_opts: list[str]) -> str | None
         return "commits everything or skips hooks; stage named files, then `git commit -m`"
     if sub == "push" and pushes_destructively(args):
         return "rewrites or deletes pushed history; push a new commit instead"
-    if sub not in GIT_NAMES_ONLY and any(is_secret(a) for a in args):
+    _, _, operands = parse_options(sub, args)  # a commit message or a -S pattern is not a file
+    if sub == "grep" and not {"-e", "-f"} & set(args):
+        operands = operands[1:]
+    if sub not in GIT_NAMES_ONLY and any(is_secret(a) for a in operands):
         return SECRET_REASON
     return None
 
@@ -305,6 +330,7 @@ def file_operands(argv: list[str]) -> list[str]:
     if name == "cp":
         return args[:-1]
     if name in PATTERN_FIRST:
+        args = [a for a in args if not a.startswith(("--exclude", "--include"))]
         # With -e the patterns are option values; with -f they come from a file, which is read.
         if any(a in {"-e", "--regexp", "-f", "--file"} for a in args):
             patterns = {i + 1 for i, a in enumerate(args) if a in {"-e", "--regexp"}}
@@ -324,10 +350,27 @@ def assignment_refusal(assignments: list[str]) -> str | None:
     return None
 
 
+def greps_the_repo(argv: list[str]) -> bool:
+    """A recursive grep over the repo root also reads the ignored `.env`."""
+    if argv[0] not in {"grep", "egrep", "fgrep"}:
+        return False
+    args = argv[1:]
+    recursive = bool({"r", "R"} & short_flags(args)) or any(
+        a in {"--recursive", "--dereference-recursive"} for a in args
+    )
+    excluded = any(
+        a.startswith("--include") or (a.startswith("--exclude") and ".env" in a) for a in args
+    )
+    paths = [a for a in file_operands(argv) if not a.startswith("-")]
+    return recursive and not excluded and (not paths or any(whole_tree(a) for a in paths))
+
+
 def refusal(argv: list[str]) -> str | None:
     git = git_subcommand(argv)
     if git is not None:
         return git_refusal(*git)
+    if greps_the_repo(argv):
+        return "also reads .env; search with `rg` or `git grep`, which skip ignored files"
     if is_secret(argv[0]) or any(is_secret(a) for a in file_operands(argv)):
         return SECRET_REASON
     if INTERPRETER.fullmatch(argv[0]) and any(SECRET_IN_CODE.search(a) for a in argv[1:]):
@@ -345,15 +388,39 @@ def needs_approval(argv: list[str]) -> str | None:
     git = git_subcommand(argv)
     if git is None:
         return None
-    sub, args, _ = git
-    if (
-        (sub == "reset" and "--hard" in args)
-        or (sub == "clean" and ("f" in short_flags(args) or "--force" in args))
-        or (sub == "branch" and "D" in short_flags(args))
-        or (sub == "stash" and args[:1] in (["drop"], ["clear"]))
-    ):
+    if destroys_work(git[0], git[1]):
         return "destroys uncommitted or unmerged work: confirm with the user first"
     return None
+
+
+def destroys_work(sub: str, args: list[str]) -> bool:
+    """reset --hard, clean -f, branch -D, stash drop|clear, restore, checkout --|.|-f, switch -f."""
+    flags, long_opts, positional = parse_options(sub, args)
+
+    def has(option: str, shortest: int) -> bool:
+        return any(is_prefix(a, option, shortest) for a in long_opts)
+
+    forced = "f" in flags or has("--force", 4)
+    match sub:
+        case "reset":
+            return has("--hard", 4)
+        case "clean":
+            return forced
+        case "branch":
+            return "D" in flags or (("d" in flags or has("--delete", 5)) and forced)
+        case "stash":
+            return positional[:1] in (["drop"], ["clear"])
+        case "restore":
+            staged_only = ("S" in flags or has("--staged", 4)) and not (
+                "W" in flags or has("--worktree", 4)
+            )
+            return not staged_only
+        case "checkout":
+            return "--" in args or forced or any(whole_tree(a) for a in positional)
+        case "switch":
+            return forced or has("--discard-changes", 4)
+        case _:
+            return False
 
 
 def shell_code(argv: list[str]) -> str | None:
@@ -406,6 +473,7 @@ def check(command: str, depth: int = 0) -> tuple[str | None, list[str]]:
     if depth > MAX_DEPTH:
         return None, []
     text, bodies = strip_heredocs(command)
+    text = text.replace("\\\n", " ")  # a line continuation joins one command, not two
     nested = substitutions(outside_single_quotes(text))
     nested += [s for body, quoted in bodies if not quoted for s in substitutions(body)]
     try:

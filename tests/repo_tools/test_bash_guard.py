@@ -123,6 +123,21 @@ def guard(stdin: str) -> subprocess.CompletedProcess[str]:
         'git commit -am "feat(api): x"',
         "git push -f origin main '(wip)'",
         'cat .env ")"',
+        # A backslash line break joins one command.
+        "git push \\\n  --force origin feat/x",
+        'git commit \\\n  --no-verify -m "fix: x"',
+        "git add \\\n  -A",
+        # Code reached through eval and heredocs.
+        'eval "git push -f"',
+        "cat <<EOF\n$(git add -A)\nEOF",
+        "git commit -F - <<-EOF\n\tfix: x\n\tEOF\ngit push -f",
+        # Secret reads the second review found.
+        "grep -rn ANTHROPIC_API_KEY .",
+        "grep -r KEY",
+        "git show :.env",
+        "git show HEAD:.env",
+        "uv run --env-file .env env",
+        "git config set core.hooksPath /dev/null",
     ],
 )
 def test_refuses(command: str) -> None:
@@ -176,6 +191,24 @@ def test_refuses(command: str) -> None:
         "git commit -m feat -m -a",
         "git commit -m 'fix: x' -- tools/hooks/bash_guard.py",
         "git push -o ci.skip origin feat/x",
+        # Ordinary commands the second review found refused.
+        "[[ -f .env ]] || cp .env.example .env",
+        "git config core.hooksPath",
+        "git config --show-origin core.hooksPath",
+        "git config core.hooksPath .githooks",
+        'git grep -n ".env"',
+        'git log -S ".env" --oneline',
+        'git commit -m "fix(guard): refuse cat ./.env"',
+        'node -e "console.log(process.env.HOME)"',
+        "python3 -c \"import os; print(os.environ.get('HOME'))\"",
+        "git status .env",
+        "grep -rn --exclude='.env*' KEY .",
+        "grep -rn KEY src tests",
+        'grep -rn ".env" --include=*.py .',
+        "git log --all --oneline -- .env",
+        "git checkout feat/x",
+        "git restore --staged tools/hooks/bash_guard.py",
+        "git switch -c feat/m1",
     ],
 )
 def test_allows(command: str) -> None:
@@ -208,6 +241,8 @@ def test_asks_before_paid_gpu_time(command: str) -> None:
         "runpodctl create pod --gpuType x",
         "timeout 60 runpodctl create pods --podCount 2",
         "runpodctl start pod abc",
+        "runpodctl \\\n  pod create --gpuType x",
+        "bash -c 'runpodctl pod create'",
     ],
 )
 def test_asks_before_paid_gpu_time_behind_a_path_or_wrapper(command: str) -> None:
@@ -224,6 +259,18 @@ def test_asks_before_paid_gpu_time_behind_a_path_or_wrapper(command: str) -> Non
         "git branch -D feat/x",
         "git stash drop",
         "git stash clear",
+        "git reset \\\n  --hard origin/main",
+        "git reset --har HEAD~1",
+        "git restore .",
+        "git restore src/konsultant_ai/config.py",
+        "git restore --staged --worktree .",
+        "git checkout -- .",
+        "git checkout .",
+        "git checkout -f main",
+        "git switch --discard-changes main",
+        "git branch -df x",
+        "git branch --delete --force x",
+        "bash -c 'git reset --hard'",
     ],
 )
 def test_asks_before_destroying_uncommitted_work(command: str) -> None:
@@ -242,6 +289,7 @@ def test_asks_before_destroying_uncommitted_work(command: str) -> None:
         "cat {.env,}",
         "GIT_CONFIG_GLOBAL=/tmp/g git commit -m x",
         'cat ".env',
+        "uv run python -c 'from dotenv import dotenv_values; print(dotenv_values())'",
     ],
 )
 def test_known_misses_listed_in_decision_0005(command: str) -> None:
