@@ -3,34 +3,31 @@
 A first-line customer-service assistant for motor insurance, in Polish, built milestone by milestone.
 Its goal: answer questions about third-party liability (OC), own-damage (AC) and assistance cover
 **only with a citation** from the insurer's public general terms of insurance (OWU), and otherwise
-hand the case to a human consultant with a structured summary. Every claim about quality, cost and latency will be a number from a script in
-this repo.
+hand the case to a human consultant with a structured summary. Every claim about quality, cost and
+latency will be a number from a script in this repo.
 
 > **Status:** M0 (foundation) is built: the service skeleton with health checks, the quality gates and
 > the guardrails for AI coding agents. Retrieval, the agent, evaluation and Polish guardrails are the
 > next milestones; the results table below stays empty until they are measured.
 > Progress: [`docs/status.md`](docs/status.md).
 
-```console
-$ curl -s localhost:8000/health/ready            # all three services up: HTTP 200
-{"status":"ok","probes":[{"name":"qdrant","status":"ok","latency_ms":21.7,"error":null},
- {"name":"redis","status":"ok","latency_ms":21.5,"error":null},
- {"name":"postgres","status":"ok","latency_ms":27.8,"error":null}]}
+<table><tr>
+<td><img src="docs/readme/health.svg" alt="Readiness: HTTP 200 with every service up, 503 naming Redis after it is stopped"></td>
+<td><img src="docs/readme/guard.svg" alt="The Bash hook refusing a force push, a .env read and git add -A, and allowing a normal commit"></td>
+</tr><tr>
+<td align="center">Readiness against the real services: 200, then 503 naming the one that stopped</td>
+<td align="center">The agent's Bash hook: refused with a reason the agent can act on, or allowed</td>
+</tr></table>
 
-$ docker compose stop redis && curl -s localhost:8000/health/ready   # HTTP 503, the cause named
-{"status":"degraded","probes":[{"name":"qdrant","status":"ok","latency_ms":31.3,"error":null},
- {"name":"redis","status":"down","latency_ms":5.5,"error":"ConnectionError"},
- {"name":"postgres","status":"ok","latency_ms":52.7,"error":null}]}
-
-```
-
-Captured on 2026-12-21 against `make up` (line breaks added in the JSON).
+Both are captured from the running system by [`tools/readme_media.py`](tools/readme_media.py)
+(`make readme-media`, after `make up`); nothing in them is drawn by hand.
 
 ## In it today
 
 - **Readiness that cannot hang.** Each dependency probe runs concurrently under its own deadline; a
-  hanging or failing service gives 503 with its name and the exception type, never its message (a
-  driver error can carry a password). Liveness touches no dependency.
+  hanging or failing service gives 503 with its name and the exception type; the full reason goes to
+  the server log with credentials masked (a driver error can carry a password). Liveness touches no
+  dependency.
 - **Quality gates in one command.** `make ci`: lint, types with warnings as errors, layer contracts,
   a docs check, an audit clock and 278 tests (plus 5 against the real services), each written to
   fail on the bug it guards ([below](#how-it-is-kept-correct)).

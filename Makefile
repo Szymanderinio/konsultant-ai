@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration docs-check audit-due ci
+.PHONY: help install up down dev format lint test test-integration docs-check audit-due readme-media ci
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -37,5 +37,8 @@ docs-check:  ## links, CLAUDE.md budget, decision records
 
 audit-due:  ## fails when the periodic audit is overdue
 	uv run python tools/audit_due.py
+
+readme-media: up  ## recapture the README images from the running system
+	uv run python tools/readme_media.py
 
 ci: lint docs-check audit-due test  ## what every commit must pass

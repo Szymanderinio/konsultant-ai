@@ -57,7 +57,7 @@ tests/
   unit/         fast, no services
   integration/  against compose.yaml (`-m integration`)
   repo_tools/   the guardrails in tools/
-tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py
+tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, readme_media.py
 docs/         spec, status, architecture, decisions/, testing, contributing, lessons, audits/
 ```
 
