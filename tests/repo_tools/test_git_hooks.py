@@ -26,6 +26,7 @@ FAKE_HF = "hf" + "_" + "A" * 34
         "Merge branch 'feat/rag'",
         'Revert "feat: add config"\n\nThis reverts commit abc.',
         "fixup! feat(health): readiness",
+        'Reapply "feat: add config"',
         "docs: decisions log\n\n# Please enter the commit message (git comment)",
     ],
 )
@@ -176,9 +177,21 @@ def test_file_over_1_mb_is_refused_end_to_end(repo: Path) -> None:
     assert "1 MB" in blocked.stderr
 
 
-def test_git_revert_passes_end_to_end(repo: Path) -> None:
-    _ = (repo / "a.py").write_text("A = 1\n")
+def test_revert_after_a_conflict_passes_the_message_hook(repo: Path) -> None:
+    """`git revert --no-edit` skips commit-msg; `revert --continue` after a conflict runs it."""
+    for value in ("A = 1\n", "A = 2\n"):
+        _ = (repo / "a.py").write_text(value)
+        _ = git(repo, "add", "a.py")
+        assert git(repo, "commit", "-m", f"feat: set {value.strip()}").returncode == 0
+    assert git(repo, "revert", "--no-edit", "HEAD~1").returncode != 0, "expected a conflict"
+    _ = (repo / "a.py").write_text("A = 0\n")
     _ = git(repo, "add", "a.py")
-    assert git(repo, "commit", "-m", "feat: add a").returncode == 0
-    run = git(repo, "revert", "--no-edit", "HEAD")
+
+    run = subprocess.run(
+        ["git", "-C", str(repo), "revert", "--continue"],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "GIT_EDITOR": "true"},
+    )
+
     assert run.returncode == 0, run.stderr

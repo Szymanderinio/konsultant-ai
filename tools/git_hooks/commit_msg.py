@@ -4,8 +4,8 @@ Rules (docs/contributing.md):
 - the subject is `<type>(<scope>)?!?: <subject>`, at most 72 characters;
 - the message is in English: Polish diacritics are refused (model names have ASCII ids);
 - no AI attribution: `Co-Authored-By` for an AI, "Generated with ... Claude", `Claude-Session:`.
-Subjects git writes (merge, revert, fixup!) skip the subject rules only. `git commit -v` appends
-the diff below a scissors line; everything from that line on is not part of the message.
+Subjects git writes (merge, revert, reapply, fixup!) skip the subject rules only.
+`git commit -v` appends the diff below a scissors line; from that line on is not the message.
 Stdlib only: `python3 -I tools/git_hooks/commit_msg.py <message-file>`.
 """
 
@@ -19,7 +19,7 @@ TYPES = "feat|fix|docs|test|refactor|perf|build|ci|chore"
 SUBJECT = re.compile(rf"^({TYPES})(\([a-z0-9-]+\))?!?: \S.*$")
 MAX_SUBJECT = 72
 # Subjects git writes itself (merge, revert, autosquash); they skip only the subject rules.
-GIT_MADE = ("Merge ", 'Revert "', "fixup! ", "amend! ", "squash! ")
+GIT_MADE = ("Merge ", 'Revert "', 'Reapply "', "fixup! ", "amend! ", "squash! ")
 POLISH = re.compile(r"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]")
 SCISSORS = re.compile(r"(?m)^\S -{24} >8 -{24}$")
 ATTRIBUTION = [
