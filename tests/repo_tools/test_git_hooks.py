@@ -1,5 +1,6 @@
 """The git hooks, checked on their rules and once end to end in a throwaway repository."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -44,6 +45,19 @@ def test_commit_message_accepted(message: str) -> None:
 )
 def test_commit_message_refused(message: str, expected: str) -> None:
     assert any(expected in p for p in problems(message))
+
+
+def test_merge_subject_skips_only_the_subject_rules() -> None:
+    found = problems("Merge whatever\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nzażółć")
+    assert any("AI attribution" in p for p in found)
+    assert any("in English" in p for p in found)
+    assert not any("subject" in p for p in found)
+
+
+def test_diff_below_the_scissors_line_is_not_the_message() -> None:
+    scissors = "# " + "-" * 24 + " >8 " + "-" * 24
+    message = f"feat: add service\n{scissors}\n+MSG = 'usługa'\n"
+    assert problems(message) == []
 
 
 def test_human_co_author_is_allowed() -> None:
@@ -109,3 +123,36 @@ def test_hooks_block_a_real_commit_with_a_key_and_a_bad_message(repo: Path) -> N
 
     ok = git(repo, "commit", "-m", "feat: add config")
     assert ok.returncode == 0, ok.stderr
+
+
+def test_file_names_with_spaces_and_polish_letters_commit(repo: Path) -> None:
+    docs = repo / "docs"
+    docs.mkdir()
+    for name in ["owu warta.md", "ogólne.md"]:
+        _ = (docs / name).write_text("# OWU\n")
+        _ = git(repo, "add", f"docs/{name}")
+    ok = git(repo, "commit", "-m", "docs: add terms")
+    assert ok.returncode == 0, ok.stderr
+
+
+def test_key_in_a_file_git_calls_binary_is_still_found(repo: Path) -> None:
+    _ = (repo / "blob.bin").write_bytes(b"\x00\x01ANTHROPIC_API_KEY=" + FAKE_ANTHROPIC.encode())
+    _ = git(repo, "add", "blob.bin")
+    blocked = git(repo, "commit", "-m", "feat: add blob")
+    assert blocked.returncode != 0
+    assert "Anthropic key" in blocked.stderr
+
+
+def test_verbose_commit_with_polish_text_in_the_diff_passes(repo: Path) -> None:
+    _ = (repo / "msg.py").write_text("MSG = 'usługa'\n")
+    _ = git(repo, "add", "msg.py")
+    editor = repo / "editor.py"
+    _ = editor.write_text(
+        "import pathlib, sys\np = pathlib.Path(sys.argv[1])\n"
+        + "p.write_text('feat: add message\\n' + p.read_text())\n"
+    )
+    env = {**os.environ, "GIT_EDITOR": f'"{sys.executable}" "{editor}"'}
+    run = subprocess.run(
+        ["git", "-C", str(repo), "commit", "-v"], capture_output=True, text=True, env=env
+    )
+    assert run.returncode == 0, run.stderr

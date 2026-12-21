@@ -4,7 +4,9 @@ Rules (docs/contributing.md):
 - the subject is `<type>(<scope>)?!?: <subject>`, at most 72 characters;
 - the message is in English: Polish diacritics are refused (model names have ASCII ids);
 - no AI attribution: `Co-Authored-By` for an AI, "Generated with ... Claude", `Claude-Session:`.
-Merge commits pass. Stdlib only: `python3 -I tools/git_hooks/commit_msg.py <message-file>`.
+Merge commits skip the subject rules only. `git commit -v` appends the diff below a scissors line;
+everything from that line on is not part of the message.
+Stdlib only: `python3 -I tools/git_hooks/commit_msg.py <message-file>`.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ TYPES = "feat|fix|docs|test|refactor|perf|build|ci|chore"
 SUBJECT = re.compile(rf"^({TYPES})(\([a-z0-9-]+\))?!?: \S.*$")
 MAX_SUBJECT = 72
 POLISH = re.compile(r"[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]")
+SCISSORS = re.compile(r"(?m)^\S -{24} >8 -{24}$")
 ATTRIBUTION = [
     re.compile(r"(?im)^co-authored-by:.*(claude|anthropic|openai|copilot|gpt|gemini)"),
     re.compile(r"(?i)generated with .*claude"),
@@ -25,15 +28,15 @@ ATTRIBUTION = [
 
 
 def problems(message: str) -> list[str]:
+    message = SCISSORS.split(message, maxsplit=1)[0]
     lines = [ln for ln in message.splitlines() if not ln.startswith("#")]
     subject = next((ln for ln in lines if ln.strip()), "")
-    if subject.startswith("Merge "):
-        return []
     found: list[str] = []
-    if not SUBJECT.match(subject):
-        found.append(f"subject must be `<type>(<scope>): <subject>`, type one of {TYPES}")
-    if len(subject) > MAX_SUBJECT:
-        found.append(f"subject is {len(subject)} characters; at most {MAX_SUBJECT}")
+    if not subject.startswith("Merge "):
+        if not SUBJECT.match(subject):
+            found.append(f"subject must be `<type>(<scope>): <subject>`, type one of {TYPES}")
+        if len(subject) > MAX_SUBJECT:
+            found.append(f"subject is {len(subject)} characters; at most {MAX_SUBJECT}")
     body = "\n".join(lines)
     if POLISH.search(body):
         found.append("commit messages are in English (Polish characters found)")

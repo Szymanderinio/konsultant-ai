@@ -4,6 +4,8 @@ Checks the staged state only (what the commit will contain):
 - refused paths: `.env` / `.env.*` (but `.env.example`), anything under `data/raw/`;
 - files over 1 MB (documents and vectors live outside git: docs/spec.md, M1);
 - added lines that look like a key: Anthropic, Langfuse, Hugging Face, AWS, private keys.
+Paths are read NUL-separated and unquoted (spaces, Polish letters), and the diff is read as text, so
+a key in a file git calls binary is still found.
 Stdlib only: `python3 -I tools/git_hooks/pre_commit.py`.
 """
 
@@ -61,10 +63,19 @@ def staged_sizes(paths: list[str]) -> dict[str, int]:
     return sizes
 
 
+def staged_paths() -> list[str]:
+    out = git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR")
+    return [path for path in out.split("\0") if path]
+
+
+def staged_diff() -> str:
+    options = ["--cached", "--text", "--unified=0", "--diff-filter=ACMR"]
+    return git("-c", "core.quotePath=false", "diff", *options)
+
+
 def main() -> int:
-    paths = git("diff", "--cached", "--name-only", "--diff-filter=ACMR").split()
-    found = path_problems(paths, staged_sizes(paths))
-    found += text_problems(git("diff", "--cached", "--unified=0", "--diff-filter=ACMR"))
+    paths = staged_paths()
+    found = path_problems(paths, staged_sizes(paths)) + text_problems(staged_diff())
     for problem in found:
         print(f"pre-commit: {problem}", file=sys.stderr)
     return 1 if found else 0
