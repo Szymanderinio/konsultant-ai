@@ -33,25 +33,32 @@ What makes it worth showing:
 
 ## Milestones and acceptance criteria
 
-Each criterion is a command that passes or fails, or a table produced by a script in the repo.
-Progress is tracked in [`status.md`](status.md).
+Each criterion is a command that passes or fails, or a table produced by a script in the repo; the
+few that need a person say "(manual)" and name their evidence. Progress is tracked in
+[`status.md`](status.md).
 
 ### M0 Foundation
 
 - `make ci` passes; `make test-integration` passes against `make up`.
 - `GET /health/live` is 200 with every dependency down; `GET /health/ready` is 503 naming the failing
   dependency, within the probe deadline, with no error text leaking.
-- Guardrails refuse `git add -A`, force pushes, skipped hooks, printing `.env` and AI attribution.
+- Guardrails refuse the common forms of `git add -A`, force pushes, skipped or disabled git hooks,
+  printing `.env` and AI attribution; `make test` covers each refused and allowed case.
 
 ### M1 Corpus and golden set
 
-- `data/sources.toml` lists 5–8 public OWU (OC, AC, assistance) with URL and SHA-256;
-  `make corpus` downloads them to `data/raw/` and converts them with Docling to Markdown.
-- `eval/golden.jsonl`: 60 questions in Polish, 15 in English, 15 the OWU do not answer. Each answerable
-  item has document, page, a verbatim quote and a reference answer; no chunk ids (every chunking
-  strategy cuts differently).
-- A test checks the schema and that every quote occurs in its converted document.
-- Drafted with an LLM, every item reviewed by a person; the share of rejected drafts is recorded.
+- `data/sources.toml` lists 5–8 public OWU (OC, AC, assistance) with URL and SHA-256 (committed).
+  `make corpus` downloads them to `data/raw/`, checks the hashes and converts them with Docling to
+  Markdown in `data/converted/`; both folders are git-ignored (the documents are not ours).
+- `eval/golden.jsonl`: 90 items: 60 answerable questions in Polish, 15 answerable in English, 15 in
+  Polish that the OWU do not answer. Each answerable item has document, page, a verbatim quote and a
+  reference answer; no chunk ids (every chunking strategy cuts differently).
+- `make test` checks the golden-set schema and counts (runs in CI). A test marked `corpus` checks that
+  every quote occurs in its converted document; it runs locally after `make corpus`
+  (`pytest -m corpus`), since CI has no corpus.
+- (manual) Drafted with an LLM, every item reviewed by a person; `eval/README.md` records the model,
+  the cost and the share of rejected drafts. The drafting model and its cost estimate are a decision
+  record before the run.
 
 ### M2 Chunking and embeddings
 
@@ -96,9 +103,10 @@ Progress is tracked in [`status.md`](status.md).
 
 - Presidio with Polish recognizers: PESEL (built in), NIP, phone, plate number, policy number;
   spaCy entities mapped to PERSON and LOCATION.
-- Prompt injection: `meta-llama/Llama-Prompt-Guard-2-86M` (gated, approved 2026-12-21) and
+- Prompt injection: `meta-llama/Llama-Prompt-Guard-2-86M` (Llama 4 Community License; gated,
+  approved 2026-12-21) and
   `Qwen/Qwen3Guard-Gen-0.6B`, on user input and on retrieved passages.
-- Content safety: `speakleash/Bielik-Guard-0.1B-v1.1` (gated, auto-approved).
+- Content safety: `speakleash/Bielik-Guard-0.1B-v1.1` (Apache-2.0; gated, auto-approved).
 - Output: detected attacks and false alarms per model on 40 attacks and 40 ordinary questions.
 
 ### M8 Experiments
@@ -111,12 +119,14 @@ Progress is tracked in [`status.md`](status.md).
 
 ### M9 GPU session
 
-- vLLM serves `speakleash/Bielik-11B-v3.0-Instruct` in bf16, FP8 and NVFP4; quality on the golden set,
+- vLLM serves `speakleash/Bielik-11B-v3.0-Instruct` (Apache-2.0; gated, auto-approved) in bf16, FP8 and
+  NVFP4; quality on the golden set,
   time to first token and p95 at 1, 8 and 32 concurrent requests; memory per variant.
 - TEI serves bge-m3 and the reranker: batch size against latency.
 
 ### M10 Demo
 
-- README opens with three decisions and their numbers; a 3-minute recording.
-- A live task shows the workflow: spec → session → a hook refuses a command → a red gate → fix →
+- README opens with three decisions and their numbers.
+- (manual) A 3-minute recording.
+- (manual) A live task shows the workflow: spec → session → a hook refuses a command → a red gate → fix →
   review by an agent that did not write the code.

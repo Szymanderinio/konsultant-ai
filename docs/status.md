@@ -5,7 +5,7 @@ passes; the row then names the commit.
 
 | Milestone | State | Evidence |
 |---|---|---|
-| M0 Foundation | done | `make ci` and `make test-integration` green, 2026-12-21 |
+| M0 Foundation | done | `make ci` and `make test-integration` green, 2026-12-21, `9fe5330`; first audit in [`audits/2026-12-21.md`](audits/2026-12-21.md) |
 | M1 Corpus and golden set | not started | |
 | M2 Chunking and embeddings | not started | |
 | M3 Hybrid search and reranking | not started | |
@@ -21,4 +21,4 @@ passes; the row then names the commit.
 
 - License: not chosen yet (needed before the repository goes public).
 - Decisions 0001–0006 are `Proposed`: they wait for the owner's review.
-- GitHub repository and CI secrets: not created yet; the workflow has not run on GitHub.
+- GitHub repository: not created yet; the workflow has not run on GitHub.

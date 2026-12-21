@@ -25,8 +25,10 @@ A health endpoint that waits on a hung dependency becomes the outage it should r
 
 ## Alternatives
 
-- `asyncio.gather`: cancels the probes when the request is cancelled, like `TaskGroup` (checked with a
-  script on 2026-12-21), but if a probe raised past the runner, its siblings would keep running.
+- `asyncio.gather`: cancels the probes when the request is cancelled, like `TaskGroup`, but if a probe
+  raised past the runner, its siblings would keep running
+  ([`experiments/asyncio_cancellation.py`](../../experiments/asyncio_cancellation.py), output in its
+  docstring).
 - One shared deadline for all probes: one hung dependency would mark the others as timed out too.
 - Returning the exception message: useful for debugging, a credential leak in production.
 

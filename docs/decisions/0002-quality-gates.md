@@ -29,8 +29,10 @@ a deliberate re-baseline, not a surprise in CI.
 
 ## Alternatives
 
-- mypy: would work; basedpyright was chosen for its `reportAny` checks (they flag untyped JSON and
-  `app.state` access) and to match the owner's other project.
+- mypy: would work; basedpyright was chosen for its `reportAny` check
+  ([docs](https://docs.basedpyright.com/latest/configuration/config-files/#reportany); here it
+  flagged `json.load` results and `request.app.state` access, both now typed) and to match the
+  owner's other project.
 - Coverage thresholds: measure lines run, not bugs caught; `docs/testing.md` asks for a failing-first
   check on each new test instead.
 - Mutation testing and complexity dashboards: they report, they do not block.

@@ -1,12 +1,14 @@
 # konsultant-ai
 
-A first-line customer-service assistant for motor insurance, in Polish. It answers questions about OC,
-AC and assistance cover **only with a citation** from the insurer's public policy terms (OWU), and
-otherwise hands the case to a human consultant with a structured summary. Every claim about quality,
-cost and latency in this repo is a number from a script in this repo.
+A first-line customer-service assistant for motor insurance, in Polish, built milestone by milestone.
+Its goal: answer questions about OC, AC and assistance cover **only with a citation** from the
+insurer's public policy terms (OWU), and otherwise hand the case to a human consultant with a
+structured summary. Every claim about quality, cost and latency will be a number from a script in
+this repo.
 
-> **Status:** foundation done (M0). Retrieval, the agent, evaluation and guardrails are the next
-> milestones; their results tables below stay empty until they are measured.
+> **Status:** M0 (foundation) is built: the service skeleton with health checks, the quality gates and
+> the guardrails for AI coding agents. Retrieval, the agent, evaluation and Polish guardrails are the
+> next milestones; the results table below stays empty until they are measured.
 > Progress: [`docs/status.md`](docs/status.md).
 
 ## What it will show
@@ -24,6 +26,8 @@ cost and latency in this repo is a number from a script in this repo.
 
 ## Architecture
 
+The target design; dashed boxes are planned, solid ones are built.
+
 ```mermaid
 flowchart LR
   subgraph ingest [Ingest, offline]
@@ -32,7 +36,10 @@ flowchart LR
   Q[customer question] --> G[guardrails<br/>PII · injection · safety] --> A[LangGraph agent]
   A --> R[hybrid search<br/>+ reranker] --> IDX
   A --> L[LiteLLM<br/>Claude · Bielik] --> ANS[answer with citation<br/>or hand-off]
-  A -.-> T[Langfuse traces]
+  A --> T[Langfuse traces]
+  API[FastAPI app] --> H[readiness probes] --> IDX
+  classDef planned stroke-dasharray: 5 5
+  class PDF,DOC,CH,Q,G,A,R,L,ANS,T planned
 ```
 
 | Part | Owns | State |
@@ -62,29 +69,36 @@ Filled in by the milestones in [`docs/spec.md`](docs/spec.md), each with its com
 
 | Net | What it pins | Tests (2026-12-21) |
 |---|---|---|
-| Unit | readiness rules: deadlines, concurrency, cancellation, no error text leaks, HTTP codes | 13 |
-| Guardrails | the agent hook, git hooks, audit clock, docs check: refused and allowed cases | 67 |
+| Unit | readiness rules: deadlines (from settings), concurrency, cancellation, no error text leaks, HTTP codes, a dependency that answers "not ready", client cleanup | 19 |
+| Guardrails | the agent hook, git hooks, audit clock, docs check: refused and allowed cases | 183 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop | 5 |
 
-- **Every commit passes `make ci`:** ruff (with `ASYNC` rules against blocking calls in async code),
-  formatting, basedpyright with warnings as errors, import-linter layers, the docs check, the audit
-  clock and the tests. pytest turns any warning into a failure.
-- **CI on GitHub** runs the same checks, then the integration tests against `compose.yaml`; actions are
-  pinned to commits.
+Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`.
+
+- **`make ci` is the gate before every commit:** ruff (with `ASYNC` rules against blocking calls in
+  async code), formatting, basedpyright with warnings as errors, import-linter layers, the docs check,
+  the audit clock and the tests. pytest turns any warning into a failure and stops any test after 30 s.
+- **A GitHub Actions workflow** runs the same checks, then the integration tests against
+  `compose.yaml`, with actions pinned to commits. It has not run on GitHub yet (the repository is not
+  published).
 - **A test earns its place by failing on the bug it guards** ([`docs/testing.md`](docs/testing.md)).
 
 ## Built with AI coding agents, under guardrails
 
-The repository is set up for Claude Code (and any agent that reads `AGENTS.md`):
+The repository is set up for Claude Code; other agents get the same map through `AGENTS.md`, while
+the hook and the deny rules are Claude Code features:
 
 - [`CLAUDE.md`](CLAUDE.md): a map under 100 lines (checked) with ten rules: spec first, never guess,
   results are measurements, tests with every change, async all the way, secrets stay in `.env`.
-- **Guardrails that block, each tested:** a `PreToolUse` hook refuses `git add -A`, force pushes,
-  skipped hooks and printing `.env` (and asks before paid GPU time); git hooks refuse secrets, big
-  files and AI attribution lines.
+- **Guardrails that block, each tested:** a `PreToolUse` hook refuses staging everything, force
+  pushes, skipped or moved git hooks and reading `.env`, also behind a path, a wrapper, `bash -c`, a
+  pipe into a shell or a git option prefix. It asks before `runpodctl` starts paid GPU time and before
+  git commands that destroy uncommitted work. Git hooks refuse secrets, big files and AI attribution
+  lines. The bypasses found by an independent review are tests now; what the guards still miss is
+  listed in [decision 0005](docs/decisions/0005-agent-guardrails.md).
 - **Decisions with evidence:** [`docs/decisions/`](docs/decisions/README.md), one record per choice,
   with what was measured or read.
-- **A periodic audit that cannot be skipped:** `make ci` fails after 20 commits without a report in
+- **A periodic audit on a clock:** `make ci` fails after 20 commits without a new report in
   [`docs/audits/`](docs/audits/README.md).
 - **Self-improvement:** mistakes go to [`docs/lessons.md`](docs/lessons.md); the second time, they become
   a test, a hook or a rule. Skills in `.claude/skills/`: `milestone`, `audit`, `wrapup`.
@@ -111,7 +125,7 @@ make ci                 # everything a commit must pass
 make test-integration   # against the running services
 ```
 
-Copy `.env.example` to `.env` for API keys (needed from M4).
+Copy `.env.example` to `.env` for API keys; it says which milestone needs which key.
 
 ## Where to read next
 

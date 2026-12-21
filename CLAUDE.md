@@ -17,9 +17,9 @@ Where things are, one place each:
 
 1. **Spec first.** Work starts from a milestone in `docs/spec.md` and its acceptance criteria. No
    criterion, no code: write the criterion first, as a command that passes or fails.
-2. **Never guess.** A model id, an API field, a library default or a price comes from a source you
-   read in this session (docs, the package source, a run), and the source goes in the decision record
-   or a code comment. Unsure: say so and measure.
+2. **Never guess.** A model id, an API field, a CLI command, a library default or a price comes from a
+   source you read in this session (docs, the package source, a run), and the source goes in the
+   decision record or a code comment. Unsure: say so and measure.
 3. **A result is a measurement.** README and docs quote numbers produced by a script in this repo, with
    the command and the date. An estimate is labelled as an estimate and never shown as a result.
 4. **Tests ship with the change** and follow `docs/testing.md`: each test asserts a real outcome and
@@ -32,9 +32,12 @@ Where things are, one place each:
    the user approved a written cost estimate.
 8. **Decisions are recorded.** A choice someone could reasonably make differently (a library, a model,
    a threshold, a layout) gets a record in `docs/decisions/` from `0000-template.md`, status
-   `Proposed` until the user accepts it.
-9. **Commits:** one finished step each, explicit paths (`git add <path>`), English conventional
-   subject, no AI attribution. The git hooks enforce it; never bypass them.
+   `Proposed` until the user accepts it. Code may build on a `Proposed` record; a record that must be
+   accepted first says so in its Status.
+9. **Commits:** one finished step each, `make ci` green, explicit paths (`git add <path>`), English
+   conventional subject, no AI attribution. Work on a branch per milestone (`m1-corpus`); the user
+   merges to `main`. Git hooks check the message and secrets, the Bash hook refuses `git add -A`;
+   never bypass either.
 10. **Learn once.** A mistake goes to `docs/lessons.md`. The second time, it becomes a test, a hook or a
     rule here (the `wrapup` skill).
 
@@ -44,7 +47,7 @@ Where things are, one place each:
 src/konsultant_ai/
   api/        FastAPI transport: app factory, lifespan, routes, status codes
   health/     dependency probes and the readiness runner
-  config.py   Settings from the environment (.env in development)
+  config.py   Settings from the environment and `.env` (read when present in the working dir)
 tests/
   unit/         fast, no services
   integration/  against compose.yaml (`-m integration`)
@@ -70,7 +73,8 @@ contract in `pyproject.toml` in the same commit.
 
 ## Traps
 
-- Postgres runs on host port 55433, Redis 56379, Qdrant 56333 (defaults are taken on this machine).
+- Host ports: Postgres 55433, Redis 56379, Qdrant 56333 (non-default; 5432 and 55432 are taken by
+  other projects on the owner's machine).
 - The Qdrant image has no curl: its healthcheck speaks HTTP over bash `/dev/tcp`.
 - `pytest` deselects `integration` by default; `filterwarnings = error` turns any warning into a failure.
 - Language: everything in the repo in English; the user is answered in Polish.

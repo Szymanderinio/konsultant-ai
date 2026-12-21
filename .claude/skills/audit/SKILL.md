@@ -16,16 +16,21 @@ review: it reads what is there, not what was meant.
 2. **Tests:** for each test file changed since the last audit, pick its most important test, break the
    code it guards for a moment, and confirm it fails (then restore). Report any test that did not.
    List behaviour without a test (a branch, an error path, a guard's allowed case).
-3. **Async:** no blocking call on a request path; every external call under a deadline; clients
+3. **Guardrails:** try to get past each guard the way an agent might by mistake: a path
+   (`/usr/bin/git`), a wrapper with options (`timeout 60 git ...`), `bash -lc`, a pipe into `bash`,
+   a heredoc, a git option prefix (`--no-verif`). Every bypass found becomes a refused test case,
+   every false alarm an allowed one, or a line in the known misses of decision 0005.
+4. **Async:** no blocking call on a request path; every external call under a deadline; clients
    created once and closed in the lifespan.
-4. **Secrets and data:** no secret in history (`git log -p | grep` the pre-commit patterns), errors
-   that leave the process carry no message text, raw data out of git.
-5. **Docs truth:** every number in README and `docs/` has a command and a date; `docs/status.md`
+5. **Secrets and data:** no secret in history:
+   `git log -p --all | uv run python -c "import sys; from tools.git_hooks.pre_commit import text_problems; print(text_problems(sys.stdin.read()))"`
+   prints `[]`. Errors that leave the process carry no message text; raw data stays out of git.
+6. **Docs truth:** every number in README and `docs/` has a command and a date; `docs/status.md`
    matches the code; `CLAUDE.md` rules still describe how work is done; module docstrings match.
-6. **Decisions:** choices made since the last audit have a record; `Proposed` records older than a
+7. **Decisions:** choices made since the last audit have a record; `Proposed` records older than a
    week are raised with the user.
-7. **Lessons:** each lesson that happened twice became a test, a hook or a rule.
-8. **Dependencies:** `uv tree --outdated --depth 1` and `uv lock --upgrade --dry-run`: list updates;
+8. **Lessons:** each lesson that happened twice became a test, a hook or a rule.
+9. **Dependencies:** `uv tree --outdated --depth 1` and `uv lock --upgrade --dry-run`: list updates;
    upgrade only in its own commit with `make ci` green.
 
 ## Output

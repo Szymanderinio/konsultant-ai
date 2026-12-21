@@ -7,7 +7,8 @@ Proposed (2026-12-21).
 ## Context
 
 The project will pull compiled ML dependencies from M1 on (Docling, torch, spaCy, numpy). The newest
-CPython on the development Mac is 3.14.4; 3.13 is the release before it.
+CPython on the development Mac is 3.14.4 (`uv python list --only-installed`, 2026-12-21); 3.13 is the
+release before it.
 
 Checked on 2026-12-21:
 
@@ -27,8 +28,8 @@ Python 3.13 (`.python-version`, `requires-python = ">=3.13"`), managed with uv; 
 
 ## Alternatives
 
-- 3.14: works for everything checked; loses on the unchecked, later dependencies, where one release of
-  lag is the usual margin.
+- 3.14: works for everything checked. Not chosen because the later dependencies are unchecked and a
+  move to 3.14 costs one line once they are; a judgement, not a measurement.
 - 3.12: works too (`TaskGroup` and `asyncio.timeout` exist since 3.11); older, with nothing to gain.
 
 ## Consequences

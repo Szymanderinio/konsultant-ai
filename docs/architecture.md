@@ -18,6 +18,8 @@ flowchart LR
   H --> QD[(Qdrant)]
   H --> RD[(Redis)]
   H --> PG[(Postgres: agent checkpoints)]
+  classDef planned stroke-dasharray: 5 5
+  class PDF,DOC,CH,IDX,Q,G,A,R,L,ANS planned
 ```
 
 ## Modules today
@@ -26,7 +28,7 @@ flowchart LR
 |---|---|---|
 | `konsultant_ai.api` | The app factory, lifespan (clients open and close), routes, status codes | What "healthy" means |
 | `konsultant_ai.health` | The probes and the readiness runner: concurrency, deadlines, the report | HTTP |
-| `konsultant_ai.config` | Every setting and its default; secrets as `SecretStr` | Reading `.env` outside development |
+| `konsultant_ai.config` | Every setting and its default; secrets as `SecretStr`; reads `.env` when present | Where the deployment puts its secrets |
 
 ## Layer rules
 
@@ -42,5 +44,11 @@ flowchart LR
 - A route: `api/<area>.py` as a router factory that takes its dependencies; registered in `api/app.py`.
 - A dependency check: a class with `name` and `async def check()` in `health/probes.py`, wired in the
   lifespan, with a unit test through the runner and an integration test against the real service.
-- Retrieval, agent, evaluation (M1–M6): one package each under `src/konsultant_ai/`, below `api` in the
+- Corpus (M1): `data/sources.toml` (URLs and SHA-256, committed), `src/konsultant_ai/corpus/` (download
+  and Docling conversion), `data/raw/` and `data/converted/` (git-ignored), a `make corpus` target.
+- Golden set and evaluation: `eval/` from M1 (`eval/golden.jsonl`, `eval/README.md` with how it was
+  made); evaluation code (M6) in `src/konsultant_ai/evaluation/`.
+- Retrieval, agent, guardrails (M2–M7): one package each under `src/konsultant_ai/`, below `api` in the
   layers contract; experiments that are not product code go under `experiments/`, outside the package.
+- A new dependency goes in the main group when product code imports it, in `dev` otherwise; heavy
+  experiment-only libraries get their own dependency group.

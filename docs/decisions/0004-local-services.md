@@ -7,8 +7,10 @@ Proposed (2026-12-21).
 ## Context
 
 Development runs on a MacBook with 18 GB of RAM that also runs embedding models (M2) and other
-projects' databases. Checked on 2026-12-21: host ports 5432 and 55432 were taken by other projects'
-Postgres containers.
+projects' databases. Checked on 2026-12-21 with `lsof -nP -iTCP:<port> -sTCP:LISTEN` and `docker ps`:
+5432 and 55432 were taken by other projects' Postgres containers; 6379 and 6333 were free, and the
+non-default ports for Redis and Qdrant keep the three services consistent and clear of future
+collisions.
 
 ## Decision
 
