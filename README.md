@@ -159,3 +159,8 @@ The policy terms (OWU) are public documents of their insurers, not part of this 
 never committed: `data/raw/` is ignored and refused by the pre-commit hook. From M1 the repo keeps
 each document's URL and SHA-256 in `data/sources.toml`, with a download script. Customer data in
 tests is synthetic.
+
+## License
+
+The code is MIT-licensed ([`LICENSE`](LICENSE)). The policy documents it will read are not part of
+the repository and keep their own terms (see Data above).

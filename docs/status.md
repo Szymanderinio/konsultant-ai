@@ -19,6 +19,6 @@ passes; the row then names the commit.
 
 ## Open items
 
-- License: not chosen yet (needed before the repository goes public).
-- Decisions 0001–0006 are `Proposed`: they wait for the owner's review.
+- Decisions 0001–0006 are `Proposed`: the owner reviews them with the assistant after the asyncio
+  topics (2026-12-21).
 - GitHub repository: not created yet; the workflow has not run on GitHub.
