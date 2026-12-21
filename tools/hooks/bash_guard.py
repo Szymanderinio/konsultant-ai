@@ -476,27 +476,26 @@ def destroys_work(sub: str, args: list[str]) -> bool:
         return any(is_prefix(a, option, shortest) for a in long_opts)
 
     forced = "f" in flags or has("--force", 4)
-    match sub:
-        case "reset":
-            return has("--hard", 4)
-        case "clean":
-            return forced
-        case "branch":
-            return "D" in flags or (("d" in flags or has("--delete", 5)) and forced)
-        case "stash":
-            return positional[:1] in (["drop"], ["clear"])
-        case "restore":
-            staged_only = ("S" in flags or has("--staged", 4)) and not (
-                "W" in flags or has("--worktree", 4)
-            )
-            return not staged_only
-        case "checkout":
-            overwrites = len(positional) >= 2 or has("--ours", 4) or has("--theirs", 4)
-            return "--" in args or forced or overwrites or any(whole_tree(a) for a in positional)
-        case "switch":
-            return forced or has("--discard-changes", 4)
-        case _:
-            return False
+    # if/elif, not `match`: the hook runs under the first `python3` on PATH, which can be 3.9.
+    if sub == "reset":
+        return has("--hard", 4)
+    if sub == "clean":
+        return forced
+    if sub == "branch":
+        return "D" in flags or (("d" in flags or has("--delete", 5)) and forced)
+    if sub == "stash":
+        return positional[:1] in (["drop"], ["clear"])
+    if sub == "restore":
+        staged_only = ("S" in flags or has("--staged", 4)) and not (
+            "W" in flags or has("--worktree", 4)
+        )
+        return not staged_only
+    if sub == "checkout":
+        overwrites = len(positional) >= 2 or has("--ours", 4) or has("--theirs", 4)
+        return "--" in args or forced or overwrites or any(whole_tree(a) for a in positional)
+    if sub == "switch":
+        return forced or has("--discard-changes", 4)
+    return False
 
 
 def shell_code(argv: list[str]) -> str | None:
