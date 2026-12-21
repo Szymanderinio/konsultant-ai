@@ -9,7 +9,9 @@ import pytest
 import redis.asyncio as aioredis
 
 from konsultant_ai.api.app import create_app
+from konsultant_ai.api.health import get_probes
 from konsultant_ai.config import Settings
+from konsultant_ai.health.probes import Probe
 from konsultant_ai.health.runner import HealthReport
 
 
@@ -26,8 +28,11 @@ class CountingProbe:
             raise self.error
 
 
-def client_for(*probes: CountingProbe) -> httpx.AsyncClient:
-    app = create_app(Settings(probe_timeout_s=0.5), probes=list(probes))
+def client_for(*probes: Probe, timeout_s: float = 0.5) -> httpx.AsyncClient:
+    """The app without its lifespan, with `probes` in place of the real ones."""
+    app = create_app(Settings(probe_timeout_s=timeout_s))
+    if probes:
+        app.dependency_overrides[get_probes] = lambda: list(probes)
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
 
 
@@ -82,11 +87,9 @@ class HangingProbe:
 
 
 async def test_readiness_deadline_comes_from_settings() -> None:
-    app = create_app(Settings(probe_timeout_s=0.1), probes=[HangingProbe()])
-    transport = httpx.ASGITransport(app=app)
     start = time.perf_counter()
 
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+    async with client_for(HangingProbe(), timeout_s=0.1) as client:
         resp = await client.get("/health/ready")
 
     assert time.perf_counter() - start < 1.0

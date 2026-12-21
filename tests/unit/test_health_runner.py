@@ -135,3 +135,25 @@ async def test_latency_is_measured_per_probe() -> None:
 async def test_no_probes_is_a_configuration_error() -> None:
     with pytest.raises(ValueError, match="at least one probe"):
         _ = await run_probes([], timeout_s=1.0)
+
+
+async def test_the_reason_goes_to_the_server_log_with_credentials_masked(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    error = OSError("connect to postgresql://konsultant:s3cret@db:5432/k failed, password=hunter2")
+
+    with caplog.at_level("WARNING", logger="konsultant_ai.health.runner"):
+        report = await run_probes([FailingProbe("postgres", error)], timeout_s=1.0)
+
+    assert report.probes[0].error == "OSError"
+    assert caplog.messages == [
+        "probe postgres is down: OSError: connect to postgresql://konsultant:***@db:5432/k failed,"
+        + " password=***"
+    ]
+
+
+async def test_a_timeout_is_logged_with_its_deadline(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level("WARNING", logger="konsultant_ai.health.runner"):
+        _ = await run_probes([HangingProbe("qdrant")], timeout_s=0.05)
+
+    assert caplog.messages == ["probe qdrant timed out after 0.05 s"]

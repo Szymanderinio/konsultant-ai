@@ -5,6 +5,8 @@ cancellation (the client went away), which the TaskGroup turns into cancelling e
 """
 
 import asyncio
+import logging
+import re
 import time
 from collections.abc import Sequence
 from typing import Literal
@@ -14,6 +16,16 @@ from pydantic import BaseModel
 from konsultant_ai.health.probes import Probe
 
 ProbeStatus = Literal["ok", "down", "timeout"]
+
+logger = logging.getLogger(__name__)
+# Credentials a driver message may echo: `scheme://user:secret@host` and `password=secret`.
+_CREDENTIALS = re.compile(r"(?<=://)([^:/@\s]+):[^@\s]+@|(?i:password)=\S+")
+
+
+def redact(message: str) -> str:
+    return _CREDENTIALS.sub(
+        lambda m: f"{m.group(1)}:***@" if m.group(1) else "password=***", message
+    )
 
 
 class ProbeResult(BaseModel):
@@ -51,7 +63,10 @@ async def _run_one(probe: Probe, timeout_s: float) -> ProbeResult:
             await probe.check()
     except TimeoutError:
         status = "timeout"
+        logger.warning("probe %s timed out after %g s", probe.name, timeout_s)
     except Exception as exc:  # any failure of a dependency is a result, not a crash
         status, error = "down", type(exc).__name__
+        # The full reason goes to the server log only, with credentials masked.
+        logger.warning("probe %s is down: %s: %s", probe.name, error, redact(str(exc)))
     latency_ms = round((time.perf_counter() - started) * 1000, 1)
     return ProbeResult(name=probe.name, status=status, latency_ms=latency_ms, error=error)
