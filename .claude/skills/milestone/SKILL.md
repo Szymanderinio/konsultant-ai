@@ -10,16 +10,18 @@ allowed-tools: Read, Glob, Grep, Edit, Write, Bash
 
 1. Read `docs/spec.md` (the milestone), `docs/status.md`, `docs/architecture.md` and the decision
    records it touches. Read `docs/lessons.md`.
-2. Rewrite each acceptance criterion of the milestone as a command that passes or fails, or a table a
+2. Work on the milestone's branch (rule 9 of `CLAUDE.md`): `git switch -c m<N>-<slug> main`, or
+   `git switch m<N>-<slug>` if it exists. The user merges it to `main`.
+3. Rewrite each acceptance criterion of the milestone as a command that passes or fails, or a table a
    named script produces. Show them to the user and wait for agreement before any code.
-3. List every choice someone could make differently (library, model id, threshold, data source). For
+4. List every choice someone could make differently (library, model id, threshold, data source). For
    each: read the source now (docs, package code, a run), write a record from
    `docs/decisions/0000-template.md` with status `Proposed`, add it to the index, and ask the user.
-4. Paid work (GPU, Batch API, an evaluation over ~1 USD): write the cost estimate with its inputs and
+5. Paid work (GPU, Batch API, an evaluation over ~1 USD): write the cost estimate with its inputs and
    wait for a yes.
-5. Per criterion: a failing test, the code, the missing cases (`docs/testing.md`), `make ci`, a commit
+6. Per criterion: a failing test, the code, the missing cases (`docs/testing.md`), `make ci`, a commit
    with explicit paths.
-6. When a criterion passes, update its row in `docs/status.md` with the evidence (command, date,
+7. When a criterion passes, update its row in `docs/status.md` with the evidence (command, date,
    commit). A measured number goes to its results table with the command, the date and the model id.
 
 ## Stop

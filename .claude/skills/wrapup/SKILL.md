@@ -15,7 +15,8 @@ allowed-tools: Read, Glob, Grep, Edit, Write, Bash
    `tools/hooks/bash_guard.py` or `tools/git_hooks/`, a lint rule) or, failing that, a rule in
    `CLAUDE.md`. Fill the "Became" column.
 4. `docs/status.md`: rows of criteria that passed; open items that appeared.
-5. `make ci`, then commit the docs with explicit paths.
+5. `make ci`, then commit the docs with explicit paths, one commit at a time: read each result
+   before the next (a refused hook must stop the sequence; `docs/lessons.md`).
 
 ## Stop
 
