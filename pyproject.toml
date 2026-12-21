@@ -1,0 +1,82 @@
+[project]
+name = "konsultant-ai"
+version = "0.1.0"
+description = "A Polish customer-service assistant for motor insurance: RAG over policy terms, an agent that answers only with a citation or hands the case to a human, measured end to end."
+readme = "README.md"
+authors = [{ name = "Kacper Szymański" }]
+license = "MIT"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.168.3",
+    "httpx>=0.29.0",
+    "psycopg[binary]>=3.3.10",
+    "pydantic-settings>=2.16.4",
+    "redis>=5",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    # One minor each: a new minor of these adds checks, so upgrading is a deliberate re-baseline.
+    "basedpyright>=1.40.2,<1.41",
+    "ruff>=0.17.8,<0.18",
+    "import-linter>=2.18",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["**/*.md"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "UP", "B", "SIM", "RUF",
+    "ASYNC", # blocking calls inside async def: the event-loop stall this project guards against
+    "S",     # bandit: secrets, subprocess, unsafe calls
+    "PT",    # pytest style
+    "C901",  # complexity
+    "PLR0912", "PLR0915",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-branches = 12
+max-statements = 50
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert; tools call git as a subprocess with fixed argument lists.
+"tests/**" = ["S101", "S603", "S607"]
+"tools/**" = ["S603", "S607"]
+
+[tool.basedpyright]
+include = ["src", "tests", "tools"]
+pythonVersion = "3.13"
+typeCheckingMode = "recommended"
+failOnWarnings = true
+# A deliberate break is `# pyright: ignore[rule]`, never a bare `# type: ignore`.
+enableTypeIgnoreComments = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = ["--strict-markers", "--strict-config", "-ra", "-m", "not integration"]
+markers = ["integration: needs the services from compose.yaml (make up)"]
+# A warning in a test run is a bug to fix, not noise.
+filterwarnings = ["error"]
+
+[tool.importlinter]
+root_package = "konsultant_ai"
+
+[[tool.importlinter.contracts]]
+name = "Layers: api on top, config at the bottom"
+type = "layers"
+layers = ["konsultant_ai.api", "konsultant_ai.health", "konsultant_ai.config"]
