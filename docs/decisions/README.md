@@ -7,7 +7,7 @@ misses one of the template's sections or this index.
 
 | Record | Status |
 |---|---|
-| [0001 Python 3.13, uv, src layout](0001-python-and-tooling.md) | Proposed |
+| [0001 Python 3.14, uv, src layout](0001-python-and-tooling.md) | Accepted |
 | [0002 Quality gates that block, not report](0002-quality-gates.md) | Proposed |
 | [0003 Liveness and readiness, concurrent probes with a deadline each](0003-health-checks.md) | Proposed |
 | [0004 Local services in one compose file](0004-local-services.md) | Proposed |

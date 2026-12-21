@@ -121,7 +121,7 @@ the hook and the deny rules are Claude Code features:
 
 ## Tech
 
-Python 3.13 · FastAPI · Pydantic 2 · httpx · redis-py · psycopg 3 · uv · ruff · basedpyright ·
+Python 3.14 · FastAPI · Pydantic 2 · httpx · redis-py · psycopg 3 · uv · ruff · basedpyright ·
 import-linter · pytest — Qdrant 1.20.2 · Redis 8.12.2 · Postgres 18.7 in Docker Compose · GitHub Actions.
 Planned: Docling, sentence-transformers, LangGraph, LiteLLM, Langfuse, Presidio, vLLM.
 

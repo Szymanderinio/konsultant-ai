@@ -1,38 +1,41 @@
-# 0001 Python 3.13, uv, src layout
+# 0001 Python 3.14, uv, src layout
 
 ## Status
 
-Proposed (2026-12-21).
+Accepted (2026-12-21, reviewed with the owner).
 
 ## Context
 
-The project will pull compiled ML dependencies from M1 on (Docling, torch, spaCy, numpy). The newest
-CPython on the development Mac is 3.14.4 (`uv python list --only-installed`, 2026-12-21); 3.13 is the
-release before it.
+The project pulls compiled ML dependencies from M1 on (Docling, torch, spaCy, numpy) and serves
+Bielik with vLLM on a rented GPU in M9. The newest CPython on the development Mac is 3.14.4
+(`uv python list --only-installed`, 2026-12-21).
 
-Checked on 2026-12-21:
+Measured on 2026-12-21, wheels only (`uv pip compile --only-binary :all:`):
 
-- `uv pip compile` for docling, torch, sentence-transformers, spacy, presidio-analyzer, qdrant-client,
-  langgraph, litellm, langfuse and fastapi resolves on both 3.13 and 3.14 for macOS arm64
-  (docling 2.159.1, torch 2.11.0, spacy 3.8.21, numpy 2.4.6).
-- PyPI lists macOS arm64 wheels for both `cp313` and `cp314` for torch 2.11.0, spacy 3.8.21, blis 1.3.4,
-  thinc 10.0.0 and numpy 2.4.6.
-
-So 3.14 is not blocked today. The dependencies that are not checked yet are the later, smaller ones
-(mlx-whisper, aiokafka, Presidio's spaCy models, a Bielik serving stack).
+- the whole planned stack for macOS arm64 (fastapi, uvicorn[standard], httpx, psycopg[binary], redis,
+  pydantic-settings, qdrant-client, docling, sentence-transformers, FlagEmbedding, rank-bm25, spacy,
+  presidio-analyzer, presidio-anonymizer, langgraph, litellm, langfuse, anthropic, mlx-whisper,
+  aiokafka) resolves on 3.13 and on 3.14 to the same 212 packages. It needs
+  `MACOSX_DEPLOYMENT_TARGET=14.0`: `docling-parse` 7.29.1 ships `macosx_14_0_arm64` wheels only;
+- vLLM 0.35.0 resolves on 3.13 and 3.14 for `x86_64-manylinux_2_28`;
+- `pl_core_news_lg` 3.8.0 is a `py3-none-any` wheel;
+- this repo's tests pass on 3.14.4: `uv run --python 3.14 pytest -m "integration or not integration"`,
+  283 passed;
+- 3.15 is out: vLLM 0.35.0 and presidio-analyzer 2.2.366 require Python below 3.15.
 
 ## Decision
 
-Python 3.13 (`.python-version`, `requires-python = ">=3.13"`), managed with uv; the package lives in
-`src/konsultant_ai` (an import of the package always means the installed one, never a stray folder).
+Python 3.14 (`.python-version`, `requires-python = ">=3.14"`, ruff `py314`, basedpyright `3.14`),
+managed with uv; the package lives in `src/konsultant_ai` (an import of the package always means the
+installed one, never a stray folder).
 
 ## Alternatives
 
-- 3.14: works for everything checked. Not chosen because the later dependencies are unchecked and a
-  move to 3.14 costs one line once they are; a judgement, not a measurement.
-- 3.12: works too (`TaskGroup` and `asyncio.timeout` exist since 3.11); older, with nothing to gain.
+- 3.13: resolves the same stack; nothing it offers that 3.14 does not, and it leaves support earlier.
+- 3.15: blocked by vLLM and Presidio (see Context).
 
 ## Consequences
 
-Moving to 3.14 is a one-line change plus `uv lock`; revisit when a milestone needs a 3.14-only feature
-or once M8's dependencies are known.
+A dependency added later is checked the same way (`uv pip compile --only-binary :all:` for 3.14)
+before it is used. A wheel resolution says a package installs, not that it behaves the same on 3.14:
+each milestone's tests are the runtime check.

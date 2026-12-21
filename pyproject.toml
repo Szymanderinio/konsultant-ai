@@ -6,7 +6,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Kacper Szymański" }]
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.168.3",
     "httpx>=0.29.0",
@@ -34,7 +34,9 @@ dev = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py314"
+# The hooks run under the first `python3` on PATH (system 3.9 on macOS): keep them 3.9-compatible.
+per-file-target-version = { "tools/hooks/**" = "py39", "tools/git_hooks/**" = "py39" }
 extend-exclude = ["**/*.md"]
 
 [tool.ruff.lint]
@@ -61,7 +63,7 @@ max-statements = 50
 
 [tool.basedpyright]
 include = ["src", "tests", "tools", "experiments"]
-pythonVersion = "3.13"
+pythonVersion = "3.14"
 typeCheckingMode = "recommended"
 failOnWarnings = true
 # A discarded return value (`write_text` returns a byte count) is not a bug; `_ =` everywhere was noise.
