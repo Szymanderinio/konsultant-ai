@@ -15,6 +15,13 @@ import pytest
 from tools.hooks.bash_guard import decide
 
 GUARD = Path(__file__).resolve().parents[2] / "tools" / "hooks" / "bash_guard.py"
+# Claude Code's own pattern for a multi-line commit message.
+HEREDOC_COMMIT = """git commit -m "$(cat <<'EOF'
+fix(guard): close bypasses
+
+git add -A and cat .env are refused now
+EOF
+)\""""
 
 
 def guard(stdin: str) -> subprocess.CompletedProcess[str]:
@@ -38,6 +45,15 @@ def guard(stdin: str) -> subprocess.CompletedProcess[str]:
         "git commit -n -m wip",
         "git commit -m wip --no-verify",
         "git -c core.hooksPath=/dev/null commit -m wip",
+        "git -c core.hookspath=/dev/null commit -m wip",
+        "git config core.hooksPath /dev/null",
+        "git config --unset core.hooksPath",
+        "git config --global CORE.HOOKSPATH x",
+        "diff .env .env.example",
+        "tac .env",
+        "vim .env",
+        "python3 -c \"print(open('.env').read())\"",
+        "node -e \"require('fs').readFileSync('.env')\"",
         "git push --force origin main",
         "git push --force-with-lease",
         "git push -f",
@@ -50,6 +66,63 @@ def guard(stdin: str) -> subprocess.CompletedProcess[str]:
         "source .env && env",
         "cp .env /tmp/leak",
         "echo ok; less config/.env.prod",
+        'echo "$(cat .env)"',
+        "echo `head .env`",
+        "x=$(git add -A)",
+        # Prefixes git accepts for long options, and the other ways to move the hooks.
+        "git commit --no-verif -m x",
+        "git push --no-verif",
+        "git --config-env=core.hooksPath=HP commit -m x",
+        "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=x git commit",
+        "export GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\"",
+        # A path or a wrapper with options in front of the program.
+        "/usr/bin/git push -f",
+        "env -i git add -A",
+        "nice -n 5 git push -f",
+        "timeout 60 git push --force",
+        "command -p git add -A",
+        "uv run git add -A",
+        "{ git add -A; }",
+        "bash -lc 'cat .env'",
+        "/bin/bash -c 'cat .env'",
+        "bash -o pipefail -c 'git push -f'",
+        "echo 'git push -f' | bash",
+        "bash <<'EOF'\ngit push -f\nEOF",
+        # Every way to read .env the reviewer found.
+        "cat < .env",
+        "cat<.env",
+        "< .env cat",
+        "cut -c1- .env",
+        "cat .en?",
+        "cat .env*",
+        "cat .*",
+        "git diff --no-index /dev/null .env",
+        "uv run python -c \"print(open('.env').read())\"",
+        "python3 -Ic \"print(open('.env').read())\"",
+        "python3 - <<'EOF'\nprint(open('.env').read())\nEOF",
+        "python3 <<< \"print(open('.env').read())\"",
+        "F=.env; cat $F",
+        "grep -f .env README.md",
+        "sed -n 1p .env",
+        # Staging everything through other spellings.
+        "git stage -A",
+        "git add ./",
+        "git add '*'",
+        "git add -- *",
+        "git add -u",
+        "git add --update",
+        "git add :/",
+        "git commit -m wip .",
+        "git commit -m wip -- :/",
+        "git commit --al -m wip",
+        # Deleting pushed history.
+        "git push origin --delete main",
+        "git push origin :main",
+        "git push --mirror",
+        # Unbalanced-looking quotes that used to hide the whole command.
+        'git commit -am "feat(api): x"',
+        "git push -f origin main '(wip)'",
+        'cat .env ")"',
     ],
 )
 def test_refuses(command: str) -> None:
@@ -71,22 +144,113 @@ def test_refuses(command: str) -> None:
         "grep -rn add_argument tools/",
         "echo 'git add -A is refused'",
         "docker compose up -d --wait",
+        "git config user.name 'Kacper'",
+        "diff .env.example docs/spec.md",
+        "python3 -c \"print(open('.env.example').read())\"",
+        "uv run python tools/docs_check.py",
+        "runpodctl pod list",
+        'git commit -m "fix(guard): handle (parens); and semicolons in messages"',
+        'echo "$(date)"',
+        # Heredoc bodies fed to git are a commit message, not commands.
+        HEREDOC_COMMIT,
+        "git commit -F - <<'EOF'\nfix: x\n\ngit push -f is refused now\nEOF",
+        # A search pattern is not a file name.
+        "grep -rn '.env' .gitignore docs/",
+        "rg -n .env docs",
+        "grep -e .env -rn docs",
+        # Commands that only name the file.
+        "ls -la .env",
+        "test -f .env && echo present",
+        "git check-ignore -q .env",
+        "git rm --cached .env",
+        "echo '$(git push -f)'",
+        "git push --follow-tags origin feat/x",
+        "git config --get core.hooksPath",
+        "git log --oneline 2>&1",
+        "/usr/bin/git status",
+        "timeout 30 uv run pytest -q",
+        "python3 -m pytest -k env",
+        "git add docs/ tests/repo_tools/",
+        # Option values are not flags: a message "and" or "-a" is not `-a`.
+        "git commit -mand",
+        "git commit -m feat -m -a",
+        "git commit -m 'fix: x' -- tools/hooks/bash_guard.py",
+        "git push -o ci.skip origin feat/x",
     ],
 )
 def test_allows(command: str) -> None:
     assert decide(command) == (0, "")
 
 
-def test_asks_before_paid_gpu_time() -> None:
-    code, out = decide("runpodctl create pod --gpuType 'RTX 5090'")
+@pytest.mark.parametrize(
+    "command",
+    [
+        "runpodctl pod create --image=vllm/vllm-openai --gpu-id=NVIDIA_RTX_5090",
+        "runpodctl pod start abc123",
+        "runpodctl serverless create",
+    ],
+)
+def test_asks_before_paid_gpu_time(command: str) -> None:
+    code, out = decide(command)
     assert code == 0
     decision = cast(dict[str, dict[str, str]], json.loads(out))["hookSpecificOutput"]
     assert decision["permissionDecision"] == "ask"
     assert "paid GPU" in decision["permissionDecisionReason"]
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "/usr/local/bin/runpodctl pod create --gpu-id=NVIDIA_RTX_5090",
+        "timeout 600 runpodctl pod create",
+        "env -u X runpodctl pod create",
+        "runpodctl --apikey x pod start abc",
+        "runpodctl create pod --gpuType x",
+        "timeout 60 runpodctl create pods --podCount 2",
+        "runpodctl start pod abc",
+    ],
+)
+def test_asks_before_paid_gpu_time_behind_a_path_or_wrapper(command: str) -> None:
+    code, out = decide(command)
+    assert code == 0
+    assert '"ask"' in out, command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git reset --hard",
+        "git clean -fd",
+        "git branch -D feat/x",
+        "git stash drop",
+        "git stash clear",
+    ],
+)
+def test_asks_before_destroying_uncommitted_work(command: str) -> None:
+    code, out = decide(command)
+    assert code == 0
+    decision = cast(dict[str, dict[str, str]], json.loads(out))["hookSpecificOutput"]
+    assert "destroys" in decision["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'cat "$(printf .en)v"',
+        "python3 script.py",
+        "echo .env | xargs cat",
+        "cat {.env,}",
+        "GIT_CONFIG_GLOBAL=/tmp/g git commit -m x",
+        'cat ".env',
+    ],
+)
+def test_known_misses_listed_in_decision_0005(command: str) -> None:
+    """Not a wish: the list in the decision record must match what the guard really does."""
+    assert decide(command) == (0, "")
+
+
 def test_a_refusal_wins_over_an_ask() -> None:
-    code, _ = decide("runpodctl start pod x && git push -f")
+    code, _ = decide("runpodctl pod start x && git push -f")
     assert code == 2
 
 
