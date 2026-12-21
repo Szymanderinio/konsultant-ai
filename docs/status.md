@@ -21,4 +21,5 @@ passes; the row then names the commit.
 
 - Decisions 0001–0006 are `Proposed`: the owner reviews them with the assistant after the asyncio
   topics (2026-12-21).
-- GitHub repository: not created yet; the workflow has not run on GitHub.
+- GitHub repository: private until publication (plan: day 4); first CI run green on 2026-12-21
+  (run 50823608370, jobs `checks` and `integration`).

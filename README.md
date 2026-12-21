@@ -96,8 +96,7 @@ Counted with `uv run pytest --collect-only -q -m "integration or not integration
   async code), formatting, basedpyright with warnings as errors, import-linter layers, the docs check,
   the audit clock and the tests. pytest turns any warning into a failure and stops any test after 30 s.
 - **A GitHub Actions workflow** runs the same checks, then the integration tests against
-  `compose.yaml`, with actions pinned to commits. It has not run on GitHub yet (the repository is not
-  published).
+  `compose.yaml`, with actions pinned to commits. First run on GitHub, 2026-12-21: both jobs green.
 - **A test earns its place by failing on the bug it guards** ([`docs/testing.md`](docs/testing.md)).
 
 ## Built with AI coding agents, under guardrails
