@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-21).
+Accepted (2026-12-21, reviewed with the owner).
 
 ## Context
 
