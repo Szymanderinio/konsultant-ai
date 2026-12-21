@@ -1,7 +1,7 @@
 [project]
 name = "konsultant-ai"
 version = "0.1.0"
-description = "A Polish customer-service assistant for motor insurance: RAG over policy terms, an agent that answers only with a citation or hands the case to a human, measured end to end."
+description = "A Polish customer-service assistant for motor insurance, in progress: retrieval over public policy terms, answers only with a citation or a hand-off to a human, every result measured."
 readme = "README.md"
 authors = [{ name = "Kacper Szymański" }]
 requires-python = ">=3.13"
@@ -26,6 +26,7 @@ dev = [
     "import-linter>=2.18",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
+    "pytest-timeout>=2.4.0",
 ]
 
 [tool.ruff]
@@ -56,7 +57,7 @@ max-statements = 50
 "tools/**" = ["S603", "S607"]
 
 [tool.basedpyright]
-include = ["src", "tests", "tools"]
+include = ["src", "tests", "tools", "experiments"]
 pythonVersion = "3.13"
 typeCheckingMode = "recommended"
 failOnWarnings = true
@@ -69,10 +70,16 @@ testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra", "-m", "not integration"]
-markers = ["integration: needs the services from compose.yaml (make up)"]
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra", "-m", "not integration and not corpus"]
+markers = [
+    "integration: needs the services from compose.yaml (make up)",
+    "corpus: needs the converted corpus in data/converted/ (make corpus, from M1)",
+]
 # A warning in a test run is a bug to fix, not noise.
 filterwarnings = ["error"]
+# A client that blocks the event loop stalls a test instead of failing it; the signal method
+# interrupts even a blocking call. No test needs more than a few seconds.
+timeout = 30
 
 [tool.importlinter]
 root_package = "konsultant_ai"
