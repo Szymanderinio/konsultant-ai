@@ -378,7 +378,7 @@ def git_refusal(sub: str, args: list[str], global_opts: list[str]) -> str | None
     if sub == "config" and moves_hooks(args):
         return HOOKS_REASON
     if sub in {"add", "stage"} and stages_everything(args):
-        return "stages everything; name the files: git add <path> ..."
+        return "stages everything; name the files: `git add <path>`"
     if sub == "commit" and commits_everything(args):
         return "commits everything or skips hooks; stage named files, then `git commit -m`"
     if sub == "push" and pushes_destructively(args):
