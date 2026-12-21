@@ -1,7 +1,11 @@
-.PHONY: install up down dev lint format test test-integration ci
+.PHONY: help install up down dev format lint test test-integration docs-check audit-due ci
 
-install:  ## Python env and dev tools
+help:  ## list the targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
+
+install:  ## Python env, dev tools and the git hooks
 	uv sync
+	git config core.hooksPath .githooks
 
 up:  ## start Qdrant, Redis, Postgres and wait until healthy
 	docker compose up -d --wait
@@ -9,10 +13,10 @@ up:  ## start Qdrant, Redis, Postgres and wait until healthy
 down:  ## stop the services (data volumes stay)
 	docker compose down
 
-dev:  ## the API on :8000
+dev:  ## the API on :8000 (needs `make up`)
 	uv run uvicorn konsultant_ai.api.app:create_app --factory --reload --port 8000
 
-format:
+format:  ## apply ruff formatting and safe fixes
 	uv run ruff format .
 	uv run ruff check --fix .
 
@@ -22,10 +26,16 @@ lint:  ## ruff, formatting, types, layer contracts
 	uv run basedpyright
 	uv run lint-imports
 
-test:  ## unit tests: no services needed
+test:  ## unit and tool tests: no services needed
 	uv run pytest
 
 test-integration: up  ## tests against the compose services
 	uv run pytest -m integration
 
-ci: lint test  ## what every change must pass before a commit
+docs-check:  ## links, CLAUDE.md budget, decision records
+	uv run python tools/docs_check.py
+
+audit-due:  ## fails when the periodic audit is overdue
+	uv run python tools/audit_due.py
+
+ci: lint audit-due test  ## what every commit must pass

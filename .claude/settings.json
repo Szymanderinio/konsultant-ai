@@ -1,0 +1,37 @@
+{
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "env": {
+    "KIT_STACK": "python,docker"
+  },
+  "permissions": {
+    "deny": [
+      "Bash(git add -A*)",
+      "Bash(git add --all*)",
+      "Bash(git add .)",
+      "Bash(git commit -a*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(* --no-verify*)",
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.prod)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/tools/hooks/bash_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

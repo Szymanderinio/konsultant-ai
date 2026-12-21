@@ -1,0 +1,74 @@
+"""The pre-commit hook: no secrets, no secret files, no big files, no raw data.
+
+Checks the staged state only (what the commit will contain):
+- refused paths: `.env` / `.env.*` (but `.env.example`), anything under `data/raw/`;
+- files over 1 MB (documents and vectors live outside git: docs/spec.md, M1);
+- added lines that look like a key: Anthropic, Langfuse, Hugging Face, AWS, private keys.
+Stdlib only: `python3 -I tools/git_hooks/pre_commit.py`.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+
+MAX_BYTES = 1_000_000
+SECRET_PATH = re.compile(r"(^|/)\.env(\.(?!example$)[^/]+)?$|^data/raw/")
+SECRET_TEXT = {
+    "Anthropic key": re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}"),
+    "Langfuse key": re.compile(r"\b[sp]k-lf-[0-9a-f-]{20,}"),
+    "Hugging Face token": re.compile(r"\bhf_[A-Za-z0-9]{30,}"),
+    "AWS access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+}
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+
+
+def path_problems(paths: list[str], sizes: dict[str, int]) -> list[str]:
+    found: list[str] = []
+    for path in paths:
+        if SECRET_PATH.search(path):
+            found.append(f"{path}: secrets and raw data are never committed (.gitignore)")
+        elif sizes.get(path, 0) > MAX_BYTES:
+            found.append(f"{path}: {sizes[path]} bytes; files over 1 MB stay out of git")
+    return found
+
+
+def text_problems(diff: str) -> list[str]:
+    found: list[str] = []
+    current = ""
+    for line in diff.splitlines():
+        if line.startswith("+++ b/"):
+            current = line[6:]
+        elif line.startswith("+") and not line.startswith("+++"):
+            found.extend(
+                f"{current}: {kind} found in an added line; keep it in .env"
+                for kind, pattern in SECRET_TEXT.items()
+                if pattern.search(line)
+            )
+    return found
+
+
+def staged_sizes(paths: list[str]) -> dict[str, int]:
+    sizes: dict[str, int] = {}
+    for path in paths:
+        size = git("cat-file", "-s", f":{path}").strip()
+        sizes[path] = int(size) if size.isdigit() else 0
+    return sizes
+
+
+def main() -> int:
+    paths = git("diff", "--cached", "--name-only", "--diff-filter=ACMR").split()
+    found = path_problems(paths, staged_sizes(paths))
+    found += text_problems(git("diff", "--cached", "--unified=0", "--diff-filter=ACMR"))
+    for problem in found:
+        print(f"pre-commit: {problem}", file=sys.stderr)
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

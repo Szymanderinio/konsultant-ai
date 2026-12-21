@@ -1,0 +1,111 @@
+"""The git hooks, checked on their rules and once end to end in a throwaway repository."""
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from tools.git_hooks.commit_msg import problems
+from tools.git_hooks.pre_commit import path_problems, text_problems
+
+ROOT = Path(__file__).resolve().parents[2]
+
+# Built by concatenation so this file itself never contains a key-shaped literal.
+FAKE_ANTHROPIC = "sk-" + "ant-" + "a" * 40
+FAKE_HF = "hf" + "_" + "A" * 34
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "feat(health): readiness with per-probe deadlines",
+        "fix: cancel probes when the client disconnects",
+        "feat(api)!: drop the v0 health route\n\nBREAKING CHANGE: use /health/ready",
+        "Merge branch 'feat/rag'",
+        "docs: decisions log\n\n# Please enter the commit message (git comment)",
+    ],
+)
+def test_commit_message_accepted(message: str) -> None:
+    assert problems(message) == []
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("added health check", "subject must be"),
+        ("Feat: readiness", "subject must be"),
+        ("feat(health): " + "x" * 70, "at most 72"),
+        ("feat: dodaje sprawdzanie zdrowia usług", "in English"),
+        ("feat: x\n\nCo-Authored-By: Claude <noreply@anthropic.com>", "AI attribution"),
+        ("feat: x\n\nGenerated with [Claude Code](https://claude.com)", "AI attribution"),
+        ("feat: x\n\nClaude-Session: abc", "AI attribution"),
+    ],
+)
+def test_commit_message_refused(message: str, expected: str) -> None:
+    assert any(expected in p for p in problems(message))
+
+
+def test_human_co_author_is_allowed() -> None:
+    assert problems("feat: x\n\nCo-Authored-By: Jan Kowalski <jan@example.com>") == []
+
+
+@pytest.mark.parametrize("path", [".env", "config/.env.local", ".env.prod", "data/raw/owu-1.pdf"])
+def test_secret_and_raw_paths_refused(path: str) -> None:
+    assert path_problems([path], {}) != []
+
+
+def test_env_example_and_small_files_pass_but_big_files_do_not() -> None:
+    sizes = {".env.example": 300, "eval/golden.jsonl": 40_000, "data/vectors.npy": 5_000_000}
+    found = path_problems(list(sizes), sizes)
+    assert found == ["data/vectors.npy: 5000000 bytes; files over 1 MB stay out of git"]
+
+
+def test_added_key_is_found_and_named_by_file() -> None:
+    diff = f"+++ b/src/x.py\n+API_KEY = '{FAKE_ANTHROPIC}'\n+++ b/n.md\n+token {FAKE_HF}\n"
+    assert text_problems(diff) == [
+        "src/x.py: Anthropic key found in an added line; keep it in .env",
+        "n.md: Hugging Face token found in an added line; keep it in .env",
+    ]
+
+
+def test_removed_lines_and_placeholders_pass() -> None:
+    diff = f"+++ b/.env.example\n-OLD={FAKE_ANTHROPIC}\n+ANTHROPIC_API_KEY=\n"
+    assert text_problems(diff) == []
+
+
+def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    _ = git(tmp_path, "init", "-q", "-b", "main")
+    _ = git(tmp_path, "config", "user.email", "t@example.com")
+    _ = git(tmp_path, "config", "user.name", "T")
+    hooks = tmp_path / "hooks"
+    hooks.mkdir()
+    for name, script in [("pre-commit", "pre_commit.py"), ("commit-msg", "commit_msg.py")]:
+        hook = hooks / name
+        target = ROOT / "tools" / "git_hooks" / script
+        _ = hook.write_text(f'#!/bin/sh\nexec "{sys.executable}" -I "{target}" "$@"\n')
+        hook.chmod(0o755)
+    _ = git(tmp_path, "config", "core.hooksPath", str(hooks))
+    return tmp_path
+
+
+def test_hooks_block_a_real_commit_with_a_key_and_a_bad_message(repo: Path) -> None:
+    _ = (repo / "config.py").write_text(f"KEY = '{FAKE_ANTHROPIC}'\n")
+    _ = git(repo, "add", "config.py")
+    blocked = git(repo, "commit", "-m", "feat: add config")
+    assert blocked.returncode != 0
+    assert "Anthropic key" in blocked.stderr
+
+    _ = (repo / "config.py").write_text("KEY = None\n")
+    _ = git(repo, "add", "config.py")
+    bad_message = git(repo, "commit", "-m", "wip")
+    assert bad_message.returncode != 0
+    assert "subject must be" in bad_message.stderr
+
+    ok = git(repo, "commit", "-m", "feat: add config")
+    assert ok.returncode == 0, ok.stderr

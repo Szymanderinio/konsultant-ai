@@ -1,0 +1,101 @@
+"""The audit clock and the docs checks, each on a throwaway repository."""
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from tools import audit_due, docs_check
+
+
+def git(repo: Path, *args: str) -> None:
+    _ = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=True)
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "config", "user.email", "t@example.com")
+    git(tmp_path, "config", "user.name", "T")
+    git(tmp_path, "config", "core.hooksPath", "/dev/null")
+    return tmp_path
+
+
+def commit(repo: Path, path: str, text: str = "x") -> None:
+    file = repo / path
+    file.parent.mkdir(parents=True, exist_ok=True)
+    _ = file.write_text(text)
+    git(repo, "add", path)
+    git(repo, "commit", "-q", "-m", f"chore: {path}")
+
+
+def test_audit_counts_commits_since_the_last_report(repo: Path) -> None:
+    commit(repo, "a.py")
+    commit(repo, "docs/audits/2026-12-21.md")
+    for i in range(3):
+        commit(repo, f"f{i}.py")
+
+    assert audit_due.commits_since_audit(repo) == 3
+
+
+def test_audit_readme_is_not_a_report(repo: Path) -> None:
+    commit(repo, "docs/audits/README.md")
+    commit(repo, "a.py")
+
+    assert audit_due.commits_since_audit(repo) == 2
+
+
+def test_audit_fails_only_past_the_limit(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(audit_due, "MAX_COMMITS", 2)
+    commit(repo, "docs/audits/2026-12-21.md")
+    commit(repo, "a.py")
+    commit(repo, "b.py")
+    assert audit_due.main(repo) == 0
+
+    commit(repo, "c.py")
+    assert audit_due.main(repo) == 1
+    assert "audit due: 3 commits" in capsys.readouterr().err
+
+
+def test_broken_relative_link_is_reported_but_urls_anchors_and_code_are_not(repo: Path) -> None:
+    commit(repo, "docs/spec.md", "# Spec\n")
+    commit(
+        repo,
+        "README.md",
+        (
+            "[spec](docs/spec.md#m1) [web](https://example.com) [top](#run-it)\n"
+            + "[gone](docs/missing.md)\n```\n[in code](not/checked.md)\n```\n"
+        ),
+    )
+
+    found = docs_check.broken_links(repo, docs_check.tracked_markdown(repo))
+
+    assert found == ["README.md: broken link to docs/missing.md"]
+
+
+def test_claude_md_budget(repo: Path) -> None:
+    _ = (repo / "CLAUDE.md").write_text("line\n" * docs_check.CLAUDE_MD_MAX_LINES)
+    assert docs_check.claude_md_budget(repo) == []
+
+    _ = (repo / "CLAUDE.md").write_text("line\n" * (docs_check.CLAUDE_MD_MAX_LINES + 1))
+    assert "budget" in docs_check.claude_md_budget(repo)[0]
+
+
+def test_decision_record_needs_its_sections_and_an_index_entry(repo: Path) -> None:
+    folder = repo / "docs" / "decisions"
+    folder.mkdir(parents=True)
+    complete = "\n".join(docs_check.ADR_SECTIONS)
+    _ = (folder / "0000-template.md").write_text("template, not checked")
+    _ = (folder / "0001-python.md").write_text(complete)
+    _ = (folder / "0002-health.md").write_text("## Status\n## Context\n")
+    _ = (folder / "README.md").write_text("- [0001](0001-python.md)\n")
+
+    found = docs_check.decision_records(repo)
+
+    assert found == [
+        "0002-health.md: missing `## Decision`",
+        "0002-health.md: missing `## Consequences`",
+        "0002-health.md: not listed in docs/decisions/README.md",
+    ]

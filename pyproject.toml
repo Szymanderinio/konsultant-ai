@@ -66,9 +66,11 @@ enableTypeIgnoreComments = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The repo root on sys.path makes `tools` importable; importlib mode avoids test-module name clashes.
+pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = ["--strict-markers", "--strict-config", "-ra", "-m", "not integration"]
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra", "-m", "not integration"]
 markers = ["integration: needs the services from compose.yaml (make up)"]
 # A warning in a test run is a bug to fix, not noise.
 filterwarnings = ["error"]

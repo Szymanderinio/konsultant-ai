@@ -1,0 +1,42 @@
+"""Fail when the periodic quality audit is overdue.
+
+An audit is a dated report in `docs/audits/` (`YYYY-MM-DD.md`, written by the `audit` skill).
+This counts the commits since the last commit that added or changed such a report; more than
+MAX_COMMITS fails `make ci`, so the audit cannot slide. Stdlib only.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+MAX_COMMITS = 20
+REPORTS = "docs/audits/2*.md"
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def commits_since_audit(repo: Path) -> int:
+    last = git(repo, "log", "-1", "--format=%H", "--", REPORTS)
+    if not last:
+        return int(git(repo, "rev-list", "--count", "HEAD"))
+    return int(git(repo, "rev-list", "--count", f"{last}..HEAD"))
+
+
+def main(repo: Path | None = None) -> int:
+    count = commits_since_audit(repo or Path.cwd())
+    if count > MAX_COMMITS:
+        reason = f"audit due: {count} commits since the last report in docs/audits/"
+        print(f"{reason} (limit {MAX_COMMITS}); run the `audit` skill.", file=sys.stderr)
+        return 1
+    print(f"audit: {count}/{MAX_COMMITS} commits since the last report")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
