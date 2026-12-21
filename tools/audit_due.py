@@ -29,8 +29,17 @@ def commits_since_audit(repo: Path) -> int:
     return int(git(repo, "rev-list", "--count", f"{last}..HEAD"))
 
 
+def report_staged(repo: Path) -> bool:
+    """A new report waiting in the index: the commit that adds it must pass `make ci` too."""
+    return bool(git(repo, "diff", "--cached", "--name-only", "--diff-filter=A", "--", REPORTS))
+
+
 def main(repo: Path | None = None) -> int:
-    count = commits_since_audit(repo or Path.cwd())
+    repo = repo or Path.cwd()
+    count = commits_since_audit(repo)
+    if count > MAX_COMMITS and report_staged(repo):
+        print(f"audit: {count} commits since the last report; the new report is staged")
+        return 0
     if count > MAX_COMMITS:
         reason = f"audit due: {count} commits since the last report in docs/audits/"
         print(f"{reason} (limit {MAX_COMMITS}); run the `audit` skill.", file=sys.stderr)

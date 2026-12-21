@@ -75,6 +75,27 @@ def test_audit_fails_only_past_the_limit(
     assert "audit due: 3 commits" in capsys.readouterr().err
 
 
+def test_a_staged_new_report_lets_its_own_commit_pass(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(audit_due, "MAX_COMMITS", 1)
+    commit(repo, "a.py")
+    commit(repo, "b.py")
+    assert audit_due.main(repo) == 1
+
+    _ = (repo / "docs" / "audits").mkdir(parents=True)
+    _ = (repo / "docs" / "audits" / "2026-12-22.md").write_text("# Audit\n")
+    git(repo, "add", "docs/audits/2026-12-22.md")
+    assert audit_due.main(repo) == 0
+
+
+def test_docs_check_main_fails_on_any_problem(repo: Path) -> None:
+    _ = (repo / "CLAUDE.md").write_text("line\n" * (docs_check.CLAUDE_MD_MAX_LINES + 1))
+    git(repo, "add", "CLAUDE.md")
+
+    assert docs_check.main(repo) == 1
+
+
 def test_broken_relative_link_is_reported_but_urls_anchors_and_code_are_not(repo: Path) -> None:
     commit(repo, "docs/spec.md", "# Spec\n")
     commit(
