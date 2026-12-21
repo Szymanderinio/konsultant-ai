@@ -104,7 +104,7 @@ async def test_probes_run_concurrently_not_one_after_another() -> None:
     probes = [HangingProbe(f"p{i}") for i in range(5)]
 
     started = time.perf_counter()
-    _ = await run_probes(probes, timeout_s=0.2)
+    await run_probes(probes, timeout_s=0.2)
     elapsed = time.perf_counter() - started
 
     # Sequential would take 5 x 0.2 s = 1 s.
@@ -115,9 +115,9 @@ async def test_cancelling_the_request_cancels_every_running_probe() -> None:
     # A client that disconnects cancels the request task; no probe may keep running after it.
     probes = [HangingProbe("qdrant"), HangingProbe("redis")]
     request = asyncio.create_task(run_probes(probes, timeout_s=30.0))
-    _ = await asyncio.gather(*(p.started.wait() for p in probes))
+    await asyncio.gather(*(p.started.wait() for p in probes))
 
-    _ = request.cancel()
+    request.cancel()
     with pytest.raises(asyncio.CancelledError):
         await request
 
@@ -134,7 +134,7 @@ async def test_latency_is_measured_per_probe() -> None:
 
 async def test_no_probes_is_a_configuration_error() -> None:
     with pytest.raises(ValueError, match="at least one probe"):
-        _ = await run_probes([], timeout_s=1.0)
+        await run_probes([], timeout_s=1.0)
 
 
 async def test_the_reason_goes_to_the_server_log_with_credentials_masked(
@@ -154,6 +154,6 @@ async def test_the_reason_goes_to_the_server_log_with_credentials_masked(
 
 async def test_a_timeout_is_logged_with_its_deadline(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level("WARNING", logger="konsultant_ai.health.runner"):
-        _ = await run_probes([HangingProbe("qdrant")], timeout_s=0.05)
+        await run_probes([HangingProbe("qdrant")], timeout_s=0.05)
 
     assert caplog.messages == ["probe qdrant timed out after 0.05 s"]

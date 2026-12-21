@@ -9,7 +9,7 @@ from tools import audit_due, docs_check
 
 
 def git(repo: Path, *args: str) -> None:
-    _ = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=True)
+    subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=True)
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def repo(tmp_path: Path) -> Path:
 def commit(repo: Path, path: str, text: str = "x") -> None:
     file = repo / path
     file.parent.mkdir(parents=True, exist_ok=True)
-    _ = file.write_text(text)
+    file.write_text(text)
     git(repo, "add", path)
     git(repo, "commit", "-q", "-m", f"chore: {path}")
 
@@ -83,14 +83,14 @@ def test_a_staged_new_report_lets_its_own_commit_pass(
     commit(repo, "b.py")
     assert audit_due.main(repo) == 1
 
-    _ = (repo / "docs" / "audits").mkdir(parents=True)
-    _ = (repo / "docs" / "audits" / "2026-12-22.md").write_text("# Audit\n")
+    (repo / "docs" / "audits").mkdir(parents=True)
+    (repo / "docs" / "audits" / "2026-12-22.md").write_text("# Audit\n")
     git(repo, "add", "docs/audits/2026-12-22.md")
     assert audit_due.main(repo) == 0
 
 
 def test_docs_check_main_fails_on_any_problem(repo: Path) -> None:
-    _ = (repo / "CLAUDE.md").write_text("line\n" * (docs_check.CLAUDE_MD_MAX_LINES + 1))
+    (repo / "CLAUDE.md").write_text("line\n" * (docs_check.CLAUDE_MD_MAX_LINES + 1))
     git(repo, "add", "CLAUDE.md")
 
     assert docs_check.main(repo) == 1
@@ -113,11 +113,11 @@ def test_broken_relative_link_is_reported_but_urls_anchors_and_code_are_not(repo
 
 
 def test_links_resolve_against_what_git_will_commit(repo: Path) -> None:
-    _ = (repo / ".gitignore").write_text(".env\n")
-    _ = (repo / ".env").write_text("SECRET=1\n")
+    (repo / ".gitignore").write_text(".env\n")
+    (repo / ".env").write_text("SECRET=1\n")
     commit(repo, "docs/spec.md", "# Spec\n")
     commit(repo, "src/app.py")
-    _ = (repo / "docs" / "new.md").write_text("# New, not yet committed\n")
+    (repo / "docs" / "new.md").write_text("# New, not yet committed\n")
     commit(
         repo,
         "README.md",
@@ -136,10 +136,10 @@ def test_links_resolve_against_what_git_will_commit(repo: Path) -> None:
 
 
 def test_claude_md_budget(repo: Path) -> None:
-    _ = (repo / "CLAUDE.md").write_text("line\n" * docs_check.CLAUDE_MD_MAX_LINES)
+    (repo / "CLAUDE.md").write_text("line\n" * docs_check.CLAUDE_MD_MAX_LINES)
     assert docs_check.claude_md_budget(repo) == []
 
-    _ = (repo / "CLAUDE.md").write_text("line\n" * (docs_check.CLAUDE_MD_MAX_LINES + 1))
+    (repo / "CLAUDE.md").write_text("line\n" * (docs_check.CLAUDE_MD_MAX_LINES + 1))
     assert "budget" in docs_check.claude_md_budget(repo)[0]
 
 
@@ -147,11 +147,11 @@ def test_decision_record_needs_its_sections_and_an_index_entry(repo: Path) -> No
     folder = repo / "docs" / "decisions"
     folder.mkdir(parents=True)
     complete = "\n".join(docs_check.ADR_SECTIONS)
-    _ = (folder / "0000-template.md").write_text("template, not checked")
-    _ = (folder / "0001-python.md").write_text(complete)
-    _ = (folder / "0002-health.md").write_text("## Status\n## Context\n### Decision\n")
-    _ = (folder / "0003_Cache.md").write_text("no sections")
-    _ = (folder / "README.md").write_text("- [0001](0001-python.md)\n")
+    (folder / "0000-template.md").write_text("template, not checked")
+    (folder / "0001-python.md").write_text(complete)
+    (folder / "0002-health.md").write_text("## Status\n## Context\n### Decision\n")
+    (folder / "0003_Cache.md").write_text("no sections")
+    (folder / "README.md").write_text("- [0001](0001-python.md)\n")
 
     found = docs_check.decision_records(repo)
 

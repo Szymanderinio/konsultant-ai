@@ -61,6 +61,8 @@ include = ["src", "tests", "tools", "experiments"]
 pythonVersion = "3.13"
 typeCheckingMode = "recommended"
 failOnWarnings = true
+# A discarded return value (`write_text` returns a byte count) is not a bug; `_ =` everywhere was noise.
+reportUnusedCallResult = false
 # A deliberate break is `# pyright: ignore[rule]`, never a bare `# type: ignore`.
 enableTypeIgnoreComments = false
 

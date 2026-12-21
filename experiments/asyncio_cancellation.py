@@ -27,13 +27,13 @@ async def boom() -> None:
 
 
 async def outer_gather() -> None:
-    _ = await asyncio.gather(hang("a"), hang("b"))
+    await asyncio.gather(hang("a"), hang("b"))
 
 
 async def main() -> None:
     task = asyncio.create_task(outer_gather())
     await asyncio.sleep(0.05)
-    _ = task.cancel()
+    task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await task
     print("outer cancel, gather:", state)
@@ -41,16 +41,16 @@ async def main() -> None:
     state.clear()
     sibling = asyncio.ensure_future(hang("c"))
     with contextlib.suppress(RuntimeError):
-        _ = await asyncio.gather(sibling, boom())
+        await asyncio.gather(sibling, boom())
     await asyncio.sleep(0.05)
     print("child error, gather: sibling c =", state.get("c", "still running"))
-    _ = sibling.cancel()
+    sibling.cancel()
 
     state.clear()
     try:
         async with asyncio.TaskGroup() as group:
-            _ = group.create_task(hang("d"))
-            _ = group.create_task(boom())
+            group.create_task(hang("d"))
+            group.create_task(boom())
     except* RuntimeError:
         pass
     print("child error, TaskGroup: sibling d =", state.get("d"))

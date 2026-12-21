@@ -28,7 +28,7 @@ class QdrantProbe:
 
     async def check(self) -> None:
         resp = await self._http.get(self._url)
-        _ = resp.raise_for_status()
+        resp.raise_for_status()
 
 
 @final
@@ -54,4 +54,4 @@ class PostgresProbe:
 
     async def check(self) -> None:
         async with await psycopg.AsyncConnection.connect(self._dsn) as conn:
-            _ = await conn.execute("SELECT 1")
+            await conn.execute("SELECT 1")

@@ -97,29 +97,29 @@ def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
-    _ = git(tmp_path, "init", "-q", "-b", "main")
-    _ = git(tmp_path, "config", "user.email", "t@example.com")
-    _ = git(tmp_path, "config", "user.name", "T")
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "config", "user.email", "t@example.com")
+    git(tmp_path, "config", "user.name", "T")
     hooks = tmp_path / "hooks"
     hooks.mkdir()
     for name, script in [("pre-commit", "pre_commit.py"), ("commit-msg", "commit_msg.py")]:
         hook = hooks / name
         target = ROOT / "tools" / "git_hooks" / script
-        _ = hook.write_text(f'#!/bin/sh\nexec "{sys.executable}" -I "{target}" "$@"\n')
+        hook.write_text(f'#!/bin/sh\nexec "{sys.executable}" -I "{target}" "$@"\n')
         hook.chmod(0o755)
-    _ = git(tmp_path, "config", "core.hooksPath", str(hooks))
+    git(tmp_path, "config", "core.hooksPath", str(hooks))
     return tmp_path
 
 
 def test_hooks_block_a_real_commit_with_a_key_and_a_bad_message(repo: Path) -> None:
-    _ = (repo / "config.py").write_text(f"KEY = '{FAKE_ANTHROPIC}'\n")
-    _ = git(repo, "add", "config.py")
+    (repo / "config.py").write_text(f"KEY = '{FAKE_ANTHROPIC}'\n")
+    git(repo, "add", "config.py")
     blocked = git(repo, "commit", "-m", "feat: add config")
     assert blocked.returncode != 0
     assert "Anthropic key" in blocked.stderr
 
-    _ = (repo / "config.py").write_text("KEY = None\n")
-    _ = git(repo, "add", "config.py")
+    (repo / "config.py").write_text("KEY = None\n")
+    git(repo, "add", "config.py")
     bad_message = git(repo, "commit", "-m", "wip")
     assert bad_message.returncode != 0
     assert "subject must be" in bad_message.stderr
@@ -132,25 +132,25 @@ def test_file_names_with_spaces_and_polish_letters_commit(repo: Path) -> None:
     docs = repo / "docs"
     docs.mkdir()
     for name in ["owu warta.md", "ogólne.md"]:
-        _ = (docs / name).write_text("# OWU\n")
-        _ = git(repo, "add", f"docs/{name}")
+        (docs / name).write_text("# OWU\n")
+        git(repo, "add", f"docs/{name}")
     ok = git(repo, "commit", "-m", "docs: add terms")
     assert ok.returncode == 0, ok.stderr
 
 
 def test_key_in_a_file_git_calls_binary_is_still_found(repo: Path) -> None:
-    _ = (repo / "blob.bin").write_bytes(b"\x00\x01ANTHROPIC_API_KEY=" + FAKE_ANTHROPIC.encode())
-    _ = git(repo, "add", "blob.bin")
+    (repo / "blob.bin").write_bytes(b"\x00\x01ANTHROPIC_API_KEY=" + FAKE_ANTHROPIC.encode())
+    git(repo, "add", "blob.bin")
     blocked = git(repo, "commit", "-m", "feat: add blob")
     assert blocked.returncode != 0
     assert "Anthropic key" in blocked.stderr
 
 
 def test_verbose_commit_with_polish_text_in_the_diff_passes(repo: Path) -> None:
-    _ = (repo / "msg.py").write_text("MSG = 'usługa'\n")
-    _ = git(repo, "add", "msg.py")
+    (repo / "msg.py").write_text("MSG = 'usługa'\n")
+    git(repo, "add", "msg.py")
     editor = repo / "editor.py"
-    _ = editor.write_text(
+    editor.write_text(
         "import pathlib, sys\np = pathlib.Path(sys.argv[1])\n"
         + "p.write_text('feat: add message\\n' + p.read_text())\n"
     )
@@ -162,16 +162,16 @@ def test_verbose_commit_with_polish_text_in_the_diff_passes(repo: Path) -> None:
 
 
 def test_env_file_is_refused_end_to_end(repo: Path) -> None:
-    _ = (repo / ".env").write_text("X=1\n")
-    _ = git(repo, "add", "-f", ".env")
+    (repo / ".env").write_text("X=1\n")
+    git(repo, "add", "-f", ".env")
     blocked = git(repo, "commit", "-m", "feat: add env")
     assert blocked.returncode != 0
     assert ".env: secrets" in blocked.stderr
 
 
 def test_file_over_1_mb_is_refused_end_to_end(repo: Path) -> None:
-    _ = (repo / "big.bin").write_bytes(b"0" * 1_500_000)
-    _ = git(repo, "add", "big.bin")
+    (repo / "big.bin").write_bytes(b"0" * 1_500_000)
+    git(repo, "add", "big.bin")
     blocked = git(repo, "commit", "-m", "feat: add big")
     assert blocked.returncode != 0
     assert "1 MB" in blocked.stderr
@@ -180,12 +180,12 @@ def test_file_over_1_mb_is_refused_end_to_end(repo: Path) -> None:
 def test_revert_after_a_conflict_passes_the_message_hook(repo: Path) -> None:
     """`git revert --no-edit` skips commit-msg; `revert --continue` after a conflict runs it."""
     for value in ("A = 1\n", "A = 2\n"):
-        _ = (repo / "a.py").write_text(value)
-        _ = git(repo, "add", "a.py")
+        (repo / "a.py").write_text(value)
+        git(repo, "add", "a.py")
         assert git(repo, "commit", "-m", f"feat: set {value.strip()}").returncode == 0
     assert git(repo, "revert", "--no-edit", "HEAD~1").returncode != 0, "expected a conflict"
-    _ = (repo / "a.py").write_text("A = 0\n")
-    _ = git(repo, "add", "a.py")
+    (repo / "a.py").write_text("A = 0\n")
+    git(repo, "add", "a.py")
 
     run = subprocess.run(
         ["git", "-C", str(repo), "revert", "--continue"],
