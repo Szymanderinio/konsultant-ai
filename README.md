@@ -1,3 +1,120 @@
 # konsultant-ai
 
-Work in progress: see docs/spec.md.
+A first-line customer-service assistant for motor insurance, in Polish. It answers questions about OC,
+AC and assistance cover **only with a citation** from the insurer's public policy terms (OWU), and
+otherwise hands the case to a human consultant with a structured summary. Every claim about quality,
+cost and latency in this repo is a number from a script in this repo.
+
+> **Status:** foundation done (M0). Retrieval, the agent, evaluation and guardrails are the next
+> milestones; their results tables below stay empty until they are measured.
+> Progress: [`docs/status.md`](docs/status.md).
+
+## What it will show
+
+- **No answer without a source.** 15 questions the policy terms do not answer measure hallucination;
+  the right answer to them is a hand-off.
+- **Polish in retrieval, measured.** BM25 with and without lemmatisation, sparse vectors from bge-m3,
+  dense models side by side, on questions with paragraph numbers and inflected forms.
+- **A hand-off a consultant can use.** A structured summary, scored on whether the consultant would
+  have to ask the customer again.
+- **Cost and latency next to quality.** Time to first token, p95 and cost per conversation in every
+  results table.
+- **Guardrails in Polish.** Presidio with Polish identifiers, prompt-injection classifiers tested on
+  Polish attacks (in questions and inside retrieved documents), content safety with Bielik Guard.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph ingest [Ingest, offline]
+    PDF[OWU PDFs] --> DOC[Docling] --> CH[3 chunkers] --> IDX[(Qdrant<br/>dense + sparse)]
+  end
+  Q[customer question] --> G[guardrails<br/>PII · injection · safety] --> A[LangGraph agent]
+  A --> R[hybrid search<br/>+ reranker] --> IDX
+  A --> L[LiteLLM<br/>Claude · Bielik] --> ANS[answer with citation<br/>or hand-off]
+  A -.-> T[Langfuse traces]
+```
+
+| Part | Owns | State |
+|---|---|---|
+| `konsultant_ai.api` | FastAPI app, lifespan, routes | built |
+| `konsultant_ai.health` | Readiness: concurrent probes, a deadline each | built |
+| Retrieval (M1–M3) | Corpus, chunkers, embeddings, hybrid search, reranking | planned |
+| Answering and agent (M4–M5) | SSE answers, LiteLLM, LangGraph, hand-off | planned |
+| Evaluation and guardrails (M6–M7) | LLM judge, CI regression gate, Presidio, classifiers | planned |
+
+Layers are enforced with import-linter; [`docs/architecture.md`](docs/architecture.md) says where new
+code goes.
+
+## Results
+
+Filled in by the milestones in [`docs/spec.md`](docs/spec.md), each with its command and date.
+
+| Question | Milestone | Result |
+|---|---|---|
+| Which embedding model and chunking work best on Polish policy terms? | M2 | not measured yet |
+| How much do hybrid search and a reranker add, and what do they cost in latency? | M3 | not measured yet |
+| How often does the assistant answer a question the terms do not cover? | M6 | not measured yet |
+| Which injection classifier works on Polish attacks? | M7 | not measured yet |
+| Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
+
+## How it is kept correct
+
+| Net | What it pins | Tests (2026-12-21) |
+|---|---|---|
+| Unit | readiness rules: deadlines, concurrency, cancellation, no error text leaks, HTTP codes | 13 |
+| Guardrails | the agent hook, git hooks, audit clock, docs check: refused and allowed cases | 67 |
+| Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop | 5 |
+
+- **Every commit passes `make ci`:** ruff (with `ASYNC` rules against blocking calls in async code),
+  formatting, basedpyright with warnings as errors, import-linter layers, the docs check, the audit
+  clock and the tests. pytest turns any warning into a failure.
+- **CI on GitHub** runs the same checks, then the integration tests against `compose.yaml`; actions are
+  pinned to commits.
+- **A test earns its place by failing on the bug it guards** ([`docs/testing.md`](docs/testing.md)).
+
+## Built with AI coding agents, under guardrails
+
+The repository is set up for Claude Code (and any agent that reads `AGENTS.md`):
+
+- [`CLAUDE.md`](CLAUDE.md): a map under 100 lines (checked) with ten rules: spec first, never guess,
+  results are measurements, tests with every change, async all the way, secrets stay in `.env`.
+- **Guardrails that block, each tested:** a `PreToolUse` hook refuses `git add -A`, force pushes,
+  skipped hooks and printing `.env` (and asks before paid GPU time); git hooks refuse secrets, big
+  files and AI attribution lines.
+- **Decisions with evidence:** [`docs/decisions/`](docs/decisions/README.md), one record per choice,
+  with what was measured or read.
+- **A periodic audit that cannot be skipped:** `make ci` fails after 20 commits without a report in
+  [`docs/audits/`](docs/audits/README.md).
+- **Self-improvement:** mistakes go to [`docs/lessons.md`](docs/lessons.md); the second time, they become
+  a test, a hook or a rule. Skills in `.claude/skills/`: `milestone`, `audit`, `wrapup`.
+
+## Tech
+
+Python 3.13 · FastAPI · Pydantic 2 · httpx · redis-py · psycopg 3 · uv · ruff · basedpyright ·
+import-linter · pytest — Qdrant 1.20 · Redis 8.12 · Postgres 18 in Docker Compose · GitHub Actions.
+Planned: Docling, sentence-transformers, LangGraph, LiteLLM, Langfuse, Presidio, vLLM.
+
+## Run it
+
+Needs [uv](https://docs.astral.sh/uv/), `make` and Docker.
+
+```sh
+make install          # Python env, dev tools, git hooks
+make up               # Qdrant, Redis, Postgres (healthy before it returns)
+make dev              # the API on :8000
+curl localhost:8000/health/ready
+```
+
+```sh
+make ci                 # everything a commit must pass
+make test-integration   # against the running services
+```
+
+Copy `.env.example` to `.env` for API keys (needed from M4).
+
+## Where to read next
+
+- [`docs/spec.md`](docs/spec.md): the product, the non-goals and each milestone's acceptance criteria.
+- [`docs/status.md`](docs/status.md): what is done, with the evidence.
+- [`docs/contributing.md`](docs/contributing.md): the workflow and every guardrail in one table.

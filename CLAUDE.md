@@ -1,0 +1,76 @@
+# konsultant-ai: agent map
+
+A Polish customer-service assistant for motor insurance (OC, AC, assistance). It answers from public
+policy terms (OWU) only with a citation, and hands the case to a human otherwise. Every claim about
+quality, cost or latency is a number from a measurement in this repo.
+
+Where things are, one place each:
+- What we build and how a milestone is accepted: [`docs/spec.md`](docs/spec.md) · progress:
+  [`docs/status.md`](docs/status.md).
+- How the code is laid out and where new code goes: [`docs/architecture.md`](docs/architecture.md).
+- Why it is built this way (dated, with the evidence): [`docs/decisions/`](docs/decisions/README.md).
+- What counts as a good test: [`docs/testing.md`](docs/testing.md) · how to work here:
+  [`docs/contributing.md`](docs/contributing.md).
+- Mistakes already made, and the rule each became: [`docs/lessons.md`](docs/lessons.md).
+
+## Rules for every agent (subagents too)
+
+1. **Spec first.** Work starts from a milestone in `docs/spec.md` and its acceptance criteria. No
+   criterion, no code: write the criterion first, as a command that passes or fails.
+2. **Never guess.** A model id, an API field, a library default or a price comes from a source you
+   read in this session (docs, the package source, a run), and the source goes in the decision record
+   or a code comment. Unsure: say so and measure.
+3. **A result is a measurement.** README and docs quote numbers produced by a script in this repo, with
+   the command and the date. An estimate is labelled as an estimate and never shown as a result.
+4. **Tests ship with the change** and follow `docs/testing.md`: each test asserts a real outcome and
+   fails on the bug it guards. A bug fix starts with a test that reproduces it.
+5. **Async all the way.** Request paths are `async def` with async clients. A blocking call goes
+   through `asyncio.to_thread`. Every external call has a deadline (`asyncio.timeout`).
+6. **Secrets stay in `.env`.** Never read, print or copy `.env`; the names are in `.env.example`.
+   Errors that leave the process carry the exception type, not its message.
+7. **Paid runs need a yes.** GPU time, Batch API jobs and evaluation runs over ~1 USD start only after
+   the user approved a written cost estimate.
+8. **Decisions are recorded.** A choice someone could reasonably make differently (a library, a model,
+   a threshold, a layout) gets a record in `docs/decisions/` from `0000-template.md`, status
+   `Proposed` until the user accepts it.
+9. **Commits:** one finished step each, explicit paths (`git add <path>`), English conventional
+   subject, no AI attribution. The git hooks enforce it; never bypass them.
+10. **Learn once.** A mistake goes to `docs/lessons.md`. The second time, it becomes a test, a hook or a
+    rule here (the `wrapup` skill).
+
+## Layout
+
+```
+src/konsultant_ai/
+  api/        FastAPI transport: app factory, lifespan, routes, status codes
+  health/     dependency probes and the readiness runner
+  config.py   Settings from the environment (.env in development)
+tests/
+  unit/         fast, no services
+  integration/  against compose.yaml (`-m integration`)
+  repo_tools/   the guardrails in tools/
+tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py
+docs/         spec, status, architecture, decisions/, testing, contributing, lessons, audits/
+```
+
+Layers are enforced by import-linter: `api` → `health` → `config`, never upwards. New layers get a
+contract in `pyproject.toml` in the same commit.
+
+## Commands
+
+- `make install` (uv sync + git hooks) · `make up` / `make down` (Qdrant, Redis, Postgres)
+- `make ci`: lint (ruff, format, basedpyright, import-linter), docs check, audit clock, tests
+- `make test` (no services) · `make test-integration` (starts the services) · `make dev` (API :8000)
+
+## Skills
+
+- `milestone`: start a milestone from the spec (criteria first, tests first).
+- `audit`: the periodic quality audit; `make ci` fails when one is overdue.
+- `wrapup`: end of a session: lessons, status, rules.
+
+## Traps
+
+- Postgres runs on host port 55433, Redis 56379, Qdrant 56333 (defaults are taken on this machine).
+- The Qdrant image has no curl: its healthcheck speaks HTTP over bash `/dev/tcp`.
+- `pytest` deselects `integration` by default; `filterwarnings = error` turns any warning into a failure.
+- Language: everything in the repo in English; the user is answered in Polish.

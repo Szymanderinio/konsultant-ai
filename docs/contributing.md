@@ -1,0 +1,44 @@
+# Contributing
+
+The same workflow for people and AI coding agents. The rules an agent loads every session are in
+[`CLAUDE.md`](../CLAUDE.md); this page is the long form.
+
+## Setup
+
+```sh
+make install   # uv sync and the git hooks (core.hooksPath = .githooks)
+make up        # Qdrant, Redis, Postgres from compose.yaml
+make ci        # must pass before every commit
+```
+
+Copy `.env.example` to `.env` for the API keys. `.env` never leaves your machine.
+
+## A unit of work
+
+1. Pick the milestone in [`spec.md`](spec.md); write or sharpen its acceptance criteria first.
+2. Record any choice someone could make differently in [`decisions/`](decisions/README.md).
+3. Write the test that fails, then the code, then the missing cases ([`testing.md`](testing.md)).
+4. `make ci` green; commit with explicit paths.
+5. Update [`status.md`](status.md) when a milestone criterion passes; add a lesson when something
+   went wrong ([`lessons.md`](lessons.md)).
+
+## Commits
+
+- Subject: `<type>(<scope>): <subject>`, at most 72 characters, English. Types: `feat`, `fix`, `docs`,
+  `test`, `refactor`, `perf`, `build`, `ci`, `chore`.
+- Body: what changed and why, a few short points.
+- No AI attribution lines. The `commit-msg` hook refuses them; the `pre-commit` hook refuses secrets,
+  `.env` files, raw data and files over 1 MB.
+
+## Guardrails
+
+| Layer | Where | What it stops |
+|---|---|---|
+| Claude Code deny rules | `.claude/settings.json` | the plain forms: `git add -A`, `push -f`, reading `.env` |
+| Bash hook | `tools/hooks/bash_guard.py` | the disguised forms (`git -C x add -A`, `bash -c "cat .env"`); asks before paid GPU time |
+| Git hooks | `.githooks/`, `tools/git_hooks/` | secrets and big files in commits; bad commit messages |
+| Lint | `pyproject.toml` | blocking calls in async code (ruff `ASYNC`), layer breaks (import-linter), type holes (basedpyright, warnings fail) |
+| Audit clock | `tools/audit_due.py` | more than 20 commits without a quality audit |
+| Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md`, incomplete decision records |
+
+Each guardrail has tests in `tests/repo_tools/`, including the commands it must let through.

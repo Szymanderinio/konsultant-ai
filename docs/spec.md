@@ -1,0 +1,122 @@
+# Spec
+
+## Product
+
+A first-line assistant for a motor insurer's customer service, in Polish. A customer asks about their
+cover (OC, AC, assistance); the assistant answers from the insurer's public policy terms (OWU) **with a
+citation**, or hands the case to a human consultant with a structured summary, so the consultant does
+not have to ask again.
+
+What makes it worth showing:
+
+- It refuses to answer without a source: 15 questions the OWU do not answer measure hallucination.
+- Polish inflection in retrieval is measured, not assumed (BM25 with and without lemmatisation).
+- The hand-off is scored: would the consultant need to ask the customer again?
+- Cost and latency per conversation sit next to quality.
+
+## Non-goals
+
+- A chat UI presented as a product (a demo page is fine, labelled as one).
+- Training or fine-tuning; conclusions from synthetic data evaluated on the same synthetic data.
+- Claims from a 2-point difference on 100 questions: that is noise.
+- Breadth for its own sake: each milestone answers one question with one table.
+
+## Ground rules
+
+- **Data:** OWU PDFs are public but not ours: they stay out of git (`data/raw/`), and the repo holds
+  their URLs and a download script. Customer data in tests is synthetic, with valid checksums.
+- **Costs:** GPU time, Batch API runs and evaluations over ~1 USD start after the user approved a
+  written estimate (`CLAUDE.md`, rule 7). Budgets: GPU at most 20 USD (prepaid credit), Claude API
+  at most 80 PLN.
+- **Models:** each model id below was checked on Hugging Face on 2026-12-21 (exists; gate; license).
+  A gated model is noted; a non-commercial or copyleft license is noted where it constrains use.
+
+## Milestones and acceptance criteria
+
+Each criterion is a command that passes or fails, or a table produced by a script in the repo.
+Progress is tracked in [`status.md`](status.md).
+
+### M0 Foundation
+
+- `make ci` passes; `make test-integration` passes against `make up`.
+- `GET /health/live` is 200 with every dependency down; `GET /health/ready` is 503 naming the failing
+  dependency, within the probe deadline, with no error text leaking.
+- Guardrails refuse `git add -A`, force pushes, skipped hooks, printing `.env` and AI attribution.
+
+### M1 Corpus and golden set
+
+- `data/sources.toml` lists 5–8 public OWU (OC, AC, assistance) with URL and SHA-256;
+  `make corpus` downloads them to `data/raw/` and converts them with Docling to Markdown.
+- `eval/golden.jsonl`: 60 questions in Polish, 15 in English, 15 the OWU do not answer. Each answerable
+  item has document, page, a verbatim quote and a reference answer; no chunk ids (every chunking
+  strategy cuts differently).
+- A test checks the schema and that every quote occurs in its converted document.
+- Drafted with an LLM, every item reviewed by a person; the share of rejected drafts is recorded.
+
+### M2 Chunking and embeddings
+
+- Three chunkers (fixed size with overlap, by heading, by paragraph), each ≤ ~450 tokens.
+  A chunk is a hit when it contains the quote.
+- recall@k, MRR and nDCG@k written here, tested on hand-computed cases, then compared with a library.
+- Models: `intfloat/multilingual-e5-large` (MIT; `query:` / `passage:` prefixes), `BAAI/bge-m3`
+  (MIT), `Qwen/Qwen3-Embedding-0.6B` (Apache-2.0; instruction on the query only).
+- Output: a 3 models × 3 chunkers table, English questions reported separately.
+
+### M3 Hybrid search and reranking
+
+- Sparse in three variants: BM25 on raw text, BM25 on spaCy `pl_core_news_lg` lemmas
+  (GPL-3.0: used offline for the experiment), sparse vectors from bge-m3.
+- Fusion: RRF and DBSF in Qdrant.
+- Rerank top-50 → top-5 with `BAAI/bge-reranker-v2-m3` and `Qwen/Qwen3-Reranker-0.6B`.
+- Output: dense → hybrid → + reranker: recall@5, MRR, p95 latency.
+
+### M4 Answering service
+
+- An async endpoint streams tokens over SSE; every model call sits under `asyncio.timeout`;
+  a client disconnect cancels the work.
+- It answers only with a citation from retrieved text, otherwise it hands off.
+- LiteLLM (version pinned with hashes) routes Claude and a local Bielik through Ollama; Langfuse traces.
+- Output: time to first token, p95, cost per question.
+
+### M5 Agent
+
+- LangGraph with four tools: `search_terms`, `check_policy` (test database), `open_claim`
+  (idempotent), `hand_off`; checkpointer in Postgres; `interrupt` before effects.
+- The hand-off is a structured summary; the context has a token budget.
+- 20 conversation scenarios score tool choice and hand-off timing.
+
+### M6 Evaluation
+
+- An LLM judge with a rubric, from a different model family than the generator, calibrated against
+  30 human labels; agreement reported.
+- Metrics: hallucination on unanswerable questions, hand-off quality, cost and latency per conversation.
+- A CI regression gate on 10–20 examples, run by label; large runs through the Batch API.
+
+### M7 Guardrails
+
+- Presidio with Polish recognizers: PESEL (built in), NIP, phone, plate number, policy number;
+  spaCy entities mapped to PERSON and LOCATION.
+- Prompt injection: `meta-llama/Llama-Prompt-Guard-2-86M` (gated, approved 2026-12-21) and
+  `Qwen/Qwen3Guard-Gen-0.6B`, on user input and on retrieved passages.
+- Content safety: `speakleash/Bielik-Guard-0.1B-v1.1` (gated, auto-approved).
+- Output: detected attacks and false alarms per model on 40 attacks and 40 ordinary questions.
+
+### M8 Experiments
+
+- Speech: Whisper on audio downsampled to 8 kHz; word error rate, digits separately; numbers with a
+  checksum (PESEL, policy) are validated and confirmed back.
+- Intent routing: a small classifier against an LLM on accuracy, latency and cost.
+- Events: a Kafka-compatible broker; commit after processing; a killed consumer redelivers and the
+  effect does not repeat (deduplication with `SET NX` and a TTL).
+
+### M9 GPU session
+
+- vLLM serves `speakleash/Bielik-11B-v3.0-Instruct` in bf16, FP8 and NVFP4; quality on the golden set,
+  time to first token and p95 at 1, 8 and 32 concurrent requests; memory per variant.
+- TEI serves bge-m3 and the reranker: batch size against latency.
+
+### M10 Demo
+
+- README opens with three decisions and their numbers; a 3-minute recording.
+- A live task shows the workflow: spec → session → a hook refuses a command → a red gate → fix →
+  review by an agent that did not write the code.

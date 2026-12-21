@@ -4,7 +4,6 @@ version = "0.1.0"
 description = "A Polish customer-service assistant for motor insurance: RAG over policy terms, an agent that answers only with a citation or hands the case to a human, measured end to end."
 readme = "README.md"
 authors = [{ name = "Kacper Szymański" }]
-license = "MIT"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.168.3",

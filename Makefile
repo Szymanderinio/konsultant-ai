@@ -38,4 +38,4 @@ docs-check:  ## links, CLAUDE.md budget, decision records
 audit-due:  ## fails when the periodic audit is overdue
 	uv run python tools/audit_due.py
 
-ci: lint audit-due test  ## what every commit must pass
+ci: lint docs-check audit-due test  ## what every commit must pass

@@ -1,0 +1,39 @@
+---
+name: audit
+description: The periodic quality audit of konsultant-ai — reads the code, tests and docs as they are, fixes what it can, records the rest, and writes the dated report that resets the audit clock in make ci. Use when make ci says "audit due", at the end of a milestone, or when asked to "audit the repo" or "check quality".
+allowed-tools: Read, Glob, Grep, Edit, Write, Bash
+---
+
+# Audit
+
+Reads the repository as it is (not the last diff). Prefer an agent that did not write the code under
+review: it reads what is there, not what was meant.
+
+## Checklist
+
+1. **Gates:** `make ci` and `make test-integration` pass. Any `# pyright: ignore`, `# noqa` or
+   per-file ignore added since the last audit has a reason next to it, or goes.
+2. **Tests:** for each test file changed since the last audit, pick its most important test, break the
+   code it guards for a moment, and confirm it fails (then restore). Report any test that did not.
+   List behaviour without a test (a branch, an error path, a guard's allowed case).
+3. **Async:** no blocking call on a request path; every external call under a deadline; clients
+   created once and closed in the lifespan.
+4. **Secrets and data:** no secret in history (`git log -p | grep` the pre-commit patterns), errors
+   that leave the process carry no message text, raw data out of git.
+5. **Docs truth:** every number in README and `docs/` has a command and a date; `docs/status.md`
+   matches the code; `CLAUDE.md` rules still describe how work is done; module docstrings match.
+6. **Decisions:** choices made since the last audit have a record; `Proposed` records older than a
+   week are raised with the user.
+7. **Lessons:** each lesson that happened twice became a test, a hook or a rule.
+8. **Dependencies:** `uv tree --outdated --depth 1` and `uv lock --upgrade --dry-run`: list updates;
+   upgrade only in its own commit with `make ci` green.
+
+## Output
+
+`docs/audits/YYYY-MM-DD.md`: findings, each with its fix (the commit) or its row in
+`docs/status.md` "Open items". Commit the report: that resets the clock in `tools/audit_due.py`.
+
+## Stop
+
+`make ci` fails for a reason the audit cannot fix in its own scope: write the report with that finding
+first, commit it, and tell the user; do not weaken a gate to get green.
