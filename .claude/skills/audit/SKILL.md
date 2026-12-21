@@ -36,7 +36,7 @@ review: it reads what is there, not what was meant.
 
 ## Output
 
-`docs/audits/YYYY-MM-DD.md`: findings, each with its fix (the commit) or its row in
+`docs/audits/YYYY-MM-DD.md` (a second audit that day: `YYYY-MM-DD-2.md`): findings, each with its fix (the commit) or its row in
 `docs/status.md` "Open items". Commit the report: that resets the clock in `tools/audit_due.py`.
 
 ## Stop

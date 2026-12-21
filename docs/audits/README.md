@@ -1,7 +1,7 @@
 # Audits
 
 A periodic quality audit, run with the `audit` skill. Each audit is one dated report here
-(`YYYY-MM-DD.md`). `make ci` fails when more than 20 commits have landed since the last report
+(`YYYY-MM-DD.md`; a second one the same day is `YYYY-MM-DD-2.md`). `make ci` fails when more than 20 commits have landed since the last report
 (`tools/audit_due.py`), so the audit cannot be skipped by forgetting it.
 
 An audit reads the code and the docs as they are, not the diff, and reports findings with their fix:

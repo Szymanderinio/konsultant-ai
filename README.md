@@ -29,8 +29,8 @@ Both are captured from the running system by [`tools/readme_media.py`](tools/rea
   the server log with credentials masked (a driver error can carry a password). Liveness touches no
   dependency.
 - **Quality gates in one command.** `make ci`: lint, types with warnings as errors, layer contracts,
-  a docs check, an audit clock and 278 tests (plus 5 against the real services), each written to
-  fail on the bug it guards ([below](#how-it-is-kept-correct)).
+  a docs check, an audit clock and the tests, each written to fail on the bug it guards
+  ([below](#how-it-is-kept-correct)).
 - **Guardrails for AI coding agents.** A Bash hook, git hooks and deny rules, tested on what they
   refuse and on what they must let through ([below](#built-with-ai-coding-agents-under-guardrails)).
 
@@ -84,10 +84,11 @@ and date. Quality is always reported with time to first token, p95 latency and c
 | Net | What it pins | Tests (2026-12-21) |
 |---|---|---|
 | Unit | readiness rules: deadlines (from settings), concurrency, cancellation, no error text leaks (logged server-side with credentials masked), HTTP codes, a dependency that answers "not ready", client cleanup | 21 |
-| Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 257 |
+| Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 265 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop | 5 |
 
-Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`.
+Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`;
+`make docs-check` fails when a number here differs from that count.
 
 - **`make ci` is the gate before every commit:** ruff (with `ASYNC` rules against blocking calls in
   async code), formatting, basedpyright with warnings as errors, import-linter layers, the docs check,

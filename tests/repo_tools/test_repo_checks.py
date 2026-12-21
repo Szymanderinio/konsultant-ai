@@ -61,6 +61,14 @@ def test_a_file_without_a_date_name_is_not_a_report(repo: Path) -> None:
     assert audit_due.commits_since_audit(repo) == 2
 
 
+def test_a_second_report_on_the_same_day_resets_the_clock(repo: Path) -> None:
+    commit(repo, "docs/audits/2026-12-21.md")
+    commit(repo, "a.py")
+    commit(repo, "docs/audits/2026-12-21-2.md")
+
+    assert audit_due.commits_since_audit(repo) == 0
+
+
 def test_audit_fails_only_past_the_limit(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -162,3 +170,15 @@ def test_decision_record_needs_its_sections_and_an_index_entry(repo: Path) -> No
         "0002-health.md: not listed in docs/decisions/README.md",
         "0003_Cache.md: decision records are named NNNN-kebab-title.md",
     ]
+
+
+def test_readme_test_counts_must_match_the_collected_tests(repo: Path) -> None:
+    tests = repo / "tests" / "unit"
+    tests.mkdir(parents=True)
+    (tests / "test_x.py").write_text("def test_a():\n    pass\n\ndef test_b():\n    pass\n")
+    (repo / "README.md").write_text("| Net | What | Tests |\n|---|---|---|\n| Unit | rules | 3 |\n")
+
+    assert docs_check.test_counts(repo) == ["README.md: Unit tests listed as 3, collected 2"]
+
+    (repo / "README.md").write_text("| Net | What | Tests |\n|---|---|---|\n| Unit | rules | 2 |\n")
+    assert docs_check.test_counts(repo) == []

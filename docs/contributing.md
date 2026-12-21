@@ -39,7 +39,7 @@ Copy `.env.example` to `.env` for the API keys. `.env` never leaves your machine
 | Git hooks | `.githooks/`, `tools/git_hooks/` | secrets and big files in commits; bad commit messages |
 | Lint | `pyproject.toml` | blocking calls in async code (ruff `ASYNC`), layer breaks (import-linter), type holes (basedpyright, warnings fail) |
 | Audit clock | `tools/audit_due.py` | more than 20 commits without a quality audit |
-| Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md`, incomplete decision records |
+| Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md`, incomplete decision records, README test counts that differ from pytest |
 
 Each guardrail has tests in `tests/repo_tools/`, including the commands it must let through.
 

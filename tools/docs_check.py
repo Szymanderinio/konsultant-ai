@@ -3,7 +3,8 @@
 - a relative link in a Markdown file points at a path git does not know (a file that exists only
   because it is ignored, like `.env`, would be missing in CI's fresh checkout);
 - CLAUDE.md grows past its line budget (it loads into every agent session);
-- a decision record in docs/decisions/ is misnamed, misses a required section or the index.
+- a decision record in docs/decisions/ is misnamed, misses a required section or the index;
+- a test count in the README table differs from what pytest collects in that folder.
 Stdlib only.
 """
 
@@ -88,10 +89,44 @@ def decision_records(repo: Path) -> list[str]:
     return found
 
 
+# README table rows `| <net> | ... | <count> |` and the test folder each one counts.
+TEST_NETS = {
+    "Unit": "tests/unit",
+    "Guardrails": "tests/repo_tools",
+    "Integration": "tests/integration",
+}
+COLLECTED = re.compile(r"(\d+) tests? collected")
+
+
+def collected(repo: Path, folder: str) -> int:
+    run = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider",
+         "-m", "integration or not integration", folder],
+        cwd=repo, capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    match = COLLECTED.search(run.stdout)
+    return int(match.group(1)) if match else 0
+
+
+def test_counts(repo: Path) -> list[str]:
+    readme = repo / "README.md"
+    if not readme.exists():
+        return []
+    found: list[str] = []
+    for line in readme.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) >= 2 and cells[0] in TEST_NETS and cells[-1].isdigit():
+            net, listed = cells[0], cells[-1]
+            actual = collected(repo, TEST_NETS[net])
+            if actual != int(listed):
+                found.append(f"README.md: {net} tests listed as {listed}, collected {actual}")
+    return found
+
+
 def main(repo: Path | None = None) -> int:
     repo = repo or Path.cwd()
     found = broken_links(repo, tracked_markdown(repo))
-    found += claude_md_budget(repo) + decision_records(repo)
+    found += claude_md_budget(repo) + decision_records(repo) + test_counts(repo)
     for problem in found:
         print(f"docs: {problem}", file=sys.stderr)
     return 1 if found else 0
