@@ -1,8 +1,8 @@
 """Fail when the periodic quality audit is overdue.
 
 An audit is a dated report in `docs/audits/` (`YYYY-MM-DD.md`, written by the `audit` skill).
-This counts the commits since the last commit that added or changed such a report; more than
-MAX_COMMITS fails `make ci`, so the audit cannot slide. Stdlib only.
+This counts the commits since the last commit that added a new report (editing an old one does not
+count); more than MAX_COMMITS fails `make ci`, so the audit cannot slide. Stdlib only.
 """
 
 from __future__ import annotations
@@ -12,7 +12,8 @@ import sys
 from pathlib import Path
 
 MAX_COMMITS = 20
-REPORTS = "docs/audits/2*.md"
+# Only a dated name counts: `docs/audits/2-skip.md` must not reset the clock.
+REPORTS = ":(glob)docs/audits/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md"
 
 
 def git(repo: Path, *args: str) -> str:
@@ -22,7 +23,7 @@ def git(repo: Path, *args: str) -> str:
 
 
 def commits_since_audit(repo: Path) -> int:
-    last = git(repo, "log", "-1", "--format=%H", "--", REPORTS)
+    last = git(repo, "log", "-1", "--diff-filter=A", "--format=%H", "--", REPORTS)
     if not last:
         return int(git(repo, "rev-list", "--count", "HEAD"))
     return int(git(repo, "rev-list", "--count", f"{last}..HEAD"))

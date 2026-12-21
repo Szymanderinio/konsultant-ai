@@ -38,9 +38,25 @@ def test_audit_counts_commits_since_the_last_report(repo: Path) -> None:
     assert audit_due.commits_since_audit(repo) == 3
 
 
+def test_editing_an_old_report_does_not_reset_the_clock(repo: Path) -> None:
+    commit(repo, "docs/audits/2026-12-21.md", "first")
+    commit(repo, "a.py")
+    commit(repo, "docs/audits/2026-12-21.md", "typo fixed")
+
+    assert audit_due.commits_since_audit(repo) == 2
+
+
 def test_audit_readme_is_not_a_report(repo: Path) -> None:
     commit(repo, "docs/audits/README.md")
     commit(repo, "a.py")
+
+    assert audit_due.commits_since_audit(repo) == 2
+
+
+def test_a_file_without_a_date_name_is_not_a_report(repo: Path) -> None:
+    commit(repo, "docs/audits/2026-12-21.md")
+    commit(repo, "a.py")
+    commit(repo, "docs/audits/2-skip.md")
 
     assert audit_due.commits_since_audit(repo) == 2
 
@@ -75,6 +91,29 @@ def test_broken_relative_link_is_reported_but_urls_anchors_and_code_are_not(repo
     assert found == ["README.md: broken link to docs/missing.md"]
 
 
+def test_links_resolve_against_what_git_will_commit(repo: Path) -> None:
+    _ = (repo / ".gitignore").write_text(".env\n")
+    _ = (repo / ".env").write_text("SECRET=1\n")
+    commit(repo, "docs/spec.md", "# Spec\n")
+    commit(repo, "src/app.py")
+    _ = (repo / "docs" / "new.md").write_text("# New, not yet committed\n")
+    commit(
+        repo,
+        "README.md",
+        (
+            '[env](.env) [titled](docs/missing.md "Title") [root](/docs/spec.md)\n'
+            + "[folder](src/) [new](docs/new.md) [up](docs/../docs/spec.md)\n"
+        ),
+    )
+
+    found = docs_check.broken_links(repo, docs_check.tracked_markdown(repo))
+
+    assert found == [
+        "README.md: broken link to .env",
+        "README.md: broken link to docs/missing.md",
+    ]
+
+
 def test_claude_md_budget(repo: Path) -> None:
     _ = (repo / "CLAUDE.md").write_text("line\n" * docs_check.CLAUDE_MD_MAX_LINES)
     assert docs_check.claude_md_budget(repo) == []
@@ -89,13 +128,16 @@ def test_decision_record_needs_its_sections_and_an_index_entry(repo: Path) -> No
     complete = "\n".join(docs_check.ADR_SECTIONS)
     _ = (folder / "0000-template.md").write_text("template, not checked")
     _ = (folder / "0001-python.md").write_text(complete)
-    _ = (folder / "0002-health.md").write_text("## Status\n## Context\n")
+    _ = (folder / "0002-health.md").write_text("## Status\n## Context\n### Decision\n")
+    _ = (folder / "0003_Cache.md").write_text("no sections")
     _ = (folder / "README.md").write_text("- [0001](0001-python.md)\n")
 
     found = docs_check.decision_records(repo)
 
     assert found == [
         "0002-health.md: missing `## Decision`",
+        "0002-health.md: missing `## Alternatives`",
         "0002-health.md: missing `## Consequences`",
         "0002-health.md: not listed in docs/decisions/README.md",
+        "0003_Cache.md: decision records are named NNNN-kebab-title.md",
     ]

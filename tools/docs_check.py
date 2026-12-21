@@ -1,13 +1,15 @@
 """Docs that agents and people rely on must stay true. Fails `make ci` when:
 
-- a relative link in a tracked Markdown file points at a path that does not exist;
+- a relative link in a Markdown file points at a path git does not know (a file that exists only
+  because it is ignored, like `.env`, would be missing in CI's fresh checkout);
 - CLAUDE.md grows past its line budget (it loads into every agent session);
-- a decision record in docs/decisions/ misses a required section or the index.
+- a decision record in docs/decisions/ is misnamed, misses a required section or the index.
 Stdlib only.
 """
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -15,28 +17,41 @@ from pathlib import Path
 
 CLAUDE_MD_MAX_LINES = 100
 ADR_FILE = re.compile(r"^\d{4}-[a-z0-9-]+\.md$")
-ADR_SECTIONS = ("## Status", "## Context", "## Decision", "## Consequences")
-LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+ADR_SECTIONS = ("## Status", "## Context", "## Decision", "## Alternatives", "## Consequences")
+LINK = re.compile(r"\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 FENCE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
 
 
-def tracked_markdown(repo: Path) -> list[Path]:
+def repo_files(repo: Path) -> set[str]:
+    """Tracked files plus new ones not ignored: what a fresh checkout will have after the commit."""
     out = subprocess.run(
-        ["git", "-C", str(repo), "ls-files", "*.md"], capture_output=True, text=True, check=True
+        ["git", "-C", str(repo), "ls-files", "--cached", "--others", "--exclude-standard"],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
-    return [repo / line for line in out.splitlines() if line]
+    return {line for line in out.splitlines() if line and (repo / line).exists()}
+
+
+def tracked_markdown(repo: Path) -> list[Path]:
+    return [repo / f for f in sorted(repo_files(repo)) if f.endswith(".md")]
 
 
 def broken_links(repo: Path, files: list[Path]) -> list[str]:
+    known = repo_files(repo)
+    folders = {str(parent) for f in known for parent in Path(f).parents}
     found: list[str] = []
     for md in files:
         text = FENCE.sub("", md.read_text(encoding="utf-8"))
+        base = md.parent.relative_to(repo)
         for match in LINK.finditer(text):
             target = match.group(1)
             if re.match(r"^[a-z]+:", target) or target.startswith("#"):
                 continue
             path = target.split("#", 1)[0]
-            if not (md.parent / path).exists():
+            joined = path.lstrip("/") if path.startswith("/") else str(base / path)
+            resolved = os.path.normpath(joined)
+            if resolved not in known and resolved not in folders:
                 found.append(f"{md.relative_to(repo)}: broken link to {target}")
     return found
 
@@ -57,10 +72,17 @@ def decision_records(repo: Path) -> list[str]:
     index = index_path.read_text(encoding="utf-8") if index_path.exists() else ""
     found: list[str] = []
     for adr in sorted(folder.glob("*.md")):
-        if not ADR_FILE.match(adr.name) or adr.name.startswith("0000-"):
+        if adr.name == "README.md" or adr.name.startswith("0000-"):
+            continue
+        if not ADR_FILE.match(adr.name):
+            found.append(f"{adr.name}: decision records are named NNNN-kebab-title.md")
             continue
         text = adr.read_text(encoding="utf-8")
-        found += [f"{adr.name}: missing `{s}`" for s in ADR_SECTIONS if s not in text]
+        found += [
+            f"{adr.name}: missing `{s}`"
+            for s in ADR_SECTIONS
+            if not re.search(rf"^{re.escape(s)}\s*$", text, re.MULTILINE)
+        ]
         if f"({adr.name})" not in index:
             found.append(f"{adr.name}: not listed in docs/decisions/README.md")
     return found
