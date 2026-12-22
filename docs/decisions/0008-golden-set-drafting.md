@@ -2,8 +2,8 @@
 
 ## Status
 
-Proposed (2026-12-22). The model and the cost estimate were approved by the owner on 2026-12-22;
-the record waits for review with the rest of M1.
+Accepted (2026-12-22, reviewed with the owner). The model and the cost estimate were approved
+before the run.
 
 ## Context
 
