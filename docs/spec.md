@@ -56,8 +56,9 @@ few that need a person say "(manual)" and name their evidence. Progress is track
 - `make test` checks the golden-set schema and counts (runs in CI). A test marked `corpus` checks that
   every quote occurs in its converted document; it runs locally after `make corpus`
   (`pytest -m corpus`), since CI has no corpus.
-- (manual) Drafted with an LLM, every item reviewed by a person; `eval/README.md` records the model,
-  the cost and the share of rejected drafts. The drafting model and its cost estimate are a decision
+- (manual) Drafted with an LLM and reviewed item by item by independent review passes, with the
+  person deciding what the reviews cannot (decision 0008); `eval/README.md` records the model, the
+  cost and what each pass changed. The drafting model and its cost estimate are a decision
   record before the run.
 
 ### M2 Chunking and embeddings

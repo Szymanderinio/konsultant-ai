@@ -6,7 +6,7 @@ passes; the row then names the commit.
 | Milestone | State | Evidence |
 |---|---|---|
 | M0 Foundation | done | `make ci` and `make test-integration` green, 2026-12-21, `9fe5330`; first audit in [`audits/2026-12-21.md`](audits/2026-12-21.md) |
-| M1 Corpus and golden set | not started | |
+| M1 Corpus and golden set | in progress (`m1-corpus`) | `make corpus` and the golden set done 2026-12-22; owner review of decisions 0007–0008 pending |
 | M2 Chunking and embeddings | not started | |
 | M3 Hybrid search and reranking | not started | |
 | M4 Answering service | not started | |
