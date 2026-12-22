@@ -6,14 +6,32 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from konsultant_ai.evaluation.golden import GoldenItem, quote_problems, set_problems
+from konsultant_ai.corpus.sources import Source
+from konsultant_ai.evaluation.golden import GoldenItem, quote_problems, search_scope, set_problems
 
 QUOTE = "Odpowiedzialność Allianz obejmuje szkody powstałe podczas postoju pojazdu."
 
 
+def source(doc_id: str, publisher: str, scope: str, pages: int = 11) -> Source:
+    return Source.model_validate({
+        "id": doc_id, "scope": scope, "publisher": publisher, "title": "T",
+        "url": "https://example.com/x.pdf", "sha256": "0" * 64, "pages": pages,
+    })  # fmt: skip
+
+
+SOURCES = [
+    source("oc-ustawa", "Sejm RP", "oc", pages=56),
+    source("allianz-ac", "Allianz", "ac"),
+    source("allianz-assistance", "Allianz", "assistance"),
+    source("pzu-auto", "PZU", "ac", pages=28),
+]
+
+
 def item(n: int, lang: str = "pl", kind: str = "answerable", **fields: object) -> GoldenItem:
     evidence: dict[str, object] = (
-        {"document": "allianz-ac", "page": 3, "quote": QUOTE} if kind == "answerable" else {}
+        {"document": "allianz-ac", "page": 3, "quote": QUOTE, "insurer": "Allianz"}
+        if kind == "answerable"
+        else {}
     )
     data: dict[str, object] = {
         "id": f"q{n:03d}",
@@ -45,11 +63,9 @@ def test_an_unanswerable_item_with_evidence_is_refused() -> None:
 
 
 def test_the_m1_counts_pass_and_a_missing_item_is_named() -> None:
-    assert set_problems(full_set(), {"allianz-ac": 11}) == []
+    assert set_problems(full_set(), SOURCES) == []
 
-    assert set_problems(full_set()[1:], {"allianz-ac": 11}) == [
-        "pl answerable: 59 items, required 60"
-    ]
+    assert set_problems(full_set()[1:], SOURCES) == ["pl answerable: 59 items, required 60"]
 
 
 def test_duplicate_ids_unknown_documents_and_missing_pages_are_named() -> None:
@@ -58,7 +74,7 @@ def test_duplicate_ids_unknown_documents_and_missing_pages_are_named() -> None:
     items[2] = item(3, document="nope")
     items[3] = item(4, page=12)
 
-    assert set_problems(items, {"allianz-ac": 11}) == [
+    assert set_problems(items, SOURCES) == [
         "q001: duplicate id",
         "q003: unknown document nope",
         "q004: page 12 past the end of allianz-ac",
@@ -72,4 +88,24 @@ def test_a_quote_is_found_across_line_breaks_but_not_on_another_page(tmp_path: P
     assert quote_problems([item(1)], tmp_path) == []
     assert quote_problems([item(2, page=4)], tmp_path) == [
         "q002: quote not found on page 4 of allianz-ac"
+    ]
+
+
+def test_an_insurer_question_searches_its_insurer_and_the_shared_statute() -> None:
+    assert search_scope(item(1), SOURCES) == {"oc-ustawa", "allianz-ac", "allianz-assistance"}
+    statute = item(2, document="oc-ustawa", page=7, insurer=None)
+    assert search_scope(statute, SOURCES) == {s.id for s in SOURCES}
+
+
+def test_insurer_terms_need_the_insurer_and_it_must_match_the_document() -> None:
+    items = full_set()
+    items[0] = item(1, insurer=None)
+    items[1] = item(2, insurer="PZU")
+    items[2] = item(3, insurer="Warta")
+
+    assert set_problems(items, SOURCES) == [
+        "q001: cites Allianz terms but names no insurer",
+        "q002: allianz-ac is outside the scope of PZU",
+        "q003: unknown insurer Warta",
+        "q003: allianz-ac is outside the scope of Warta",
     ]

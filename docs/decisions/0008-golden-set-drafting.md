@@ -27,11 +27,23 @@ Measured and read on 2026-12-22:
 ## Decision
 
 Claude Sonnet 5.6 drafts the items, one call per document plus one for unanswerable questions, with a
-JSON schema. Every draft's quote is checked against its page at once; a person then accepts, edits or
-rejects each item in a review page. The run's tokens and cost (from the responses' `usage`) and the
-share of rejected drafts go to `eval/README.md`.
+JSON schema. Every draft's quote is checked against its page at once. Then two independent review
+passes by agents that did not draft (substance: does the quote answer the question and does the
+reference answer say only what the quote says; coverage: are unanswerable questions really
+unanswerable, duplicates, English items), a revision of every flagged item, a verification of the
+revision, and the owner decides only the items still in doubt. The run's tokens and cost (from the
+responses' `usage`) and what each pass changed go to `eval/README.md`.
+
+Each item carries `insurer`, the customer's insurer: retrieval searches only that insurer's documents
+plus the shared OC statute. The first review found 37 questions whose correct answer differs between
+insurers (e.g. reporting a theft: 48 h at Allianz, the next working day at PZU, 7 days at Generali);
+a contact centre serves one company's knowledge base, so the owner chose a filter over naming the
+insurer in every question (2026-12-22). Statute items and unanswerable items have no insurer.
 
 ## Alternatives
+
+- Naming the insurer in each question: no filter needed, but the questions read less like customers.
+- Only questions with the same answer in every document: easier, and loses the typical questions.
 
 - Haiku 5.5: about 0.05 USD, but a cheaper model makes more wrong quotes, and every wrong quote costs
   review time, which is the scarce resource here.

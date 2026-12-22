@@ -3,6 +3,9 @@
 An item points at a quote, not at a chunk id: every chunking strategy cuts differently, and a chunk
 "hits" when it contains the quote, so one golden set compares all of them (docs/spec.md, M1).
 Unanswerable items have no document; the right behaviour for them is a hand-off.
+`insurer` is the customer's insurer: retrieval searches only that insurer's documents plus the
+shared OC statute, as a contact centre serves one company's knowledge base (decision 0008). It is
+empty when the answer is the same for every insurer (the statute) and for unanswerable items.
 """
 
 import json
@@ -12,6 +15,8 @@ from pathlib import Path
 from typing import ClassVar, Literal, Self, cast
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from konsultant_ai.corpus.sources import Source
 
 # The M1 acceptance criterion: (language, kind) -> how many items.
 REQUIRED_COUNTS: dict[tuple[str, str], int] = {
@@ -32,6 +37,7 @@ class GoldenItem(BaseModel):
     page: int | None = Field(default=None, gt=0)
     quote: str | None = Field(default=None, min_length=20)
     answer: str = Field(min_length=10)
+    insurer: str | None = None
 
     @model_validator(mode="after")
     def _evidence_matches_kind(self) -> Self:
@@ -48,8 +54,17 @@ def load_golden(path: Path) -> list[GoldenItem]:
     return [GoldenItem.model_validate_json(line) for line in lines if line.strip()]
 
 
-def set_problems(items: list[GoldenItem], documents: dict[str, int]) -> list[str]:
-    """Counts, unique ids and existing pages; `documents` maps a document id to its page count."""
+def search_scope(item: GoldenItem, sources: list[Source]) -> set[str]:
+    """The documents retrieval may search for this item: its insurer's plus the shared ones."""
+    insurers = {s.publisher for s in sources if s.scope != "oc"}
+    if item.insurer is None:
+        return {s.id for s in sources}
+    return {s.id for s in sources if s.publisher == item.insurer or s.publisher not in insurers}
+
+
+def set_problems(items: list[GoldenItem], sources: list[Source]) -> list[str]:
+    """Counts, unique ids, existing pages, and an insurer that matches the cited document."""
+    documents = {s.id: s for s in sources}
     found: list[str] = []
     counts = Counter((i.lang, i.kind) for i in items)
     for key, required in REQUIRED_COUNTS.items():
@@ -59,13 +74,22 @@ def set_problems(items: list[GoldenItem], documents: dict[str, int]) -> list[str
     found += [f"{lang} {kind}: not part of the set" for lang, kind in extra]
     ids = Counter(i.id for i in items)
     found += [f"{item_id}: duplicate id" for item_id, n in sorted(ids.items()) if n > 1]
+    publishers = {s.publisher for s in sources}
     for item in items:
+        if item.insurer is not None and item.insurer not in publishers:
+            found.append(f"{item.id}: unknown insurer {item.insurer}")
         if item.document is None or item.page is None:
             continue
         if item.document not in documents:
             found.append(f"{item.id}: unknown document {item.document}")
-        elif item.page > documents[item.document]:
+            continue
+        if item.page > documents[item.document].pages:
             found.append(f"{item.id}: page {item.page} past the end of {item.document}")
+        cited = documents[item.document]
+        if item.insurer is None and cited.scope != "oc":
+            found.append(f"{item.id}: cites {cited.publisher} terms but names no insurer")
+        elif item.document not in search_scope(item, sources):
+            found.append(f"{item.id}: {item.document} is outside the scope of {item.insurer}")
     return found
 
 
