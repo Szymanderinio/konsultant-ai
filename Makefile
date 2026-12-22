@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration docs-check audit-due readme-media ci
+.PHONY: help install up down dev format lint test test-integration docs-check audit-due readme-media corpus ci
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -37,6 +37,9 @@ docs-check:  ## links, CLAUDE.md budget, decision records
 
 audit-due:  ## fails when the periodic audit is overdue
 	uv run python tools/audit_due.py
+
+corpus:  ## download the sources (hash-checked) and convert them with Docling
+	uv run --group corpus python -m konsultant_ai.corpus
 
 readme-media: up  ## recapture the README images from the running system
 	uv run python tools/readme_media.py

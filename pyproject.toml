@@ -21,6 +21,9 @@ requires = ["uv_build>=0.13.8,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
+corpus = [
+    "docling>=2.159.1",
+]
 dev = [
     # One minor each: a new minor of these adds checks, so upgrading is a deliberate re-baseline.
     "basedpyright>=1.40.2,<1.41",
@@ -94,4 +97,9 @@ root_package = "konsultant_ai"
 [[tool.importlinter.contracts]]
 name = "Layers: api on top, config at the bottom"
 type = "layers"
-layers = ["konsultant_ai.api", "konsultant_ai.health", "konsultant_ai.config"]
+# Siblings on one layer (`|`) may not import each other.
+layers = [
+    "konsultant_ai.api",
+    "konsultant_ai.health | konsultant_ai.corpus | konsultant_ai.evaluation",
+    "konsultant_ai.config",
+]

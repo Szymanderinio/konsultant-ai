@@ -1,0 +1,59 @@
+# The corpus: public documents of their publishers, not ours. They are never committed:
+# `make corpus` downloads each one to data/raw/<id>.pdf, refuses it unless its SHA-256 matches,
+# and converts it to data/converted/<id>.md plus <id>.pages.json (text per page).
+# OC has no insurer terms: its rules are the statute, so the statute is the OC document.
+# Each URL was opened and its text read on 2026-12-22 (welyo plan/ustalenia.md).
+
+[[document]]
+id = "oc-ustawa"
+scope = "oc"
+publisher = "Sejm RP"
+title = "Ustawa o ubezpieczeniach obowiązkowych, UFG i PBUK (Dz.U. 2026 poz. 783)"
+url = "https://api.sejm.gov.pl/eli/acts/DU/2026/783/text.pdf"
+sha256 = "a72c2dee087ed5384be03bc4ced7ee7284df17b0eaabeab35c7d2755527b1d4d"
+pages = 56
+
+[[document]]
+id = "allianz-ac"
+scope = "ac"
+publisher = "Allianz"
+title = "Ogólne warunki ubezpieczenia Autocasco Allianz Online"
+url = "https://www.allianz.pl/content/dam/onemarketing/cee/azpl/dokumenty/allianzonline/owu-azo/AZO-AC-02-22.pdf"
+sha256 = "f2be9842b48f62d0e1c9fe2f8f38effc095892031342ca7eda6488380b705938"
+pages = 11
+
+[[document]]
+id = "pzu-auto"
+scope = "ac"
+publisher = "PZU"
+title = "Ogólne warunki ubezpieczeń komunikacyjnych PZU Auto (AC, Pomoc w Drodze, Szyba, NNW)"
+url = "https://pzu.pl/_fileserver/item/1506333"
+sha256 = "d3dd1dae7b0be3763d527d721e002331dfe1d9cdbeb0e3703ae49194f4c01282"
+pages = 28
+
+[[document]]
+id = "allianz-assistance"
+scope = "assistance"
+publisher = "Allianz"
+title = "Ogólne warunki ubezpieczenia Auto Assistance Allianz Online"
+url = "https://www.allianz.pl/content/dam/onemarketing/cee/azpl/dokumenty/allianzonline/owu-azo/AZO-CA-02-22.pdf"
+sha256 = "daacd2cf4b59bdd4071b05bbf71f9a452cfbed30947ee59f05deae79b2f6a601"
+pages = 13
+
+[[document]]
+id = "generali-assistance"
+scope = "assistance"
+publisher = "Generali"
+title = "Ogólne warunki ubezpieczenia Generali, z myślą o pomocy drogowej (od 13.02.2026)"
+url = "https://www.generali.pl/media/251229_Generali_OWU_Generali_z_mysla_o_pomocy_drogowej_SHORT_75782369a7.pdf"
+sha256 = "e8f6e3957ad854c0e44a9c2c9aaa9732c846b6846c7622ca7b9c8001a0f371a8"
+pages = 22
+
+[[document]]
+id = "uniqa-assistance"
+scope = "assistance"
+publisher = "UNIQA"
+title = "Ogólne warunki ubezpieczenia Assistance Auto dla klientów indywidualnych"
+url = "https://www.uniqa.pl/dokumenty/3819_OWU_Assistance_kierowcow_indywidualnych.pdf"
+sha256 = "6b3569388524533fe61e9e3b624dc66836c79c42a368192bec9740ef4d18062a"
+pages = 18
