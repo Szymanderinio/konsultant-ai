@@ -1,0 +1,8 @@
+{
+ "model": "claude-sonnet-5-6",
+ "input_tokens": 372306,
+ "output_tokens": 33216,
+ "cost_usd": 1.0768,
+ "drafts": 90,
+ "quotes_not_found": 0
+}
