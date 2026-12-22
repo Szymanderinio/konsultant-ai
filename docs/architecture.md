@@ -28,11 +28,14 @@ flowchart LR
 |---|---|---|
 | `konsultant_ai.api` | The app factory, lifespan (clients open and close), routes, status codes | What "healthy" means |
 | `konsultant_ai.health` | The probes and the readiness runner: concurrency, deadlines, the report | HTTP |
+| `konsultant_ai.corpus` | The source list, hash-checked downloads, Docling conversion in a subprocess, text per page | Chunking and search |
+| `konsultant_ai.evaluation` | The golden set (from M1), metrics and the judge (from M6) | Running the system under test |
 | `konsultant_ai.config` | Every setting and its default; secrets as `SecretStr`; reads `.env` when present | Where the deployment puts its secrets |
 
 ## Layer rules
 
-- Imports go down only: `api` → `health` → `config`. import-linter checks it in `make lint`.
+- Imports go down only: `api` → `health` | `corpus` | `evaluation` → `config`; siblings on one layer
+  do not import each other. import-linter checks it in `make lint`.
 - A new package gets its place in the `layers` contract in `pyproject.toml` in the same commit.
 - Network clients are created once, in the lifespan, and passed in; nothing opens a client per call
   except where a decision record says why (the Postgres probe:

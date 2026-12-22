@@ -13,3 +13,4 @@ misses one of the template's sections or this index.
 | [0004 Local services in one compose file](0004-local-services.md) | Accepted |
 | [0005 Guardrails for AI coding agents](0005-agent-guardrails.md) | Accepted |
 | [0006 Documentation an agent can use](0006-docs-for-agents.md) | Accepted |
+| [0007 Corpus: six public documents, Docling without OCR, text per page](0007-corpus-conversion.md) | Proposed |
