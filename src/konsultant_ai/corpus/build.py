@@ -2,7 +2,7 @@
 
 Conversion runs the Docling CLI from the `corpus` dependency group in a subprocess, so the package
 never imports Docling (and its torch) and CI does not install it. OCR is off: every source has a
-text layer, and Docling's OCR model failed to load with torch 2.16 (decision 0008).
+text layer, and Docling's OCR model failed to load with torch 2.16 (decision 0007).
 Per document it writes `<id>.md` (Markdown for chunking) and `<id>.pages.json` (the text of each
 page, from Docling's JSON), which the golden-set test uses to check that a quote is on its page.
 Run: `make corpus`.

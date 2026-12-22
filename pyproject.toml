@@ -33,6 +33,7 @@ dev = [
     "pytest-asyncio>=1.5.0",
     "pytest-timeout>=2.4.0",
     "rich>=15.0.0",
+    "anthropic>=2.24.0",
 ]
 
 [tool.ruff]
@@ -100,6 +101,7 @@ type = "layers"
 # Siblings on one layer (`|`) may not import each other.
 layers = [
     "konsultant_ai.api",
-    "konsultant_ai.health | konsultant_ai.corpus | konsultant_ai.evaluation",
+    "konsultant_ai.health | konsultant_ai.evaluation",
+    "konsultant_ai.corpus",
     "konsultant_ai.config",
 ]

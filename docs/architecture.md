@@ -34,8 +34,9 @@ flowchart LR
 
 ## Layer rules
 
-- Imports go down only: `api` → `health` | `corpus` | `evaluation` → `config`; siblings on one layer
-  do not import each other. import-linter checks it in `make lint`.
+- Imports go down only: `api` → `health` | `evaluation` → `corpus` → `config`; siblings on one
+  layer do not import each other (the golden set points at corpus documents, so `evaluation` sits
+  above `corpus`). import-linter checks it in `make lint`.
 - A new package gets its place in the `layers` contract in `pyproject.toml` in the same commit.
 - Network clients are created once, in the lifespan, and passed in; nothing opens a client per call
   except where a decision record says why (the Postgres probe:

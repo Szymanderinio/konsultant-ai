@@ -23,3 +23,6 @@ class Settings(BaseSettings):
     # One deadline per dependency check; the checks run concurrently, so a readiness request
     # takes at most about this long however many dependencies hang.
     probe_timeout_s: float = Field(default=2.0, gt=0, le=30)
+
+    # The Claude API key (from M1: golden-set drafts). None until set in `.env`.
+    anthropic_api_key: SecretStr | None = None

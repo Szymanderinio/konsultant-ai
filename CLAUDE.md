@@ -64,7 +64,7 @@ tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, rea
 docs/         spec, status, architecture, decisions/, testing, contributing, lessons, audits/
 ```
 
-Layers are enforced by import-linter: `api` → `health` | `corpus` | `evaluation` → `config`, never upwards. New layers get a
+Layers are enforced by import-linter: `api` → `health` | `evaluation` → `corpus` → `config`, never upwards. New layers get a
 contract in `pyproject.toml` in the same commit.
 
 ## Commands
