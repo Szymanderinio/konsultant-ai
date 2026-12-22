@@ -94,8 +94,14 @@ def set_problems(items: list[GoldenItem], sources: list[Source]) -> list[str]:
 
 
 def normalize(text: str) -> str:
-    """Compare text as words: PDF line breaks, soft hyphens and quote styles do not count."""
-    text = text.replace("\u00ad", "").replace("„", '"').replace("”", '"').replace("“", '"')
+    """Compare text as words: PDF line breaks, soft hyphens, bullet control characters (\x07 in
+    the PZU terms) and quote styles do not count."""
+    text = (
+        re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u00ad]", "", text)
+        .replace("„", '"')
+        .replace("”", '"')
+        .replace("“", '"')
+    )
     return re.sub(r"\s+", " ", text).strip()
 
 

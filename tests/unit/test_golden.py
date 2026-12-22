@@ -82,7 +82,7 @@ def test_duplicate_ids_unknown_documents_and_missing_pages_are_named() -> None:
 
 
 def test_a_quote_is_found_across_line_breaks_but_not_on_another_page(tmp_path: Path) -> None:
-    page3 = "Odpowiedzialność Allianz obejmuje\nszkody powstałe podczas\u00ad postoju pojazdu."
+    page3 = "Odpowiedzialność Allianz \x07obejmuje\nszkody powstałe podczas\u00ad postoju pojazdu."
     (tmp_path / "allianz-ac.pages.json").write_text(json.dumps({"3": page3, "4": "inna treść"}))
 
     assert quote_problems([item(1)], tmp_path) == []
