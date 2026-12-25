@@ -57,7 +57,8 @@ Where things are, one place each:
 src/konsultant_ai/
   api/        FastAPI transport: app factory, lifespan, routes, status codes
   health/     dependency probes and the readiness runner
-  corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`)
+  corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`), text blocks
+  retrieval/  three chunkers (M2); embeddings, search and the reranker come here
   evaluation/ the golden set (M1); ranking metrics (M2); the judge (M6)
   config.py   Settings from the environment and `.env` (read when present in the working dir)
 tests/
@@ -69,7 +70,7 @@ tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, rea
 docs/         spec, status, architecture, decisions/, testing, contributing, lessons, audits/
 ```
 
-Layers are enforced by import-linter: `api` → `health` | `evaluation` → `corpus` → `config`, never upwards. New layers get a
+Layers are enforced by import-linter: `api` → `health` | `evaluation` → `retrieval` → `corpus` → `config`, never upwards. New layers get a
 contract in `pyproject.toml` in the same commit.
 
 ## Commands

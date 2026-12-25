@@ -7,7 +7,7 @@ Solid boxes exist today; dashed ones are milestones in [`spec.md`](spec.md).
 ```mermaid
 flowchart LR
   subgraph ingest [Ingest, offline]
-    PDF[OWU PDFs] -.-> DOC[Docling: Markdown] -.-> CH[chunkers] -.-> IDX[(Qdrant: dense + sparse)]
+    PDF[OWU PDFs] -.-> DOC[Docling: JSON] -.-> CH[chunkers] -.-> IDX[(Qdrant: dense + sparse)]
   end
   subgraph serve [Serving]
     Q[question] -.-> G[guardrails: PII, injection, safety] -.-> A[LangGraph agent]
@@ -28,15 +28,17 @@ flowchart LR
 |---|---|---|
 | `konsultant_ai.api` | The app factory, lifespan (clients open and close), routes, status codes | What "healthy" means |
 | `konsultant_ai.health` | The probes and the readiness runner: concurrency, deadlines, the report | HTTP |
-| `konsultant_ai.corpus` | The source list, hash-checked downloads, Docling conversion in a subprocess, text per page | Chunking and search |
+| `konsultant_ai.retrieval` | The three chunkers (M2); embeddings and search from M2 and M3 | Whether the results are good: that is `evaluation` |
+| `konsultant_ai.corpus` | The source list, hash-checked downloads, Docling conversion in a subprocess, text per page, headings and paragraphs in reading order | Chunking and search |
 | `konsultant_ai.evaluation` | The golden set (M1), ranking metrics (M2), the judge (from M6) | Running the system under test |
 | `konsultant_ai.config` | Every setting and its default; secrets as `SecretStr`; reads `.env` when present | Where the deployment puts its secrets |
 
 ## Layer rules
 
-- Imports go down only: `api` → `health` | `evaluation` → `corpus` → `config`; siblings on one
-  layer do not import each other (the golden set points at corpus documents, so `evaluation` sits
-  above `corpus`). import-linter checks it in `make lint`.
+- Imports go down only: `api` → `health` | `evaluation` → `retrieval` → `corpus` → `config`; siblings
+  on one layer do not import each other. The evaluation runs the retrieval it scores, and the golden
+  set points at corpus documents, so `evaluation` sits above both. import-linter checks it in
+  `make lint`.
 - A new package gets its place in the `layers` contract in `pyproject.toml` in the same commit.
 - Network clients are created once, in the lifespan, and passed in; nothing opens a client per call
   except where a decision record says why (the Postgres probe:

@@ -103,6 +103,7 @@ type = "layers"
 layers = [
     "konsultant_ai.api",
     "konsultant_ai.health | konsultant_ai.evaluation",
+    "konsultant_ai.retrieval",
     "konsultant_ai.corpus",
     "konsultant_ai.config",
 ]

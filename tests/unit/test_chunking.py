@@ -1,0 +1,135 @@
+"""The three ways to cut a document. One word counts as one token, so every case can be read."""
+
+import random
+
+import pytest
+
+from konsultant_ai.corpus.blocks import Block
+from konsultant_ai.retrieval.chunking import CHUNKERS, by_heading, by_paragraph, by_size
+
+
+def words(text: str) -> int:
+    return len(text.split())
+
+
+def heading(text: str) -> Block:
+    return Block(text=text, is_heading=True)
+
+
+def paragraph(text: str) -> Block:
+    return Block(text=text, is_heading=False)
+
+
+# by size: a window over the words, blind to the layout
+
+
+def test_by_size_repeats_the_last_words_of_the_previous_chunk() -> None:
+    blocks = [paragraph("a b c d e f g h i j")]
+    assert by_size(blocks, 4, 1, words) == ["a b c d", "d e f g", "g h i j"]
+
+
+def test_by_size_without_overlap_repeats_nothing() -> None:
+    blocks = [paragraph("a b c d e f g h i j")]
+    assert by_size(blocks, 4, 0, words) == ["a b c d", "e f g h", "i j"]
+
+
+def test_by_size_cuts_across_headings_and_paragraphs() -> None:
+    blocks = [paragraph("a b"), heading("Kradzież"), paragraph("c d")]
+    assert by_size(blocks, 4, 0, words) == ["a b Kradzież c", "d"]
+
+
+def test_overlap_keeps_an_answer_whole_that_the_cut_goes_through() -> None:
+    blocks = [paragraph("Kradzież zgłoś od razu policji, a do PZU następnego dnia.")]
+    answer = "a do PZU następnego dnia."
+    assert not any(answer in chunk for chunk in by_size(blocks, 7, 0, words))
+    assert any(answer in chunk for chunk in by_size(blocks, 7, 2, words))
+
+
+# by paragraph: whole neighbouring paragraphs, as many as fit
+
+
+def test_by_paragraph_does_not_cut_a_paragraph_that_fits() -> None:
+    blocks = [paragraph("a b c"), paragraph("d e"), paragraph("f g h")]
+    assert by_paragraph(blocks, 6, 0, words) == ["a b c d e", "f g h"]
+
+
+def test_by_paragraph_repeats_only_whole_paragraphs() -> None:
+    blocks = [paragraph("a b c"), paragraph("d e"), paragraph("f g h")]
+    assert by_paragraph(blocks, 6, 2, words) == ["a b c d e", "d e f g h"]
+    assert by_paragraph(blocks, 6, 1, words) == ["a b c d e", "f g h"]
+
+
+def test_by_paragraph_cuts_a_too_long_paragraph_by_size_with_the_overlap() -> None:
+    blocks = [paragraph("a b c d e f"), paragraph("g")]
+    assert by_paragraph(blocks, 4, 1, words) == ["a b c d", "d e f g"]
+
+
+def test_overlap_gives_way_when_the_next_paragraph_would_not_fit() -> None:
+    # Repeating "d e" leaves no room for the next paragraph: the chunk would hold only a copy.
+    blocks = [paragraph("a b c"), paragraph("d e"), paragraph("f g h i j")]
+    assert by_paragraph(blocks, 6, 2, words) == ["a b c d e", "f g h i j"]
+
+
+# by heading: a chunk stays inside one section
+
+
+def test_by_heading_never_mixes_two_sections() -> None:
+    blocks = [heading("Kradzież"), paragraph("a b"), heading("Holowanie"), paragraph("c d")]
+    assert by_heading(blocks, 10, 3, words) == ["Kradzież a b", "Holowanie c d"]
+
+
+def test_by_heading_keeps_a_chapter_title_with_its_first_section() -> None:
+    blocks = [heading("Rozdział 1"), heading("Kradzież"), paragraph("a b")]
+    assert by_heading(blocks, 10, 0, words) == ["Rozdział 1 Kradzież a b"]
+
+
+def test_by_heading_keeps_the_text_before_the_first_heading() -> None:
+    blocks = [paragraph("a b"), heading("Kradzież"), paragraph("c d")]
+    assert by_heading(blocks, 10, 0, words) == ["a b", "Kradzież c d"]
+
+
+def test_by_heading_cuts_a_long_section_by_paragraph() -> None:
+    blocks = [heading("Kradzież"), paragraph("a b c"), paragraph("d e"), paragraph("f g")]
+    assert by_heading(blocks, 6, 2, words) == ["Kradzież a b c d e", "d e f g"]
+
+
+# what holds for every way of cutting
+
+
+@pytest.mark.parametrize("name", CHUNKERS)
+def test_chunks_fit_lose_no_word_and_are_never_only_a_copy(name: str) -> None:
+    rng = random.Random(9)  # noqa: S311 - test data, not a secret
+    for _ in range(200):
+        numbers = iter(range(10_000))
+        blocks = [
+            Block(
+                text=" ".join(f"w{next(numbers)}" for _ in range(rng.randint(1, 30))),
+                is_heading=rng.random() < 0.2,
+            )
+            for _ in range(rng.randint(1, 20))
+        ]
+        size = rng.randint(4, 25)
+        chunks = CHUNKERS[name](blocks, size, rng.randint(0, size - 1), words)
+
+        assert max(words(chunk) for chunk in chunks) <= size
+        seen: list[str] = []
+        for chunk in chunks:
+            new = [word for word in chunk.split() if word not in seen]
+            assert new, "a chunk that only repeats earlier text"
+            seen += new
+        assert seen == " ".join(block.text for block in blocks).split()
+
+
+@pytest.mark.parametrize("name", CHUNKERS)
+def test_no_text_gives_no_chunks(name: str) -> None:
+    assert CHUNKERS[name]([], 4, 1, words) == []
+
+
+def test_an_overlap_as_long_as_the_chunk_is_refused() -> None:
+    with pytest.raises(ValueError, match="overlap 4 must be smaller than the chunk size 4"):
+        by_size([paragraph("a b c d e")], 4, 4, words)
+
+
+def test_a_word_longer_than_a_chunk_is_refused() -> None:
+    with pytest.raises(ValueError, match="a word of 9 tokens does not fit in a chunk of 4"):
+        by_size([paragraph("a brokerski")], 4, 0, lambda text: len(text))

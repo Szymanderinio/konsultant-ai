@@ -64,9 +64,10 @@ few that need a person say "(manual)" and name their evidence. Progress is track
 ### M2 Chunking and embeddings
 
 - `make test` checks recall@k, MRR and nDCG@k on hand-computed cases and against a library.
-- Three chunkers (fixed size with overlap, by heading, by paragraph). `uv run pytest -m corpus` checks
-  that no chunk is over 450 tokens and that every quote of the golden set is whole in at least one
-  chunk of every chunker. A chunk is a hit when it contains the quote.
+- Three chunkers (by size, by paragraph, by heading), chunks of at most 450 tokens with an overlap of
+  90 (decision 0010). A chunk is a hit when it contains the whole quote; a quote that a chunker cuts
+  is a miss. `uv run pytest -m corpus` checks that no chunk is over 450 tokens and that every quote is
+  whole in a chunk, except one (q019) when cutting by size.
 - Models: `intfloat/multilingual-e5-large` (MIT; `query:` / `passage:` prefixes), `BAAI/bge-m3`
   (MIT), `Qwen/Qwen3-Embedding-0.6B` (Apache-2.0; instruction on the query only).
 - One script in the repo writes the 3 models × 3 chunkers table: recall@5, MRR and nDCG@5 on the 75

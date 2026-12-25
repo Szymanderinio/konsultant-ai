@@ -58,7 +58,7 @@ flowchart LR
 |---|---|---|
 | `konsultant_ai.api` | FastAPI app, lifespan, routes | built |
 | `konsultant_ai.health` | Readiness: concurrent probes, a deadline each | built |
-| Retrieval (M1–M3) | Corpus, chunkers, embeddings, hybrid search, reranking | planned |
+| Retrieval (M1–M3) | Corpus, chunkers, embeddings, hybrid search, reranking | corpus and chunkers built |
 | Answering and agent (M4–M5) | SSE answers, LiteLLM, LangGraph, hand-off | planned |
 | Evaluation and guardrails (M6–M7) | LLM judge, CI regression gate, Presidio, classifiers | planned |
 
@@ -83,7 +83,7 @@ and date. Quality is always reported with time to first token, p95 latency and c
 
 | Net | What it pins | Tests (2026-12-21) |
 |---|---|---|
-| Unit | readiness rules: deadlines (from settings), concurrency, cancellation, no error text leaks (logged server-side with credentials masked), HTTP codes, a dependency that answers "not ready", client cleanup; corpus downloads refused on a changed hash, text kept per page; golden-set rules (evidence, counts, quote on its page, insurer scope) and the committed set; recall@k, reciprocal rank and nDCG@k on hand-computed cases and against scikit-learn | 55 |
+| Unit | readiness rules: deadlines (from settings), concurrency, cancellation, no error text leaks (logged server-side with credentials masked), HTTP codes, a dependency that answers "not ready", client cleanup; corpus downloads refused on a changed hash, text kept per page; three chunkers: size limit, overlap, no lost word, sections kept apart; golden-set rules (evidence, counts, quote on its page, insurer scope) and the committed set; recall@k, reciprocal rank and nDCG@k on hand-computed cases and against scikit-learn | 77 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 265 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop | 5 |
 

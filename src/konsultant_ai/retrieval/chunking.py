@@ -1,0 +1,84 @@
+"""Three ways to cut a document into chunks: by size, by paragraph, by heading.
+
+The search returns chunks, and the model that writes the answer sees only the first five: an answer
+cut in two is lost even when the search works. The overlap repeats the end of a chunk at the start
+of the next one, so a short passage at the cut is whole in one of them (decision 0010).
+
+All three use one rule, `_pack`: take pieces until the next one does not fit. They differ in what a
+piece is: a word, a paragraph, or a paragraph within one section.
+"""
+
+from collections.abc import Callable
+
+from konsultant_ai.corpus.blocks import Block
+
+type CountTokens = Callable[[str], int]
+type Chunker = Callable[[list[Block], int, int, CountTokens], list[str]]
+
+
+def by_size(blocks: list[Block], size: int, overlap: int, count: CountTokens) -> list[str]:
+    """Chunks of `size` tokens, blind to headings and paragraphs."""
+    words = " ".join(block.text for block in blocks).split()
+    return _pack(words, size, overlap, count)
+
+
+def by_paragraph(blocks: list[Block], size: int, overlap: int, count: CountTokens) -> list[str]:
+    """Whole neighbouring paragraphs; only a paragraph longer than a chunk is cut, by size."""
+    pieces: list[str] = []
+    for block in blocks:
+        fits = count(block.text) <= size
+        pieces += [block.text] if fits else _pack(block.text.split(), size, overlap, count)
+    return _pack(pieces, size, overlap, count)
+
+
+def by_heading(blocks: list[Block], size: int, overlap: int, count: CountTokens) -> list[str]:
+    """Like `by_paragraph`, but a chunk never holds text from two sections."""
+    return [
+        chunk
+        for section in _sections(blocks)
+        for chunk in by_paragraph(section, size, overlap, count)
+    ]
+
+
+CHUNKERS: dict[str, Chunker] = {
+    "size": by_size,
+    "paragraph": by_paragraph,
+    "heading": by_heading,
+}
+
+
+def _sections(blocks: list[Block]) -> list[list[Block]]:
+    """A heading starts a section, unless only headings came before it: a chapter title stays with
+    its first section."""
+    sections: list[list[Block]] = []
+    for block in blocks:
+        in_text = bool(sections) and not all(b.is_heading for b in sections[-1])
+        if not sections or (block.is_heading and in_text):
+            sections.append([])
+        sections[-1].append(block)
+    return sections
+
+
+def _pack(pieces: list[str], size: int, overlap: int, count: CountTokens) -> list[str]:
+    if overlap >= size:
+        raise ValueError(f"overlap {overlap} must be smaller than the chunk size {size}")
+    costs = [count(piece) for piece in pieces]
+    if costs and max(costs) > size:
+        raise ValueError(f"a word of {max(costs)} tokens does not fit in a chunk of {size}")
+    chunks: list[str] = []
+    start = end = 0
+    while end < len(pieces):
+        used = sum(costs[start:end])
+        while end < len(pieces) and used + costs[end] <= size:
+            used += costs[end]
+            end += 1
+        chunks.append(" ".join(pieces[start:end]))
+        start = end
+        if end == len(pieces):
+            break
+        # Step back over the last pieces while they fit in the overlap and leave room for the next
+        # piece: a chunk with nothing new would only take a place in the results.
+        room = min(overlap, size - costs[end])
+        while start > 0 and sum(costs[start - 1 : end]) <= room:
+            start -= 1
+    return chunks
