@@ -19,7 +19,9 @@ Where things are, one place each:
    criterion, no code: write the criterion first, as a command that passes or fails.
 2. **Never guess.** A model id, an API field, a CLI command, a library default or a price comes from a
    source you read in this session (docs, the package source, a run), and the source goes in the
-   decision record or a code comment. Unsure: say so and measure.
+   decision record or a code comment. Unsure: say so and measure. A recommendation to the user comes
+   with the measurement of the argument it rests on; no measurement yet means measure first, then
+   recommend.
 3. **A result is a measurement.** README and docs quote numbers produced by a script in this repo, with
    the command and the date. An estimate is labelled as an estimate and never shown as a result.
 4. **Tests ship with the change** and follow `docs/testing.md`: each test asserts a real outcome and
