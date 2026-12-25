@@ -1,10 +1,9 @@
-"""Ranking metrics on cases small enough to compute by hand, and against trec_eval."""
+"""Ranking metrics on cases small enough to compute by hand, and against scikit-learn."""
 
 import random
 
-import ir_measures
 import pytest
-from ir_measures import RR, R, nDCG
+from sklearn.metrics import label_ranking_average_precision_score, ndcg_score, recall_score  # pyright: ignore[reportMissingTypeStubs, reportUnknownVariableType] - scikit-learn ships no types
 
 from konsultant_ai.evaluation.metrics import ndcg_at_k, recall_at_k, reciprocal_rank
 
@@ -77,28 +76,26 @@ def test_ndcg_is_0_when_no_chunk_is_good() -> None:
     assert ndcg_at_k(FOUND, {}, k=5) == 0.0
 
 
-# the same numbers as trec_eval, the reference tool of information retrieval, called by ir-measures
+# the same numbers as scikit-learn, on rankings nobody picked by hand
 
 
-def test_metrics_equal_trec_eval_on_random_rankings() -> None:
+def test_metrics_equal_scikit_learn_on_random_rankings() -> None:
     rng = random.Random(4)  # noqa: S311 - test data, not a secret
     chunks = [f"f{n:02d}" for n in range(30)]
-    grades: dict[str, dict[str, int]] = {}
-    found: dict[str, list[str]] = {}
-    for n in range(300):
-        good = rng.sample(chunks, rng.randint(1, 4))
-        grades[f"q{n}"] = {chunk: rng.choice([1, 2]) for chunk in good}
-        found[f"q{n}"] = rng.sample(chunks, 10)
-    # trec_eval orders results by score: the first one gets the highest.
-    run = {q: {chunk: -float(i) for i, chunk in enumerate(f)} for q, f in found.items()}
-    expected = {
-        (row.query_id, str(row.measure)): row.value
-        for row in ir_measures.iter_calc([R @ 5, RR @ 5, nDCG @ 5], grades, run)  # pyright: ignore[reportUnknownMemberType] - half-typed library
-    }
-    ours: dict[tuple[str, str], float] = {}
-    for q in grades:
-        ours[q, "R@5"] = recall_at_k(found[q], set(grades[q]), k=5)
-        ours[q, "RR@5"] = reciprocal_rank(found[q], set(grades[q]), k=5)
-        ours[q, "nDCG@5"] = ndcg_at_k(found[q], grades[q], k=5)
-    assert len(expected) == 900
-    assert ours == pytest.approx(expected)
+    # scikit-learn takes numbers per result instead of ids: the first result has the highest score.
+    scores = [-place for place in range(len(chunks))]
+    in_top_5 = [place < 5 for place in range(len(chunks))]
+    for _ in range(300):
+        found = rng.sample(chunks, len(chunks))
+        grades = {chunk: rng.choice([1, 2]) for chunk in rng.sample(chunks, rng.randint(1, 4))}
+        points = [grades.get(chunk, 0) for chunk in found]
+        assert recall_at_k(found, set(grades), k=5) == pytest.approx(
+            recall_score([p > 0 for p in points], in_top_5)
+        )
+        assert ndcg_at_k(found, grades, k=5) == pytest.approx(ndcg_score([points], [scores], k=5))
+        # scikit-learn has no MRR. This metric equals 1 / place when one chunk is good; the cut at k
+        # and several good chunks are in the hand-computed cases above.
+        only = rng.choice(chunks)
+        assert reciprocal_rank(found, {only}, k=len(found)) == pytest.approx(
+            label_ranking_average_precision_score([[chunk == only for chunk in found]], [scores])
+        )
