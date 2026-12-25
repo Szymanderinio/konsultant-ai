@@ -53,7 +53,7 @@ src/konsultant_ai/
   api/        FastAPI transport: app factory, lifespan, routes, status codes
   health/     dependency probes and the readiness runner
   corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`)
-  evaluation/ the golden set (M1); metrics and the judge (M6)
+  evaluation/ the golden set (M1); ranking metrics (M2); the judge (M6)
   config.py   Settings from the environment and `.env` (read when present in the working dir)
 tests/
   unit/         fast, no services
