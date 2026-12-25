@@ -63,12 +63,14 @@ few that need a person say "(manual)" and name their evidence. Progress is track
 
 ### M2 Chunking and embeddings
 
-- Three chunkers (fixed size with overlap, by heading, by paragraph), each ≤ ~450 tokens.
-  A chunk is a hit when it contains the quote.
-- recall@k, MRR and nDCG@k written here, tested on hand-computed cases, then compared with a library.
+- `make test` checks recall@k, MRR and nDCG@k on hand-computed cases and against a library.
+- Three chunkers (fixed size with overlap, by heading, by paragraph). `uv run pytest -m corpus` checks
+  that no chunk is over 450 tokens and that every quote of the golden set is whole in at least one
+  chunk of every chunker. A chunk is a hit when it contains the quote.
 - Models: `intfloat/multilingual-e5-large` (MIT; `query:` / `passage:` prefixes), `BAAI/bge-m3`
   (MIT), `Qwen/Qwen3-Embedding-0.6B` (Apache-2.0; instruction on the query only).
-- Output: a 3 models × 3 chunkers table, English questions reported separately.
+- One script in the repo writes the 3 models × 3 chunkers table: recall@5, MRR and nDCG@5 on the 75
+  answerable questions, searched within the insurer's scope (decision 0008), Polish and English apart.
 
 ### M3 Hybrid search and reranking
 
