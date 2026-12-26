@@ -9,11 +9,32 @@ piece is: a word, a paragraph, or a paragraph within one section.
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from konsultant_ai.corpus.blocks import Block
 
+MAX_TOKENS = 450
+OVERLAP = 90
+
 type CountTokens = Callable[[str], int]
 type Chunker = Callable[[list[Block], int, int, CountTokens], list[str]]
+
+
+@dataclass(frozen=True, slots=True)
+class Chunk:
+    document: str
+    text: str
+
+
+def cut(
+    documents: dict[str, list[Block]], chunker: Chunker, overlap: int, count: CountTokens
+) -> list[Chunk]:
+    """Every document cut on its own: a chunk never holds text from two of them."""
+    return [
+        Chunk(document, text)
+        for document, blocks in documents.items()
+        for text in chunker(blocks, MAX_TOKENS, overlap, count)
+    ]
 
 
 def by_size(blocks: list[Block], size: int, overlap: int, count: CountTokens) -> list[str]:

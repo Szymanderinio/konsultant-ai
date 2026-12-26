@@ -28,9 +28,9 @@ flowchart LR
 |---|---|---|
 | `konsultant_ai.api` | The app factory, lifespan (clients open and close), routes, status codes | What "healthy" means |
 | `konsultant_ai.health` | The probes and the readiness runner: concurrency, deadlines, the report | HTTP |
-| `konsultant_ai.retrieval` | The three chunkers (M2); embeddings and search from M2 and M3 | Whether the results are good: that is `evaluation` |
+| `konsultant_ai.retrieval` | The three chunkers, the embedding models, vectors on disk, search by similarity (M2) | Whether the results are good: that is `evaluation` |
 | `konsultant_ai.corpus` | The source list, hash-checked downloads, Docling conversion in a subprocess, text per page, headings and paragraphs in reading order | Chunking and search |
-| `konsultant_ai.evaluation` | The golden set (M1), ranking metrics (M2), the judge (from M6) | Running the system under test |
+| `konsultant_ai.evaluation` | The golden set (M1), ranking metrics and the comparison table (M2), the judge (from M6) | How the search works |
 | `konsultant_ai.config` | Every setting and its default; secrets as `SecretStr`; reads `.env` when present | Where the deployment puts its secrets |
 
 ## Layer rules

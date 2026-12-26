@@ -58,7 +58,7 @@ flowchart LR
 |---|---|---|
 | `konsultant_ai.api` | FastAPI app, lifespan, routes | built |
 | `konsultant_ai.health` | Readiness: concurrent probes, a deadline each | built |
-| Retrieval (M1–M3) | Corpus, chunkers, embeddings, hybrid search, reranking | corpus and chunkers built |
+| Retrieval (M1–M3) | Corpus, chunkers, embeddings, hybrid search, reranking | corpus, chunkers and embeddings built |
 | Answering and agent (M4–M5) | SSE answers, LiteLLM, LangGraph, hand-off | planned |
 | Evaluation and guardrails (M6–M7) | LLM judge, CI regression gate, Presidio, classifiers | planned |
 
@@ -72,18 +72,43 @@ and date. Quality is always reported with time to first token, p95 latency and c
 
 | Question | Milestone | Result |
 |---|---|---|
-| Which embedding model and chunking work best on Polish policy terms (paragraph numbers, inflected forms)? | M2 | not measured yet |
+| Which embedding model and chunking work best on Polish policy terms (paragraph numbers, inflected forms)? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (55 and 54 of 75), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | not measured yet |
 | Does the hand-off summary spare the consultant a question back to the customer? | M5 | not measured yet |
 | How often does it answer one of 15 questions the terms do not cover? The right answer is a hand-off. | M6 | not measured yet |
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
 
+### Embedding models and chunking (M2)
+
+<!-- make compare: start -->
+
+`make compare`, 2026-12-26:
+
+| Model | Cut | Chunks | recall@5 | MRR@5 | nDCG@5 | Polish | English |
+|---|---|---|---|---|---|---|---|
+| multilingual-e5-large | by size | 503 | 0.63 (47 of 75) | 0.45 | 0.50 | 37 of 60 | 10 of 15 |
+| multilingual-e5-large | by paragraph | 511 | 0.68 (51 of 75) | 0.45 | 0.51 | 40 of 60 | 11 of 15 |
+| multilingual-e5-large | by heading | 619 | 0.72 (54 of 75) | 0.50 | 0.56 | 42 of 60 | 12 of 15 |
+| bge-m3 | by size | 503 | 0.60 (45 of 75) | 0.45 | 0.49 | 37 of 60 | 8 of 15 |
+| bge-m3 | by paragraph | 511 | 0.65 (49 of 75) | 0.48 | 0.52 | 40 of 60 | 9 of 15 |
+| bge-m3 | by heading | 619 | 0.73 (55 of 75) | 0.55 | 0.59 | 43 of 60 | 12 of 15 |
+| Qwen3-Embedding-0.6B | by size | 503 | 0.53 (40 of 75) | 0.32 | 0.38 | 32 of 60 | 8 of 15 |
+| Qwen3-Embedding-0.6B | by paragraph | 511 | 0.57 (43 of 75) | 0.36 | 0.41 | 34 of 60 | 9 of 15 |
+| Qwen3-Embedding-0.6B | by heading | 619 | 0.59 (44 of 75) | 0.36 | 0.42 | 34 of 60 | 10 of 15 |
+
+<!-- make compare: end -->
+
+recall@5 counts the questions whose whole quote from the policy terms is in one of the first 5 chunks,
+searched in the documents of the customer's insurer. A chunk has at most 450 tokens and repeats up to
+90 of the previous one ([decision 0010](docs/decisions/0010-chunking.md)). A difference of one or two
+questions is a tie. The 20 questions that `bge-m3` misses are the work of M3.
+
 ## How it is kept correct
 
-| Net | What it pins | Tests (2026-12-21) |
+| Net | What it pins | Tests (2026-12-26) |
 |---|---|---|
-| Unit | readiness rules: deadlines (from settings), concurrency, cancellation, no error text leaks (logged server-side with credentials masked), HTTP codes, a dependency that answers "not ready", client cleanup; corpus downloads refused on a changed hash, text kept per page; three chunkers: size limit, overlap, no lost word, sections kept apart; golden-set rules (evidence, counts, quote on its page, insurer scope) and the committed set; recall@k, reciprocal rank and nDCG@k on hand-computed cases and against scikit-learn | 77 |
+| Unit | readiness rules: deadlines (from settings), concurrency, cancellation, no error text leaks (logged server-side with credentials masked), HTTP codes, a dependency that answers "not ready", client cleanup; corpus downloads refused on a changed hash, text kept per page; three chunkers: size limit, overlap, no lost word, sections kept apart; vectors saved once, ranked by similarity; a question scored by hand; golden-set rules (evidence, counts, quote on its page, insurer scope) and the committed set; recall@k, reciprocal rank and nDCG@k on hand-computed cases and against scikit-learn | 89 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 265 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop | 5 |
 

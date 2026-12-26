@@ -31,7 +31,7 @@ Framework behaviour (FastAPI routing, pydantic defaults), trivial wrappers and f
 | Guardrails | `tests/repo_tools/` | git | `make test` |
 | Integration | `tests/integration/` | `make up` | `make test-integration` |
 | Golden set (from M1) | `tests/` | nothing (schema, counts) | `make test` |
-| Quotes in the corpus (from M1) | `tests/` | `make corpus` | `uv run pytest -m corpus` |
+| Quotes and chunks in the corpus (from M1) | `tests/corpus/` | `make corpus` | `uv run pytest -m corpus` |
 | Evaluation (M6) | `eval/` | API keys, budget approval | by label in CI |
 
 `pytest` runs with `filterwarnings = error`, `--strict-markers` and `--strict-config`: a warning, an

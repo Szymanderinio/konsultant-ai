@@ -58,8 +58,8 @@ src/konsultant_ai/
   api/        FastAPI transport: app factory, lifespan, routes, status codes
   health/     dependency probes and the readiness runner
   corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`), text blocks
-  retrieval/  three chunkers (M2); embeddings, search and the reranker come here
-  evaluation/ the golden set (M1); ranking metrics (M2); the judge (M6)
+  retrieval/  chunkers, embedding models, vectors on disk (M2); hybrid search and reranker (M3)
+  evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the judge (M6)
   config.py   Settings from the environment and `.env` (read when present in the working dir)
 tests/
   unit/         fast, no services
@@ -77,6 +77,7 @@ contract in `pyproject.toml` in the same commit.
 
 - `make install` (uv sync + git hooks) · `make up` / `make down` (Qdrant, Redis, Postgres)
 - `make ci`: lint (ruff, format, basedpyright, import-linter), docs check, audit clock, tests
+- `make corpus` · `make compare` (3 models x 3 chunkers, writes the README table)
 - `make test` (no services) · `make test-integration` (starts the services) · `make dev` (API :8000)
 
 ## Skills
