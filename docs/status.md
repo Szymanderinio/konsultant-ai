@@ -25,5 +25,5 @@ passes; the row then names the commit.
 - No question names a paragraph or a point ("§ 12 ust. 3"), and the number of a list item is not in its
   chunk (decision 0010). Both matter for a search by words: decide before measuring M3.
 - 10 tables are not in the chunks, among them the cover of each assistance variant (decision 0010).
-- No person has read the 90 questions against the documents (`eval/README.md`). A sample read by the
-  owner is proposed before publication; M6 needs 30 human labels in any case.
+- No person has read the 90 questions against the documents (`eval/README.md`). The owner
+  reads a sample of about 10 before publication (agreed 2026-12-26); M6 needs 30 human labels in any case.
