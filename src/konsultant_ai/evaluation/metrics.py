@@ -30,9 +30,10 @@ def dcg(points: list[int]) -> float:
 def ndcg_at_k(found: list[str], grades: dict[str, int], k: int) -> float:
     """DCG of the first k results divided by the DCG of the best possible order.
 
-    `grades` gives the points of each good chunk (2 = full answer, 1 = partial); 0.0 when empty.
+    `grades` gives the points of each good chunk (2 = full answer, 1 = partial); 0.0 when no
+    chunk has any.
     """
-    if not grades:
+    if not any(grades.values()):
         return 0.0
     got = [grades.get(chunk, 0) for chunk in found[:k]]
     ideal = sorted(grades.values(), reverse=True)[:k]

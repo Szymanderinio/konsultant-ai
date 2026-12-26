@@ -19,15 +19,28 @@ class Block:
 
 
 def blocks_of(docling_doc: dict[str, object]) -> list[Block]:
-    """The text of the pages; headers and footers that repeat on every page are left out."""
-    items = cast(list[dict[str, str]], docling_doc.get("texts", []))
+    """The text of the pages, without what repeats on every page: headers, footers, page numbers."""
+    items = cast(list[dict[str, object]], docling_doc.get("texts", []))
     return [
-        Block(text=item["text"], is_heading=item["label"] == "section_header")
+        Block(text=cast(str, item["text"]), is_heading=item["label"] == "section_header")
         for item in items
-        if item["content_layer"] == "body"
+        if item["content_layer"] == "body" and not _is_page_number(item)
     ]
 
 
+def _is_page_number(item: dict[str, object]) -> bool:
+    """Docling took the page numbers of two documents for text, page 10 as a "1" and a "0"."""
+    text = cast(str, item["text"]).strip()
+    pages = {str(prov["page_no"]) for prov in cast(list[dict[str, object]], item["prov"])}
+    return text.isdigit() and any(text in page for page in pages)
+
+
 def load_blocks(converted: Path, doc_id: str) -> list[Block]:
-    text = (converted / f"{doc_id}.json").read_text(encoding="utf-8")
-    return blocks_of(cast(dict[str, object], json.loads(text)))
+    path = converted / f"{doc_id}.json"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} is missing: run `make corpus`")
+    blocks = blocks_of(cast(dict[str, object], json.loads(path.read_text(encoding="utf-8"))))
+    if not blocks:
+        # An empty document would only lower the results, and nothing would fail.
+        raise ValueError(f"{doc_id} has no text: delete {path} and run `make corpus`")
+    return blocks

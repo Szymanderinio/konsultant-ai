@@ -99,3 +99,7 @@ def test_metrics_equal_scikit_learn_on_random_rankings() -> None:
         assert reciprocal_rank(found, {only}, k=len(found)) == pytest.approx(
             label_ranking_average_precision_score([[chunk == only for chunk in found]], [scores])
         )
+
+
+def test_ndcg_is_0_when_every_grade_is_0() -> None:
+    assert ndcg_at_k(FOUND, {"f12": 0}, k=5) == 0.0

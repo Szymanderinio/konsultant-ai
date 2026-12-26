@@ -4,7 +4,9 @@
   because it is ignored, like `.env`, would be missing in CI's fresh checkout);
 - CLAUDE.md grows past its line budget (it loads into every agent session);
 - a decision record in docs/decisions/ is misnamed, misses a required section or the index;
-- a test count in the README table differs from what pytest collects in that folder.
+- a test count in the README table differs from what pytest collects in that folder;
+- a milestone is `done` in docs/status.md without a link to its audit, or the Status block at the
+  top of the README does not name the last one done.
 Stdlib only.
 """
 
@@ -94,6 +96,7 @@ TEST_NETS = {
     "Unit": "tests/unit",
     "Guardrails": "tests/repo_tools",
     "Integration": "tests/integration",
+    "Corpus": "tests/corpus",
 }
 COLLECTED = re.compile(r"(\d+) tests? collected")
 
@@ -123,10 +126,33 @@ def test_counts(repo: Path) -> list[str]:
     return found
 
 
+MILESTONE_DONE = re.compile(r"^\| (M\d+) [^|]*\| done \|(.*)$", re.MULTILINE)
+README_STATUS = re.compile(r"^> \*\*Status:\*\*.*(?:\n>.*)*", re.MULTILINE)
+
+
+def milestones(repo: Path) -> list[str]:
+    status, readme = repo / "docs" / "status.md", repo / "README.md"
+    if not (status.exists() and readme.exists()):
+        return []
+    done = list(MILESTONE_DONE.finditer(status.read_text(encoding="utf-8")))
+    found = [
+        f"docs/status.md: {row.group(1)} is done without a link to its audit"
+        for row in done
+        if "](audits/" not in row.group(2)
+    ]
+    if done:
+        last = done[-1].group(1)
+        block = README_STATUS.search(readme.read_text(encoding="utf-8"))
+        if block is None or not re.search(rf"\b{last}\b", block.group(0)):
+            said = f"does not name {last}, the last milestone done in docs/status.md"
+            found.append(f"README.md: the Status block {said}")
+    return found
+
+
 def main(repo: Path | None = None) -> int:
     repo = repo or Path.cwd()
     found = broken_links(repo, tracked_markdown(repo))
-    found += claude_md_budget(repo) + decision_records(repo) + test_counts(repo)
+    found += claude_md_budget(repo) + decision_records(repo) + test_counts(repo) + milestones(repo)
     for problem in found:
         print(f"docs: {problem}", file=sys.stderr)
     return 1 if found else 0

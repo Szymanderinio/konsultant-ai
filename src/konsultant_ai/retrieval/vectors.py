@@ -10,7 +10,7 @@ from array import array
 from collections.abc import Callable
 from hashlib import sha256
 from itertools import batched
-from math import sumprod
+from math import hypot, sumprod
 from pathlib import Path
 from types import TracebackType
 from typing import Self, cast
@@ -42,7 +42,11 @@ class VectorStore:
         self._db.close()
 
     def vectors(self, texts: list[str]) -> list[Vector]:
-        """One vector per text, in the same order; only the new texts go through the model."""
+        """One vector per text, in the same order; only the new texts go through the model.
+
+        Every vector comes back with length 1. Models run in half precision return lengths of 0.9998
+        to 1.0005, which is enough to swap two chunks that are almost equally similar.
+        """
         keys = [sha256(text.encode()).hexdigest() for text in texts]
         new = {key: text for key, text in zip(keys, texts, strict=True) if self._read(key) is None}
         for batch in batched(new.items(), SAVE_EVERY, strict=False):
@@ -53,7 +57,13 @@ class VectorStore:
             ]
             with self._db:
                 self._db.executemany("INSERT INTO vectors VALUES (?, ?)", rows)
-        return [vector for key in keys if (vector := self._read(key)) is not None]
+        return [_unit(self._stored(key)) for key in keys]
+
+    def _stored(self, key: str) -> Vector:
+        vector = self._read(key)
+        if vector is None:
+            raise KeyError(key)
+        return vector
 
     def _read(self, key: str) -> Vector | None:
         row = cast(
@@ -63,10 +73,16 @@ class VectorStore:
         return None if row is None else array("f", row[0])
 
 
+def _unit(vector: Vector) -> Vector:
+    length = hypot(*vector)
+    return array("f", (x / length for x in vector))
+
+
 def nearest(query: Vector, vectors: list[Vector]) -> list[int]:
     """Positions of the vectors, the most similar to the query first.
 
-    The vectors have length 1, so the sum of products is their cosine similarity.
+    The vectors have length 1 (`VectorStore.vectors`), so the sum of products is their cosine
+    similarity.
     """
     similarity = [sumprod(query, vector) for vector in vectors]
     return sorted(range(len(vectors)), key=lambda n: -similarity[n])

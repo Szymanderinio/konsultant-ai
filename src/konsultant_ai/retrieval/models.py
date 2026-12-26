@@ -1,7 +1,8 @@
 """The embedding models M2 compares: exact revision, the prefixes each was trained with, tokenizer.
 
 The prefixes are from the model cards. Without its own prefix a model still answers, only worse, so
-nothing fails when one is missing. All three models return 1024 numbers per text.
+only `tests/unit/test_models.py` notices one that is missing. All three models return 1024 numbers
+per text and read at least 512 tokens, more than a chunk with its prefix.
 """
 
 import importlib
@@ -15,6 +16,8 @@ from konsultant_ai.retrieval.chunking import CountTokens
 from konsultant_ai.retrieval.vectors import Encode
 
 BATCH_SIZE = 16
+# Half precision: similarity 1.0000 to the float32 vectors of the same texts (measured 2026-12-25).
+DTYPE = "float16"
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +52,11 @@ QWEN3 = EmbeddingModel(
 MODELS = (E5_LARGE, BGE_M3, QWEN3)
 
 
+def vector_file(model: EmbeddingModel) -> str:
+    """The name says everything that changes a vector besides its text."""
+    return f"{model.name.replace('/', '--')}-{model.revision[:8]}-{DTYPE}.sqlite"
+
+
 def token_counter() -> CountTokens:
     """Counts with the tokenizer of e5-large, the model that reads the least (512 tokens)."""
     tokenizer = Tokenizer.from_pretrained(E5_LARGE.name, revision=E5_LARGE.revision)
@@ -66,9 +74,7 @@ class _Vectors(Protocol):
 
 
 class _SentenceTransformer(Protocol):
-    def encode(
-        self, sentences: list[str], *, batch_size: int, normalize_embeddings: bool
-    ) -> _Vectors: ...
+    def encode(self, sentences: list[str], *, batch_size: int) -> _Vectors: ...
 
 
 class _Library(Protocol):
@@ -87,12 +93,11 @@ def encoder(model: EmbeddingModel) -> Encode:
     @cache
     def load() -> _SentenceTransformer:
         library = cast(_Library, cast(object, importlib.import_module("sentence_transformers")))
-        # Half precision: the same vectors as float32 (similarity 1.0000, measured 2026-12-25).
         return library.SentenceTransformer(
-            model.name, revision=model.revision, model_kwargs={"dtype": "float16"}
+            model.name, revision=model.revision, model_kwargs={"dtype": DTYPE}
         )
 
     def encode(texts: list[str]) -> list[list[float]]:
-        return load().encode(texts, batch_size=BATCH_SIZE, normalize_embeddings=True).tolist()
+        return load().encode(texts, batch_size=BATCH_SIZE).tolist()
 
     return encode

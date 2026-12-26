@@ -6,8 +6,8 @@ passes; the row then names the commit.
 | Milestone | State | Evidence |
 |---|---|---|
 | M0 Foundation | done | `make ci` and `make test-integration` green, 2026-12-21, `9fe5330`; first audit in [`audits/2026-12-21.md`](audits/2026-12-21.md) |
-| M1 Corpus and golden set | done | `make corpus`, `make test`, `pytest -m corpus` green, 2026-12-22, `58b6506`; decisions 0007–0008 accepted |
-| M2 Chunking and embeddings | done | `make ci`, `pytest -m corpus` and `make compare` green, 2026-12-26, `7b6e1cd`; table in the README; decisions 0009–0011 accepted |
+| M1 Corpus and golden set | done | `make corpus`, `make test`, `pytest -m corpus` green, 2026-12-22, `58b6506`; decisions 0007–0008 accepted; audited with M2 in [`audits/2026-12-26.md`](audits/2026-12-26.md) |
+| M2 Chunking and embeddings | done | `make ci`, `pytest -m corpus` and `make compare` green, 2026-12-26, pull request 1; table in the README; decisions 0009–0011 accepted; audit in [`audits/2026-12-26.md`](audits/2026-12-26.md) |
 | M3 Hybrid search and reranking | not started | |
 | M4 Answering service | not started | |
 | M5 Agent | not started | |
@@ -19,5 +19,11 @@ passes; the row then names the commit.
 
 ## Open items
 
-- GitHub repository: private until publication (plan: day 4); first CI run green on 2026-12-21
-  (run 50823608370, jobs `checks` and `integration`).
+- The repository is private until M3 is done (the owner's decision, 2026-12-26). Before that the README
+  gets its final order: results first, one real question with the passage that answers it, then how
+  the project is built.
+- No question names a paragraph or a point ("§ 12 ust. 3"), and the number of a list item is not in its
+  chunk (decision 0010). Both matter for a search by words: decide before measuring M3.
+- 10 tables are not in the chunks, among them the cover of each assistance variant (decision 0010).
+- No person has read the 90 questions against the documents (`eval/README.md`). A sample read by the
+  owner is proposed before publication; M6 needs 30 human labels in any case.

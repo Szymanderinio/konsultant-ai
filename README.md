@@ -6,9 +6,10 @@ Its goal: answer questions about third-party liability (OC), own-damage (AC) and
 hand the case to a human consultant with a structured summary. Every claim about quality, cost and
 latency will be a number from a script in this repo.
 
-> **Status:** M0 (foundation) is built: the service skeleton with health checks, the quality gates and
-> the guardrails for AI coding agents. Retrieval, the agent, evaluation and Polish guardrails are the
-> next milestones; the results table below stays empty until they are measured.
+> **Status:** M0–M2 are done: the service skeleton with its quality gates, a corpus of six public
+> documents, 90 test questions, and three embedding models compared on three ways of cutting the text.
+> The best pair has the answer in its first 5 chunks for 56 of 75 questions. It does not answer
+> customers yet: hybrid search and a reranker (M3) come next, then the answering service and the agent.
 > Progress: [`docs/status.md`](docs/status.md).
 
 <table><tr>
@@ -24,6 +25,9 @@ Both are captured from the running system by [`tools/readme_media.py`](tools/rea
 
 ## In it today
 
+- **Retrieval measured before it is built into a service.** Six public documents, each refused if its
+  hash changed; 75 questions with the exact quote that answers them and 15 that nothing answers;
+  `make compare` scores every model and chunker on them ([results](#embedding-models-and-chunking-m2)).
 - **Readiness that cannot hang.** Each dependency probe runs concurrently under its own deadline; a
   hanging or failing service gives 503 with its name and the exception type; the full reason goes to
   the server log with credentials masked (a driver error can carry a password). Liveness touches no
@@ -41,38 +45,42 @@ The target design; dashed boxes and arrows are planned, solid ones are built.
 ```mermaid
 flowchart LR
   subgraph ingest [Ingest, offline]
-    PDF[OWU PDFs] -.-> DOC[Docling] -.-> CH[3 chunkers] -.-> IDX[(Qdrant<br/>dense + sparse)]
+    PDF[OWU PDFs] --> DOC[Docling] --> CH[3 chunkers] -.-> IDX[(index in Qdrant<br/>dense + sparse)]
   end
+  CH --> CMP[make compare<br/>3 models x 3 chunkers]
+  GOLD[90 test questions] --> CMP
   Q[customer question] -.-> G[guardrails<br/>PII · injection · safety] -.-> A[LangGraph agent]
   A -.-> R[hybrid search<br/>+ reranker] -.-> IDX
   A -.-> L[LiteLLM<br/>Claude · Bielik] -.-> ANS[answer with citation<br/>or hand-off]
   A -.-> T[Langfuse traces]
-  API[FastAPI app] --> H[readiness probes] --> IDX
+  API[FastAPI app] --> H[readiness probes] --> QD[(Qdrant)]
   H --> RD[(Redis)]
   H --> PG[(Postgres)]
   classDef planned stroke-dasharray: 5 5
-  class PDF,DOC,CH,Q,G,A,R,L,ANS,T planned
+  class IDX,Q,G,A,R,L,ANS,T planned
 ```
 
 | Part | Owns | State |
 |---|---|---|
 | `konsultant_ai.api` | FastAPI app, lifespan, routes | built |
 | `konsultant_ai.health` | Readiness: concurrent probes, a deadline each | built |
-| Retrieval (M1–M3) | Corpus, chunkers, embeddings, hybrid search, reranking | corpus, chunkers and embeddings built |
+| `konsultant_ai.corpus` | Source list, hash-checked downloads, Docling conversion | built |
+| `konsultant_ai.retrieval` | Chunkers, embedding models, vectors on disk | built; hybrid search and reranking in M3 |
+| `konsultant_ai.evaluation` | Test questions, ranking metrics, the comparison | built; LLM judge and CI regression gate in M6 |
 | Answering and agent (M4–M5) | SSE answers, LiteLLM, LangGraph, hand-off | planned |
-| Evaluation and guardrails (M6–M7) | LLM judge, CI regression gate, Presidio, classifiers | planned |
+| Guardrails for customer messages (M7) | Presidio, injection and safety classifiers | planned |
 
 Layers are enforced with import-linter; [`docs/architecture.md`](docs/architecture.md) says where new
 code goes.
 
 ## Results
 
-What the milestones in [`docs/spec.md`](docs/spec.md) will measure, each result with its command
-and date. Quality is always reported with time to first token, p95 latency and cost.
+What the milestones in [`docs/spec.md`](docs/spec.md) measure, each result with its command and
+date. From M4, quality is reported with time to first token, p95 latency and cost.
 
 | Question | Milestone | Result |
 |---|---|---|
-| Which embedding model and chunking work best on Polish policy terms (paragraph numbers, inflected forms)? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (55 and 54 of 75), table below |
+| Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (56 and 54 of 75), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | not measured yet |
 | Does the hand-off summary spare the consultant a question back to the customer? | M5 | not measured yet |
 | How often does it answer one of 15 questions the terms do not cover? The right answer is a hand-off. | M6 | not measured yet |
@@ -85,32 +93,39 @@ and date. Quality is always reported with time to first token, p95 latency and c
 
 `make compare`, 2026-12-26:
 
-| Model | Cut | Chunks | recall@5 | MRR@5 | nDCG@5 | Polish | English |
-|---|---|---|---|---|---|---|---|
-| multilingual-e5-large | by size | 503 | 0.63 (47 of 75) | 0.45 | 0.50 | 37 of 60 | 10 of 15 |
-| multilingual-e5-large | by paragraph | 511 | 0.68 (51 of 75) | 0.45 | 0.51 | 40 of 60 | 11 of 15 |
-| multilingual-e5-large | by heading | 619 | 0.72 (54 of 75) | 0.50 | 0.56 | 42 of 60 | 12 of 15 |
-| bge-m3 | by size | 503 | 0.60 (45 of 75) | 0.45 | 0.49 | 37 of 60 | 8 of 15 |
-| bge-m3 | by paragraph | 511 | 0.65 (49 of 75) | 0.48 | 0.52 | 40 of 60 | 9 of 15 |
-| bge-m3 | by heading | 619 | 0.73 (55 of 75) | 0.55 | 0.59 | 43 of 60 | 12 of 15 |
-| Qwen3-Embedding-0.6B | by size | 503 | 0.53 (40 of 75) | 0.32 | 0.38 | 32 of 60 | 8 of 15 |
-| Qwen3-Embedding-0.6B | by paragraph | 511 | 0.57 (43 of 75) | 0.36 | 0.41 | 34 of 60 | 9 of 15 |
-| Qwen3-Embedding-0.6B | by heading | 619 | 0.59 (44 of 75) | 0.36 | 0.42 | 34 of 60 | 10 of 15 |
+| Model | Cut | Chunks | recall@5 | MRR@5 | nDCG@5 | Polish | English | OC statute | AC, assistance | in the first 50 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| multilingual-e5-large | by size | 503 | 0.63 (47 of 75) | 0.47 | 0.51 | 37 of 60 | 10 of 15 | 5 of 15 | 42 of 60 | 65 of 75 |
+| multilingual-e5-large | by paragraph | 511 | 0.69 (52 of 75) | 0.48 | 0.54 | 41 of 60 | 11 of 15 | 7 of 15 | 45 of 60 | 73 of 75 |
+| multilingual-e5-large | by heading | 619 | 0.72 (54 of 75) | 0.51 | 0.57 | 43 of 60 | 11 of 15 | 5 of 15 | 49 of 60 | 74 of 75 |
+| bge-m3 | by size | 503 | 0.61 (46 of 75) | 0.44 | 0.48 | 38 of 60 | 8 of 15 | 5 of 15 | 41 of 60 | 70 of 75 |
+| bge-m3 | by paragraph | 511 | 0.65 (49 of 75) | 0.48 | 0.52 | 40 of 60 | 9 of 15 | 4 of 15 | 45 of 60 | 72 of 75 |
+| bge-m3 | by heading | 619 | 0.75 (56 of 75) | 0.55 | 0.60 | 44 of 60 | 12 of 15 | 5 of 15 | 51 of 60 | 72 of 75 |
+| Qwen3-Embedding-0.6B | by size | 503 | 0.53 (40 of 75) | 0.30 | 0.36 | 32 of 60 | 8 of 15 | 4 of 15 | 36 of 60 | 63 of 75 |
+| Qwen3-Embedding-0.6B | by paragraph | 511 | 0.57 (43 of 75) | 0.36 | 0.41 | 34 of 60 | 9 of 15 | 5 of 15 | 38 of 60 | 67 of 75 |
+| Qwen3-Embedding-0.6B | by heading | 619 | 0.59 (44 of 75) | 0.37 | 0.42 | 34 of 60 | 10 of 15 | 4 of 15 | 40 of 60 | 71 of 75 |
 
 <!-- make compare: end -->
 
 recall@5 counts the questions whose whole quote from the policy terms is in one of the first 5 chunks,
-searched in the documents of the customer's insurer. A chunk has at most 450 tokens and repeats up to
+searched in the documents of the customer's insurer and in the OC statute; the 15 questions about the
+statute name no insurer, so they search all six documents. A chunk has at most 450 tokens and repeats up to
 90 of the previous one ([decision 0010](docs/decisions/0010-chunking.md)). A difference of one or two
-questions is a tie. The 20 questions that `bge-m3` misses are the work of M3.
+questions is a tie, and no questions are held out: the table compares variants, it does not promise
+the same accuracy on new questions.
+
+What it says about the next step (M3), for `bge-m3` cut by heading: it finds 51 of 60 answers in the
+insurers' terms and only 5 of 15 in the statute, and 72 of 75 are in the first 50 chunks, which is
+the most a reranker of 50 candidates can reach.
 
 ## How it is kept correct
 
 | Net | What it pins | Tests (2026-12-26) |
 |---|---|---|
-| Unit | readiness rules: deadlines (from settings), concurrency, cancellation, no error text leaks (logged server-side with credentials masked), HTTP codes, a dependency that answers "not ready", client cleanup; corpus downloads refused on a changed hash, text kept per page; three chunkers: size limit, overlap, no lost word, sections kept apart; vectors saved once, ranked by similarity; a question scored by hand; golden-set rules (evidence, counts, quote on its page, insurer scope) and the committed set; recall@k, reciprocal rank and nDCG@k on hand-computed cases and against scikit-learn | 89 |
-| Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 265 |
+| Unit | readiness: deadlines, cancellation, no error text leaks; downloads refused on a changed hash; chunkers: size limit, overlap, no lost word; the rules of the test questions; ranking metrics by hand and against scikit-learn; the whole comparison on three tiny documents; the drafting script spends only when told | 127 |
+| Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 268 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop | 5 |
+| Corpus | on the real documents, locally: every quote on its page and whole in a chunk, no chunk over 450 tokens | 4 |
 
 Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`;
 `make docs-check` fails when a number here differs from that count.
@@ -125,9 +140,9 @@ Counted with `uv run pytest --collect-only -q -m "integration or not integration
 ## Built with AI coding agents, under guardrails
 
 The repository is set up for Claude Code; other agents get the same map through `AGENTS.md`, while
-the hook and the deny rules are Claude Code features:
+the hook and the deny rules are Claude Code features, active in a session started in this folder:
 
-- [`CLAUDE.md`](CLAUDE.md): a map under 100 lines (checked) with eleven rules: spec first, never guess,
+- [`CLAUDE.md`](CLAUDE.md): a map of at most 100 lines (checked) with eleven rules: spec first, never guess,
   results are measurements, tests with every change, async all the way, secrets stay in `.env`,
   and what to do when a guard says no.
 - **Guardrails that block, each tested:** a `PreToolUse` hook refuses staging everything, force
@@ -148,8 +163,9 @@ the hook and the deny rules are Claude Code features:
 ## Tech
 
 Python 3.14 · FastAPI · Pydantic 2 · httpx · redis-py · psycopg 3 · uv · ruff · basedpyright ·
-import-linter · pytest — Qdrant 1.20.2 · Redis 8.12.2 · Postgres 18.7 in Docker Compose · GitHub Actions.
-Planned: Docling, sentence-transformers, LangGraph, LiteLLM, Langfuse, Presidio, vLLM.
+import-linter · pytest · scikit-learn (to check the metrics) — Docling · sentence-transformers ·
+tokenizers — Qdrant 1.20.2 · Redis 8.12.2 · Postgres 18.7 in Docker Compose · GitHub Actions.
+Planned: spaCy, LangGraph, LiteLLM, Langfuse, Presidio, vLLM.
 
 ## Run it
 
@@ -167,6 +183,12 @@ make ci                 # everything a commit must pass
 make test-integration   # against the running services
 ```
 
+```sh
+make corpus             # download the six documents and convert them with Docling
+make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
+uv run pytest -m corpus # every quote is on its page and whole in a chunk
+```
+
 Copy `.env.example` to `.env` for API keys; it says which milestone needs which key.
 
 ## Where to read next
@@ -178,11 +200,11 @@ Copy `.env.example` to `.env` for API keys; it says which milestone needs which 
 ## Data
 
 The policy terms (OWU) are public documents of their insurers, not part of this project. They are
-never committed: `data/raw/` is ignored and refused by the pre-commit hook. From M1 the repo keeps
-each document's URL and SHA-256 in `data/sources.toml`, with a download script. Customer data in
-tests is synthetic.
+never committed: `data/raw/` is ignored and refused by the pre-commit hook. The repo keeps each
+document's URL and SHA-256 in `data/sources.toml` (`make corpus` downloads them), and the test
+questions quote the short passages that answer them. Customer data in tests is synthetic.
 
 ## License
 
-The code is MIT-licensed ([`LICENSE`](LICENSE)). The policy documents it will read are not part of
+The code is MIT-licensed ([`LICENSE`](LICENSE)). The policy documents it reads are not part of
 the repository and keep their own terms (see Data above).

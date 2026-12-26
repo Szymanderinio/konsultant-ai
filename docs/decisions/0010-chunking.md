@@ -18,22 +18,23 @@ documents and the 75 answerable questions:
 
   | Overlap | by size | by paragraph | by heading |
   |---|---|---|---|
-  | 0 | 408, 6 cut | 445, 1 cut | 587, 2 cut |
+  | 0 | 408, 7 cut | 444, 1 cut | 587, 2 cut |
   | 90 | 503, 1 cut | 511, 0 cut | 619, 0 cut |
-  | 180 | 669, 0 cut | 669, 0 cut | 703, 0 cut |
+  | 180 | 669, 0 cut | 669, 0 cut | 704, 0 cut |
 
   Questions with the answer in the first 5, cut by size, by paragraph and by heading
-  (`python -m konsultant_ai.evaluation.compare --overlap N`):
+  (`uv run --group embeddings python -m konsultant_ai.evaluation.compare --overlap N`):
 
   | Overlap | e5-large | bge-m3 | Qwen3 | Mean of 9 |
   |---|---|---|---|---|
-  | 0 | 41, 50, 54 | 40, 46, 52 | 35, 37, 46 | 44.6 |
-  | 90 | 47, 51, 54 | 45, 49, 55 | 40, 43, 44 | 47.6 |
-  | 180 | 47, 53, 52 | 47, 49, 53 | 40, 39, 42 | 46.9 |
+  | 0 | 41, 50, 53 | 39, 47, 52 | 34, 38, 46 | 44.4 |
+  | 90 | 47, 52, 54 | 46, 49, 56 | 40, 43, 44 | 47.9 |
+  | 180 | 48, 54, 52 | 48, 49, 53 | 40, 40, 41 | 47.2 |
 
-  For cutting by heading alone the overlap makes no clear difference to the hits (means 50.7, 51.0 and
-  49.0), but without it two answers are cut. The share of the text of the first 5 chunks that repeats
-  a higher one was 5.7%, 8.1% and 13.1% for bge-m3 and e5-large, counted by a throwaway script.
+  For cutting by heading alone the overlap makes no clear difference to the hits (means 50.3, 51.3 and
+  48.7), but without it two answers are cut. The share of the text of the first 5 chunks that repeats
+  a higher one was 5.7%, 8.1% and 14.0% for bge-m3 and e5-large, counted by a throwaway script that is not in the
+  repo.
 
 - **Search time does not decide:** 300 queries in a local Qdrant took a median of 1.6 ms with 406, 503
   and 670 chunks.
@@ -48,17 +49,19 @@ Docling's JSON. A quote that a chunker cuts counts as a miss.
 
 ## Alternatives
 
-- Overlap 0: finds 3 questions fewer on average and cuts up to 6 answers.
+- Overlap 0: finds 3.5 questions fewer on average and cuts up to 7 answers.
 - Overlap 180: finds no more than 90 on average, with up to a third more chunks and more repeated text for the
   answering model to read. It would keep the one quote whole that cutting by size loses (q019).
 - Chunks of 225 tokens: 48 and 49 hits against 48 and 54 (by size and by heading, e5-large), measured
-  on a prototype of these chunkers.
+  on a prototype of these chunkers (not in the repo, so these numbers cannot be repeated from it).
 - The section heading repeated in every chunk of the section: +3 for e5-large, 0 for bge-m3, -6 for
   Qwen3 on the same prototype; no gain that holds across models.
 
 ## Consequences
 
 - One question of 75 is 1.3 percentage points: a difference of one or two questions is a tie.
+- The overlap was chosen on the same 75 questions the README table reports, and no questions are held
+  out: read the table as a comparison of the variants, not as the accuracy on new questions.
 - The number of a list item ("1)") is not in the chunk. A citation down to the point (M4) has to take
   it from the `marker` field of the JSON.
 - Tables are not in the chunks, because Docling keeps them apart from the text: 10 tables, among them

@@ -1,12 +1,13 @@
 """Download refuses a changed file; page texts keep every text item on its page."""
 
 import hashlib
+import json
 from pathlib import Path
 
 import httpx
 import pytest
 
-from konsultant_ai.corpus.build import HashMismatchError, fetch, page_texts
+from konsultant_ai.corpus.build import HashMismatchError, fetch, page_texts, write_pages
 from konsultant_ai.corpus.sources import Source
 
 PDF = b"%PDF-1.7 the terms"
@@ -55,6 +56,37 @@ def test_a_verified_copy_is_not_downloaded_again(tmp_path: Path) -> None:
     fetch(source(hashlib.sha256(PDF).hexdigest()), tmp_path, client_serving(PDF, calls))
 
     assert calls == []
+
+
+def test_a_damaged_copy_on_disk_is_downloaded_again(tmp_path: Path) -> None:
+    (tmp_path / "allianz-ac.pdf").write_bytes(b"half a file")
+
+    path = fetch(source(hashlib.sha256(PDF).hexdigest()), tmp_path, client_serving(PDF, []))
+
+    assert path.read_bytes() == PDF
+
+
+def converted(folder: Path, pages: int) -> None:
+    doc: dict[str, object] = {
+        "pages": {str(n): {} for n in range(1, pages + 1)},
+        "texts": [{"text": "§ 1. Szkoda całkowita", "prov": [{"page_no": 1}]}],
+    }
+    (folder / "allianz-ac.json").write_text(json.dumps(doc))
+
+
+def test_the_text_of_each_page_is_written_for_the_quote_check(tmp_path: Path) -> None:
+    converted(tmp_path, pages=1)
+
+    path = write_pages(tmp_path, source("0" * 64))
+
+    assert json.loads(path.read_text(encoding="utf-8")) == {"1": "§ 1. Szkoda całkowita"}
+
+
+def test_a_conversion_with_a_missing_page_is_refused(tmp_path: Path) -> None:
+    converted(tmp_path, pages=2)
+
+    with pytest.raises(ValueError, match="allianz-ac: 2 pages converted, the source has 1"):
+        write_pages(tmp_path, source("0" * 64))
 
 
 def test_page_texts_put_each_text_item_on_its_page_in_order() -> None:

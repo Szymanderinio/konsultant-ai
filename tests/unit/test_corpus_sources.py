@@ -37,7 +37,14 @@ def test_duplicate_ids_are_refused(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("sha256", "ABC"), ("sha256", "0" * 63), ("url", "http://example.com/a.pdf"), ("pages", "0")],
+    [
+        ("sha256", "ABC"),
+        ("sha256", "0" * 63),
+        ("sha256", "A" * 64),
+        ("url", "http://example.com/a.pdf"),
+        ("pages", "0"),
+        ("id", "../a"),
+    ],
 )
 def test_a_source_without_a_checkable_pin_is_refused(
     tmp_path: Path, field: str, value: str
@@ -49,4 +56,12 @@ def test_a_source_without_a_checkable_pin_is_refused(
     path.write_text(text.replace(old, new))
 
     with pytest.raises(ValidationError):
+        load_sources(path)
+
+
+def test_an_unknown_field_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "sources.toml"
+    path.write_text(VALID.format(sha="0" * 64) + 'shasum = "typo"\n')
+
+    with pytest.raises(ValidationError, match="shasum"):
         load_sources(path)

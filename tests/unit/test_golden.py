@@ -7,7 +7,13 @@ import pytest
 from pydantic import ValidationError
 
 from konsultant_ai.corpus.sources import Source
-from konsultant_ai.evaluation.golden import GoldenItem, quote_problems, search_scope, set_problems
+from konsultant_ai.evaluation.golden import (
+    GoldenItem,
+    normalize,
+    quote_problems,
+    search_scope,
+    set_problems,
+)
 
 QUOTE = "Odpowiedzialność Allianz obejmuje szkody powstałe podczas postoju pojazdu."
 
@@ -52,9 +58,15 @@ def full_set() -> list[GoldenItem]:
     return pl + en + unanswerable
 
 
-def test_an_answerable_item_without_a_quote_is_refused() -> None:
+@pytest.mark.parametrize("missing", ["document", "page", "quote"])
+def test_an_answerable_item_without_its_evidence_is_refused(missing: str) -> None:
     with pytest.raises(ValidationError, match="needs document, page and quote"):
-        item(1, quote=None)
+        GoldenItem.model_validate({**item(1).model_dump(), missing: None})
+
+
+def test_an_unanswerable_item_with_an_insurer_is_refused() -> None:
+    with pytest.raises(ValidationError, match="names no insurer"):
+        item(1, kind="unanswerable", insurer="PZU")
 
 
 def test_an_unanswerable_item_with_evidence_is_refused() -> None:
@@ -66,6 +78,27 @@ def test_the_m1_counts_pass_and_a_missing_item_is_named() -> None:
     assert set_problems(full_set(), SOURCES) == []
 
     assert set_problems(full_set()[1:], SOURCES) == ["pl answerable: 59 items, required 60"]
+
+
+def test_an_item_of_a_kind_outside_the_set_is_named() -> None:
+    extra = item(91, lang="en", kind="unanswerable")
+    assert set_problems([*full_set(), extra], SOURCES) == ["en unanswerable: not part of the set"]
+
+
+@pytest.mark.parametrize(
+    ("quote", "page"),
+    [
+        ("w ciągu 48 godzin od kradzieży", "w ciągu 24 godzin od kradzieży"),
+        ("do 500 zł bez udziału własnego", "do 500 zł, bez udziału własnego"),
+        ("Allianz nie pokrywa kosztów", "allianz nie pokrywa kosztów"),
+    ],
+)
+def test_a_quote_with_another_number_comma_or_case_is_not_the_same(quote: str, page: str) -> None:
+    assert normalize(quote) not in normalize(page)
+
+
+def test_a_page_break_between_words_counts_as_a_space() -> None:
+    assert normalize("„szkoda\x0ccałkowita”") == '"szkoda całkowita"'
 
 
 def test_duplicate_ids_unknown_documents_and_missing_pages_are_named() -> None:

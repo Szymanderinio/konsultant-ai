@@ -73,9 +73,14 @@ def page_texts(docling_doc: dict[str, object]) -> dict[int, str]:
     return {page: "\n".join(parts) for page, parts in sorted(pages.items())}
 
 
-def write_pages(out_dir: Path, doc_id: str) -> Path:
-    docling_doc = cast(dict[str, object], json.loads((out_dir / f"{doc_id}.json").read_text()))
-    target = out_dir / f"{doc_id}.pages.json"
+def write_pages(out_dir: Path, source: Source) -> Path:
+    """The text of each page as JSON; a conversion that lost or added a page is refused."""
+    text = (out_dir / f"{source.id}.json").read_text(encoding="utf-8")
+    docling_doc = cast(dict[str, object], json.loads(text))
+    converted = len(cast(dict[str, object], docling_doc["pages"]))
+    if converted != source.pages:
+        raise ValueError(f"{source.id}: {converted} pages converted, the source has {source.pages}")
+    target = out_dir / f"{source.id}.pages.json"
     pages = {str(page): text for page, text in page_texts(docling_doc).items()}
     target.write_text(json.dumps(pages, ensure_ascii=False, indent=1), encoding="utf-8")
     return target
@@ -89,6 +94,6 @@ def main() -> int:
             print(f"{source.id}: {path.name} sha256 ok")
     convert(RAW, CONVERTED)
     for source in sources:
-        pages = write_pages(CONVERTED, source.id)
+        pages = write_pages(CONVERTED, source)
         print(f"{source.id}: {pages.name}")
     return 0
