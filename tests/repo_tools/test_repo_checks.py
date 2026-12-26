@@ -1,5 +1,6 @@
 """The audit clock and the docs checks, each on a throwaway repository."""
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -97,11 +98,27 @@ def test_a_staged_new_report_lets_its_own_commit_pass(
     assert audit_due.main(repo) == 0
 
 
-def test_docs_check_main_fails_on_any_problem(repo: Path) -> None:
-    (repo / "CLAUDE.md").write_text("line\n" * (docs_check.CLAUDE_MD_MAX_LINES + 1))
-    git(repo, "add", "CLAUDE.md")
+def test_docs_check_main_fails_on_any_problem_and_names_it(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (repo / "CLAUDE.md").write_text("line\n" * docs_check.CLAUDE_MD_MAX_LINES)
+    assert docs_check.main(repo) == 0
 
+    (repo / "CLAUDE.md").write_text("line\n" * (docs_check.CLAUDE_MD_MAX_LINES + 1))
     assert docs_check.main(repo) == 1
+    assert "docs: CLAUDE.md has 101 lines" in capsys.readouterr().err
+
+
+def test_every_folder_of_tests_has_its_count_in_the_readme() -> None:
+    # A row under another name would not be compared with pytest, and nothing would say so.
+    root = Path(__file__).resolve().parents[2]
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    folders = {
+        f"tests/{path.name}" for path in (root / "tests").iterdir() if any(path.glob("*.py"))
+    }
+    assert set(docs_check.TEST_NETS.values()) == folders
+    for net in docs_check.TEST_NETS:
+        assert re.search(rf"^\| {net} \|.*\| \d+ \|$", readme, re.MULTILINE), net
 
 
 def test_broken_relative_link_is_reported_but_urls_anchors_and_code_are_not(repo: Path) -> None:

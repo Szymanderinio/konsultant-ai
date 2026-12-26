@@ -1,12 +1,22 @@
 """What reaches the embedding library: a wrong prefix, revision or precision changes every result
 and fails nothing else."""
 
+import re
 import sys
 from types import SimpleNamespace
 
 import pytest
 
-from konsultant_ai.retrieval.models import BGE_M3, E5_LARGE, MODELS, QWEN3, encoder, vector_file
+from konsultant_ai.retrieval import models as module
+from konsultant_ai.retrieval.models import (
+    BGE_M3,
+    E5_LARGE,
+    MODELS,
+    QWEN3,
+    encoder,
+    token_counter,
+    vector_file,
+)
 
 
 def test_each_model_gets_the_prefixes_from_its_model_card() -> None:
@@ -20,6 +30,36 @@ def test_each_model_gets_the_prefixes_from_its_model_card() -> None:
 def test_vectors_of_another_model_revision_or_precision_go_to_another_file() -> None:
     assert vector_file(E5_LARGE) == "intfloat--multilingual-e5-large-3d7cfbda-float16.sqlite"
     assert len({vector_file(model) for model in MODELS}) == len(MODELS)
+
+
+def test_every_model_is_pinned_to_a_commit() -> None:
+    # A branch name would load whatever was pushed last, and the saved results would stop matching.
+    assert all(re.fullmatch(r"[0-9a-f]{40}", model.revision) for model in MODELS)
+
+
+def test_tokens_are_counted_whole_and_without_the_marks_the_model_adds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeTokenizer:
+        truncates: bool = True
+
+        def no_truncation(self) -> None:
+            self.truncates = False
+
+        def encode(self, text: str, *, add_special_tokens: bool) -> SimpleNamespace:
+            ids = text.split()[: 3 if self.truncates else None]
+            return SimpleNamespace(ids=["<s>", *ids, "</s>"] if add_special_tokens else ids)
+
+    asked: list[tuple[str, str]] = []
+
+    def from_pretrained(name: str, *, revision: str) -> FakeTokenizer:
+        asked.append((name, revision))
+        return FakeTokenizer()
+
+    monkeypatch.setattr(module, "Tokenizer", SimpleNamespace(from_pretrained=from_pretrained))
+
+    assert token_counter()("jeden dwa trzy cztery") == 4
+    assert asked == [(E5_LARGE.name, E5_LARGE.revision)]
 
 
 def test_the_library_loads_the_pinned_revision_once_and_only_when_needed(

@@ -26,8 +26,9 @@ FAKE_HF = "hf" + "_" + "A" * 34
         "Merge branch 'feat/rag'",
         'Revert "feat: add config"\n\nThis reverts commit abc.',
         "fixup! feat(health): readiness",
+        "feat: " + "x" * 66,  # 72 characters, the most a subject may have
         'Reapply "feat: add config"',
-        "docs: decisions log\n\n# Please enter the commit message (git comment)",
+        "docs: decisions log\n\n# Zmiany do złożenia (a comment by a git that speaks Polish)",
     ],
 )
 def test_commit_message_accepted(message: str) -> None:
@@ -84,6 +85,20 @@ def test_added_key_is_found_and_named_by_file() -> None:
         "src/x.py: Anthropic key found in an added line; keep it in .env",
         "n.md: Hugging Face token found in an added line; keep it in .env",
     ]
+
+
+@pytest.mark.parametrize(
+    ("kind", "secret"),
+    [
+        ("Langfuse key", "sk-" + "lf-" + "0a1b2c3d-" * 4),
+        ("Langfuse key", "pk-" + "lf-" + "0a1b2c3d-" * 4),
+        ("AWS access key", "AKI" + "A" + "B2C3" * 4),
+        ("private key", "-----BEGIN " + "RSA PRIVATE" + " KEY-----"),
+    ],
+)
+def test_every_other_kind_of_key_is_found(kind: str, secret: str) -> None:
+    found = text_problems(f"+++ b/x.py\n+KEY = '{secret}'\n")
+    assert found == [f"x.py: {kind} found in an added line; keep it in .env"]
 
 
 def test_removed_lines_and_placeholders_pass() -> None:

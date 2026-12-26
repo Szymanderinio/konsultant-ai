@@ -1,6 +1,8 @@
 # Testing
 
-A test earns its place when it fails on a real bug and says which one. Coverage numbers are not a goal.
+A test earns its place when it fails on a real bug and says which one. Coverage is not a goal: it says
+that a line ran, not that anyone looked at the result. On 2026-12-26 the tests ran 94% of the drafting
+script, and a run with the wrong model, prompt or schema would have passed.
 
 ## What a good test here does
 
@@ -11,6 +13,9 @@ A test earns its place when it fails on a real bug and says which one. Coverage 
   The lines that most often survive: a setting passed through (a deadline), a status check
   (`raise_for_status()`), a cleanup (`aclose()`). An end-to-end test of a hook proves the hook ran
   (`git revert --no-edit` never runs commit-msg).
+- **Has fakes that remember what they were given.** A fake that swallows its arguments (`**_`) lets a
+  wrong model, prompt or key through. Where the program pays, publishes or answers another program,
+  assert what leaves it: the request, the table with its column titles, the hook's output.
 - **Names the rule in its name:** `test_hanging_probe_times_out_within_the_deadline_and_is_cancelled`.
 - **Uses fakes for rules, real services for wiring.** Unit tests prove the runner's rules with fake
   probes; integration tests prove that each real client keeps them (it answers, and it yields to the

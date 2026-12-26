@@ -7,6 +7,7 @@ from typing import final
 import httpx
 import pytest
 import redis.asyncio as aioredis
+from starlette.requests import Request
 
 from konsultant_ai.api.app import create_app
 from konsultant_ai.api.health import get_probes
@@ -114,7 +115,7 @@ class FakeRedis:
         self.closed = True
 
 
-async def test_lifespan_closes_the_redis_client_on_shutdown(
+async def test_lifespan_gives_readiness_three_probes_and_closes_the_redis_client(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake = FakeRedis()
@@ -127,5 +128,7 @@ async def test_lifespan_closes_the_redis_client_on_shutdown(
 
     async with app.router.lifespan_context(app):
         assert not fake.closed
+        served = get_probes(Request({"type": "http", "app": app}))
+        assert [probe.name for probe in served] == ["qdrant", "redis", "postgres"]
 
     assert fake.closed

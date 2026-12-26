@@ -2,6 +2,7 @@
 that replaces only itself."""
 
 from collections.abc import Iterator
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -82,7 +83,11 @@ def test_a_table_row_counts_languages_and_documents_apart() -> None:
     ]
     cells = "0.50 (2 of 4) | 0.38 | 0.40 | 1 of 3 | 1 of 1 | 0 of 2 | 2 of 2 | 3 of 4"
     assert table_row("bge-m3", "heading", 619, scores) == f"| bge-m3 | by heading | 619 | {cells} |"
-    assert {line.count("|") for line in HEADER} == {table_row("m", "c", 1, scores).count("|")}
+    # The names stand in the order of the cells above: a swap would mislabel the README table.
+    names = "recall@5 | MRR@5 | nDCG@5 | Polish | English | OC statute | AC, assistance"
+    titles, line = HEADER
+    assert titles == f"| Model | Cut | Chunks | {names} | in the first 50 |"
+    assert line == "|" + "---|" * 11
 
 
 def test_the_table_replaces_only_the_text_between_the_markers() -> None:
@@ -175,7 +180,7 @@ def test_the_overlap_reaches_the_chunkers(tmp_path: Path) -> None:
 
 
 def test_only_the_decided_overlap_writes_the_readme(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     def fake_compare(*_: object) -> Iterator[str]:
         yield "| new row |"
@@ -190,6 +195,8 @@ def test_only_the_decided_overlap_writes_the_readme(
 
     assert main(["--overlap", "0"]) == 0
     assert readme.read_text() == before
+    assert capsys.readouterr().out == "| new row |\n"
 
     assert main([]) == 0
-    assert "| new row |" in readme.read_text()
+    table = "\n".join([f"`make compare`, {date.today().isoformat()}:", "", *HEADER, "| new row |"])
+    assert readme.read_text() == f"{START}\n\n{table}\n\n{END}\n"

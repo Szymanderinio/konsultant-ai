@@ -64,6 +64,22 @@ def test_an_answerable_item_without_its_evidence_is_refused(missing: str) -> Non
         GoldenItem.model_validate({**item(1).model_dump(), missing: None})
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("id", "1"),
+        ("page", 0),
+        ("question", "Kradzież?"),
+        ("quote", "zgłoś kradzież"),
+        ("answer", "Tak."),
+        ("insuer", "Allianz"),
+    ],
+)
+def test_an_item_with_a_malformed_or_unknown_field_is_refused(field: str, value: object) -> None:
+    with pytest.raises(ValidationError, match=field):
+        GoldenItem.model_validate({**item(1).model_dump(), field: value})
+
+
 def test_an_unanswerable_item_with_an_insurer_is_refused() -> None:
     with pytest.raises(ValidationError, match="names no insurer"):
         item(1, kind="unanswerable", insurer="PZU")
@@ -98,7 +114,11 @@ def test_a_quote_with_another_number_comma_or_case_is_not_the_same(quote: str, p
 
 
 def test_a_page_break_between_words_counts_as_a_space() -> None:
-    assert normalize("„szkoda\x0ccałkowita”") == '"szkoda całkowita"'
+    assert normalize("szkoda\x0ccałkowita") == "szkoda całkowita"
+
+
+def test_the_style_of_quotation_marks_does_not_count() -> None:
+    assert normalize("„szkoda”") == normalize("“szkoda”") == '"szkoda"'
 
 
 def test_duplicate_ids_unknown_documents_and_missing_pages_are_named() -> None:

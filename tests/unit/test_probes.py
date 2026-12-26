@@ -1,9 +1,12 @@
 """The probes against fake transports: an answer that is not "ready" must count as down."""
 
+from typing import cast, final
+
 import httpx
 import pytest
+import redis.asyncio as aioredis
 
-from konsultant_ai.health.probes import QdrantProbe
+from konsultant_ai.health.probes import QdrantProbe, RedisProbe
 from konsultant_ai.health.runner import run_probes
 
 
@@ -35,3 +38,17 @@ async def test_qdrant_answering_not_ready_is_down(status_code: int) -> None:
 
     assert report.probes[0].status == "down"
     assert report.probes[0].error == "HTTPStatusError"
+
+
+@final
+class DeafRedis:
+    async def ping(self) -> bool:
+        return False
+
+
+async def test_redis_without_an_answer_to_ping_is_down() -> None:
+    probe = RedisProbe(cast(aioredis.Redis, cast(object, DeafRedis())))
+
+    report = await run_probes([probe], timeout_s=1.0)
+
+    assert (report.probes[0].status, report.probes[0].error) == ("down", "ConnectionError")

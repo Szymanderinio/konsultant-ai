@@ -17,6 +17,9 @@ review: it reads what is there, not what was meant.
    code it guards for a moment, and confirm it fails (then restore). Report any test that did not.
    Do the same to the wiring behind every number in the README: the loop that computes it, the filter,
    the settings and prefixes it passes on. Pure functions with good tests hide an untested loop.
+   When a script does the breaking, on a copy: first the unbroken copy must pass (otherwise every
+   "caught" is false), each run gets its own temporary folder, and only a failed test, a failed
+   import or a hang counts as caught. Read what survives: most of it is wording or changes nothing.
    List behaviour without a test (a branch, an error path, a guard's allowed case).
 3. **Guardrails:** try to get past each guard the way an agent might by mistake: a path
    (`/usr/bin/git`), a wrapper with options (`timeout 60 git ...`), `bash -lc`, a pipe into `bash`,
