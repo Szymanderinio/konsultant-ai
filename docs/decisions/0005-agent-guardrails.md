@@ -35,7 +35,9 @@ Rules that must always hold are enforced by mechanisms, each tested in `tests/re
   (editing an old report does not reset it; a staged new report lets its own commit pass).
 - A docs check: relative links resolve, `CLAUDE.md` stays within 100 lines (it loads into every
   session), every decision record has the template's five sections and an index entry, and the
-  README's test counts match what pytest collects.
+  README's test counts match what pytest collects. A milestone marked done links its audit, and the
+  Status block of the README names it (2026-12-26): a squash merge makes a milestone one commit on
+  `main`, so the audit clock alone would rarely fire.
 
 ## Alternatives
 
@@ -47,6 +49,10 @@ Rules that must always hold are enforced by mechanisms, each tested in `tests/re
 Every guard has an "allowed" test list next to the "refused" one: a guard that blocks normal work
 gets switched off (a heredoc commit message that mentions `git add -A` passes; a `grep` pattern
 `.env` is not a file name).
+
+Claude Code loads the hook, the deny rules and `CLAUDE.md` from the folder a session starts in. A
+session started elsewhere has only the git hooks, unless that folder's settings run the same guard
+(found on 2026-12-26: the sessions that built M2 started in another folder).
 
 The bash hook stops mistakes, not an adversary. Known misses, by design:
 

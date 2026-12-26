@@ -23,8 +23,8 @@ a page). Read and measured on 2026-12-22:
 ## Decision
 
 `make corpus` downloads each document, refuses it unless its SHA-256 matches, and converts the folder
-with the Docling CLI with OCR off, to Markdown (for chunking) and JSON, from which
-`<id>.pages.json` keeps the text of each page. Docling runs in a subprocess from a separate `corpus`
+with the Docling CLI with OCR off, to Markdown (for people) and JSON (for the chunkers,
+decision 0010), from which `<id>.pages.json` keeps the text of each page. Docling runs in a subprocess from a separate `corpus`
 dependency group, so the package never imports it and CI never installs torch.
 
 ## Alternatives

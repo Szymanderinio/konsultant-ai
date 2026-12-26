@@ -1,9 +1,12 @@
-"""Draft golden-set items with Claude; a person reviews every one before it enters the set.
+"""Draft golden-set items with Claude. Agents that did not draft an item review it before it enters
+the set.
 
 Per document, Claude reads the text of every page and proposes questions, each with the page and a
 verbatim quote that answers it; one more call proposes questions the corpus does not answer.
 Every draft is checked at once: its quote must occur on its page (`quote_problems`), so a made-up
 quote is flagged before review. Decision 0008 records the model and the cost estimate.
+Every paid response goes to `data/cache/draft-responses.jsonl` as it arrives, so a crash later in
+the run does not lose it.
 
     uv run python -m konsultant_ai.evaluation.draft          # count tokens (free), print the cost
     uv run python -m konsultant_ai.evaluation.draft --run    # spend: write eval/drafts/
@@ -12,7 +15,7 @@ quote is flagged before review. Decision 0008 records the model and the cost est
 import argparse
 import json
 import sys
-from pathlib import Path
+from collections.abc import Iterator
 from typing import Literal, cast
 
 import anthropic
@@ -20,12 +23,12 @@ from anthropic.types import Message
 from pydantic import BaseModel
 
 from konsultant_ai.config import Settings
-from konsultant_ai.corpus.build import CONVERTED, SOURCES
+from konsultant_ai.corpus.build import CONVERTED, ROOT, SOURCES
 from konsultant_ai.corpus.sources import Source, load_sources
-from konsultant_ai.evaluation.golden import GoldenItem, quote_problems
+from konsultant_ai.evaluation.golden import GoldenItem, quotes_not_found
 
-ROOT = Path(__file__).resolve().parents[3]
 DRAFTS = ROOT / "eval" / "drafts"
+RESPONSES = ROOT / "data" / "cache" / "draft-responses.jsonl"
 MODEL = "claude-sonnet-5-6"
 # USD per million tokens; https://platform.claude.com/docs/en/about-claude/pricing, 2026-12-22.
 PRICE_IN, PRICE_OUT = 2.0, 10.0
@@ -116,7 +119,8 @@ class DraftItem(BaseModel):
 
 
 def pages_text(doc_id: str) -> str:
-    pages = cast(dict[str, str], json.loads((CONVERTED / f"{doc_id}.pages.json").read_text()))
+    path = CONVERTED / f"{doc_id}.pages.json"
+    pages = cast(dict[str, str], json.loads(path.read_text(encoding="utf-8")))
     return "\n\n".join(f"[strona {page}]\n{text}" for page, text in pages.items())
 
 
@@ -142,8 +146,11 @@ def unanswerable_prompt(sources: list[Source]) -> str:
     )
 
 
-def call(client: anthropic.Anthropic, prompt: str, schema: dict[str, object]) -> Message:
-    """One structured call; a `schema_enforcement_failed` stop is retried, as the SDK does not."""
+def attempts(
+    client: anthropic.Anthropic, prompt: str, schema: dict[str, object]
+) -> Iterator[Message]:
+    """The responses to one structured call, the usable one last. Every response is billed; the SDK
+    does not retry a `schema_enforcement_failed` stop, so this does."""
     for _ in range(ATTEMPTS):
         message = client.messages.create(
             model=MODEL,
@@ -152,8 +159,9 @@ def call(client: anthropic.Anthropic, prompt: str, schema: dict[str, object]) ->
             messages=[{"role": "user", "content": prompt}],
             output_config={"format": {"type": "json_schema", "schema": schema}},
         )
+        yield message
         if message.stop_reason == "end_turn":
-            return message
+            return
         print(f"  stop_reason {message.stop_reason}, retrying", file=sys.stderr)
     raise RuntimeError(f"no usable output after {ATTEMPTS} attempts")
 
@@ -166,6 +174,12 @@ def items_of(message: Message) -> list[dict[str, object]]:
 
 def cost_usd(tokens_in: int, tokens_out: int) -> float:
     return (tokens_in * PRICE_IN + tokens_out * PRICE_OUT) / 1_000_000
+
+
+def save_response(message: Message) -> None:
+    RESPONSES.parent.mkdir(parents=True, exist_ok=True)
+    with RESPONSES.open("a", encoding="utf-8") as out:
+        _ = out.write(message.model_dump_json() + "\n")
 
 
 def to_golden(item: DraftItem, number: int) -> GoldenItem:
@@ -211,10 +225,13 @@ def main(argv: list[str] | None = None) -> int:
     jobs.append((None, unanswerable_prompt(sources), UNANSWERABLE_SCHEMA))
     for source, prompt, schema in jobs:
         print(f"drafting: {source.id if source else 'unanswerable'}")
-        message = call(client, prompt, schema)
-        used_in += message.usage.input_tokens
-        used_out += message.usage.output_tokens
-        for raw in items_of(message):
+        items: list[dict[str, object]] = []
+        for message in attempts(client, prompt, schema):
+            save_response(message)
+            used_in += message.usage.input_tokens
+            used_out += message.usage.output_tokens
+            items = items_of(message) if message.stop_reason == "end_turn" else []
+        for raw in items:
             if source is None:
                 fields = {"document": None, "lang": "pl", "kind": "unanswerable", "page": None,
                           "quote": None, "note": raw.pop("why_not_covered")}  # fmt: skip
@@ -223,12 +240,12 @@ def main(argv: list[str] | None = None) -> int:
             drafts.append(DraftItem.model_validate({**raw, **fields}))
 
     golden = [to_golden(d, n) for n, d in enumerate(drafts, start=1)]
-    flagged = dict(p.split(": ", 1) for p in quote_problems(golden, CONVERTED))
+    flagged = {item.id for item in quotes_not_found(golden, CONVERTED)}
     DRAFTS.mkdir(parents=True, exist_ok=True)
     with (DRAFTS / "golden-draft.jsonl").open("w", encoding="utf-8") as out:
         for item, draft in zip(golden, drafts, strict=True):
             record = {**item.model_dump(), "topic": draft.topic, "note": draft.note,
-                      "quote_check": flagged.get(item.id, "ok")}  # fmt: skip
+                      "quote_check": "not found" if item.id in flagged else "ok"}  # fmt: skip
             _ = out.write(json.dumps(record, ensure_ascii=False) + "\n")
     run_info = {
         "model": MODEL,
@@ -238,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         "drafts": len(drafts),
         "quotes_not_found": len(flagged),
     }
-    (DRAFTS / "run.json").write_text(json.dumps(run_info, indent=1) + "\n")
+    (DRAFTS / "run.json").write_text(json.dumps(run_info, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(run_info))
     return 0
 

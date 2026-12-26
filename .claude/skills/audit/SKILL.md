@@ -15,6 +15,8 @@ review: it reads what is there, not what was meant.
    per-file ignore added since the last audit has a reason next to it, or goes.
 2. **Tests:** for each test file changed since the last audit, pick its most important test, break the
    code it guards for a moment, and confirm it fails (then restore). Report any test that did not.
+   Do the same to the wiring behind every number in the README: the loop that computes it, the filter,
+   the settings and prefixes it passes on. Pure functions with good tests hide an untested loop.
    List behaviour without a test (a branch, an error path, a guard's allowed case).
 3. **Guardrails:** try to get past each guard the way an agent might by mistake: a path
    (`/usr/bin/git`), a wrapper with options (`timeout 60 git ...`), `bash -lc`, a pipe into `bash`,
@@ -28,6 +30,9 @@ review: it reads what is there, not what was meant.
 6. **Docs truth:** every number in README and `docs/` has a command and a date; every claim about
    what a guard does names the cases, and each case is a test; `docs/status.md`
    matches the code; `CLAUDE.md` rules still describe how work is done; module docstrings match.
+   Cold start: give a fresh agent only the repository and ask it to plan the next milestone (files,
+   layer, criteria, commands, cost, how it reaches `main`). Each wrong or missing answer is a defect of
+   the docs.
 7. **Decisions:** choices made since the last audit have a record; `Proposed` records older than a
    week are raised with the user.
 8. **Lessons:** each lesson that happened twice became a test, a hook or a rule.

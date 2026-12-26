@@ -12,8 +12,8 @@ a missing one makes the agent rediscover the project each time, and guess.
 
 ## Decision
 
-- `CLAUDE.md` is a map: what the project is, eleven rules, the layout, commands, skills and traps, under
-  100 lines (checked). `AGENTS.md` is a symlink to it.
+- `CLAUDE.md` is a map: what the project is, eleven rules, the layout, commands, skills and traps, at
+  most 100 lines (checked). `AGENTS.md` is a symlink to it.
 - Each fact has one home: product and acceptance criteria in `docs/spec.md`, progress in
   `docs/status.md`, code layout in `docs/architecture.md`, reasons in `docs/decisions/`, test policy in
   `docs/testing.md`, mistakes in `docs/lessons.md`.

@@ -182,3 +182,39 @@ def test_readme_test_counts_must_match_the_collected_tests(repo: Path) -> None:
 
     (repo / "README.md").write_text("| Net | What | Tests |\n|---|---|---|\n| Unit | rules | 2 |\n")
     assert docs_check.test_counts(repo) == []
+
+
+STATUS = """# Status
+
+| Milestone | State | Evidence |
+|---|---|---|
+| M0 Foundation | done | green; audit in [`audits/2026-12-21.md`](audits/2026-12-21.md) |
+| M1 Corpus | done | {m1} |
+| M2 Chunking | not started | |
+"""
+AUDITED = "green; audit in [`audits/2026-12-26.md`](audits/2026-12-26.md)"
+
+
+def test_the_readme_status_names_the_last_done_milestone(repo: Path) -> None:
+    commit(repo, "docs/status.md", STATUS.format(m1=AUDITED))
+    commit(repo, "README.md", "# T\n\n> **Status:** M0 is built.\n> M2 is next.\n\nM1 is below.\n")
+    assert docs_check.milestones(repo) == [
+        "README.md: the Status block does not name M1, the last milestone done in docs/status.md"
+    ]
+
+    commit(repo, "README.md", "# T\n\n> **Status:** M0 and\n> M1 are done.\n")
+    assert docs_check.milestones(repo) == []
+
+
+def test_a_done_milestone_links_its_audit(repo: Path) -> None:
+    commit(repo, "docs/status.md", STATUS.format(m1="green, commit `abc1234`"))
+    commit(repo, "README.md", "> **Status:** M0 and M1 are done.\n")
+
+    assert docs_check.milestones(repo) == ["docs/status.md: M1 is done without a link to its audit"]
+
+
+def test_a_repository_with_nothing_done_needs_no_status_line(repo: Path) -> None:
+    commit(repo, "docs/status.md", "| M0 Foundation | not started | |\n")
+    commit(repo, "README.md", "# T\n")
+
+    assert docs_check.milestones(repo) == []

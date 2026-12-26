@@ -19,7 +19,9 @@ Where things are, one place each:
    criterion, no code: write the criterion first, as a command that passes or fails.
 2. **Never guess.** A model id, an API field, a CLI command, a library default or a price comes from a
    source you read in this session (docs, the package source, a run), and the source goes in the
-   decision record or a code comment. Unsure: say so and measure.
+   decision record or a code comment. Unsure: say so and measure. A recommendation to the user comes
+   with the measurement of the argument it rests on; no measurement yet means measure first, then
+   recommend.
 3. **A result is a measurement.** README and docs quote numbers produced by a script in this repo, with
    the command and the date. An estimate is labelled as an estimate and never shown as a result.
 4. **Tests ship with the change** and follow `docs/testing.md`: each test asserts a real outcome and
@@ -35,10 +37,13 @@ Where things are, one place each:
    a threshold, a layout) gets a record in `docs/decisions/` from `0000-template.md`, status
    `Proposed` until the user accepts it. Code may build on a `Proposed` record; a record that must be
    accepted first says so in its Status.
+   A new dependency, dev ones too, is researched before it is proposed or installed: GitHub stars,
+   monthly PyPI downloads, last release, license, wheels for our Python and what it pulls into CI,
+   next to at least two alternatives. The user sees these numbers before saying yes. Not widely used: not added.
 9. **Commits:** one finished step each, `make ci` green, explicit paths (`git add <path>`), English
-   conventional subject, no AI attribution. Work on a branch per milestone (`m1-corpus`); the user
-   merges to `main`. Git hooks check the message and secrets, the Bash hook refuses `git add -A`;
-   never bypass either.
+   conventional subject, no AI attribution. One branch per milestone (`m3-hybrid`), merged through a
+   pull request: CI green, the owner's yes, squash, branch deleted. Git hooks check the message and
+   secrets, the Bash hook refuses `git add -A`; never bypass either.
 10. **Learn once.** A mistake goes to `docs/lessons.md`. The second time, it becomes a test, a hook or a
     rule here (the `wrapup` skill).
 11. **A guard said no:** if the command was wrong, fix the command. If a guard refused legitimate
@@ -52,25 +57,28 @@ Where things are, one place each:
 src/konsultant_ai/
   api/        FastAPI transport: app factory, lifespan, routes, status codes
   health/     dependency probes and the readiness runner
-  corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`)
-  evaluation/ the golden set (M1); metrics and the judge (M6)
+  corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`), text blocks
+  retrieval/  chunkers, embedding models, vectors on disk (M2); hybrid search and reranker (M3)
+  evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the judge (M6)
   config.py   Settings from the environment and `.env` (read when present in the working dir)
 tests/
   unit/         fast, no services
   integration/  against compose.yaml (`-m integration`)
   repo_tools/   the guardrails in tools/
+  corpus/       quotes and chunks against the converted documents (`-m corpus`, after `make corpus`)
+eval/         golden.jsonl (90 questions) and how it was made
 data/         sources.toml (URLs and SHA-256, committed); raw/ and converted/ are git-ignored
 tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, readme_media.py
 docs/         spec, status, architecture, decisions/, testing, contributing, lessons, audits/
 ```
 
-Layers are enforced by import-linter: `api` → `health` | `evaluation` → `corpus` → `config`, never upwards. New layers get a
-contract in `pyproject.toml` in the same commit.
+Imports go down only; import-linter checks the layers (`docs/architecture.md`).
 
 ## Commands
 
 - `make install` (uv sync + git hooks) · `make up` / `make down` (Qdrant, Redis, Postgres)
 - `make ci`: lint (ruff, format, basedpyright, import-linter), docs check, audit clock, tests
+- `make corpus` · `make compare` (3 models x 3 chunkers, writes the README table)
 - `make test` (no services) · `make test-integration` (starts the services) · `make dev` (API :8000)
 
 ## Skills
@@ -81,10 +89,11 @@ contract in `pyproject.toml` in the same commit.
 
 ## Traps
 
+- The Bash hook, the deny rules and this file load only in a session started in this folder.
 - Host ports: Postgres 55433, Redis 56379, Qdrant 56333 (non-default; 5432 and 55432 are taken by
   other projects on the owner's machine).
 - The Qdrant image has no curl: its healthcheck speaks HTTP over bash `/dev/tcp`.
-- `pytest` deselects `integration` by default; `filterwarnings = error` turns any warning into a failure.
+- `pytest` deselects `integration` and `corpus` by default; `filterwarnings = error` turns any warning into a failure.
 - Search with `rg` or `git grep`: they skip ignored files. `grep -r` over the repo also reads `.env`,
   and the Bash hook refuses it.
 - Language: everything in the repo in English; the user is answered in Polish.

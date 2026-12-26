@@ -1,4 +1,4 @@
-# 0008 Golden set: drafted by Claude Sonnet 5.6, reviewed by a person
+# 0008 Golden set: drafted by Claude Sonnet 5.6, reviewed by agents that did not draft it
 
 ## Status
 
@@ -10,7 +10,7 @@ before the run.
 M1 needs 90 golden items (60 answerable in Polish, 15 in English, 15 unanswerable), each answerable
 one with document, page and a verbatim quote. Writing them by hand takes most of a day; drafting
 them with an LLM is fast, but a model can invent a quote or misread a clause, so every item is
-reviewed by a person (docs/spec.md, M1).
+reviewed by something other than the model that wrote it (docs/spec.md, M1).
 
 Measured and read on 2026-12-22:
 

@@ -16,7 +16,10 @@ from typing import ClassVar, Literal, Self, cast
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from konsultant_ai.corpus.build import ROOT
 from konsultant_ai.corpus.sources import Source
+
+GOLDEN = ROOT / "eval" / "golden.jsonl"
 
 # The M1 acceptance criterion: (language, kind) -> how many items.
 REQUIRED_COUNTS: dict[tuple[str, str], int] = {
@@ -46,6 +49,8 @@ class GoldenItem(BaseModel):
             raise ValueError("an answerable item needs document, page and quote")
         if self.kind == "unanswerable" and any(e is not None for e in evidence):
             raise ValueError("an unanswerable item has no document, page or quote")
+        if self.kind == "unanswerable" and self.insurer is not None:
+            raise ValueError("an unanswerable item names no insurer")
         return self
 
 
@@ -94,10 +99,10 @@ def set_problems(items: list[GoldenItem], sources: list[Source]) -> list[str]:
 
 
 def normalize(text: str) -> str:
-    """Compare text as words: PDF line breaks, soft hyphens, bullet control characters (\x07 in
-    the PZU terms) and quote styles do not count."""
+    """Compare text as words: PDF line and page breaks, soft hyphens, bullet control characters
+    (\x07 in the PZU terms) and quote styles do not count. Numbers, commas and case do."""
     text = (
-        re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u00ad]", "", text)
+        re.sub(r"[\x00-\x08\x0e-\x1f\x7f\u00ad]", "", text)
         .replace("„", '"')
         .replace("”", '"')
         .replace("“", '"')
@@ -107,15 +112,24 @@ def normalize(text: str) -> str:
 
 def quote_problems(items: list[GoldenItem], converted: Path) -> list[str]:
     """Every quote must occur, as words, on its page of the converted document."""
-    found: list[str] = []
+    return [
+        f"{item.id}: quote not found on page {item.page} of {item.document}"
+        for item in quotes_not_found(items, converted)
+    ]
+
+
+def quotes_not_found(items: list[GoldenItem], converted: Path) -> list[GoldenItem]:
+    found: list[GoldenItem] = []
     pages_by_doc: dict[str, dict[str, str]] = {}
     for item in items:
         if item.document is None or item.page is None or item.quote is None:
             continue
         if item.document not in pages_by_doc:
             path = converted / f"{item.document}.pages.json"
-            pages_by_doc[item.document] = cast(dict[str, str], json.loads(path.read_text()))
+            pages_by_doc[item.document] = cast(
+                dict[str, str], json.loads(path.read_text(encoding="utf-8"))
+            )
         page_text = pages_by_doc[item.document].get(str(item.page), "")
         if normalize(item.quote) not in normalize(page_text):
-            found.append(f"{item.id}: quote not found on page {item.page} of {item.document}")
+            found.append(item)
     return found

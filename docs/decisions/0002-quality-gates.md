@@ -14,7 +14,7 @@ owner hit it in an earlier project: 26 of 139 end-to-end tests hung).
 ## Decision
 
 `make ci` must pass before every commit (locally by instruction: rule 9 of `CLAUDE.md`; the GitHub Actions
-workflow runs it on pushes to `main` and on pull requests once the repository is published), and it fails on:
+workflow runs it on pushes to `main` and on pull requests), and it fails on:
 
 - ruff with `E, W, F, I, UP, B, SIM, RUF`, `ASYNC` (blocking calls in async code), `S` (bandit),
   `PT`, and complexity limits (`C901` 10, branches 12, statements 50);
