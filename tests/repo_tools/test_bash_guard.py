@@ -332,14 +332,49 @@ def test_unexpected_input_passes(stdin: str) -> None:
     assert run.returncode == 0
 
 
-def test_hook_protocol_end_to_end() -> None:
-    payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git add -A"}})
-    run = subprocess.run(
-        [sys.executable, "-I", str(GUARD)],
-        input=payload,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+def payload(command: str) -> str:
+    return json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+
+
+def test_a_refusal_reaches_claude_code_with_its_reason() -> None:
+    run = guard(payload("git add -A"))
     assert run.returncode == 2
     assert "name the files" in run.stderr
+
+
+def test_a_question_reaches_claude_code_in_the_shape_it_reads() -> None:
+    # Exit 0 without this output means "allowed": the user would never be asked.
+    run = guard(payload("git reset --hard"))
+    assert run.returncode == 0
+    answer = cast(dict[str, dict[str, str]], json.loads(run.stdout))["hookSpecificOutput"]
+    assert (answer["hookEventName"], answer["permissionDecision"]) == ("PreToolUse", "ask")
+    assert "destroys" in answer["permissionDecisionReason"]
+
+
+def test_every_shell_wrapper_and_keyword_is_seen_through() -> None:
+    shells = ["sh", "bash", "zsh", "dash", "ksh"]
+    wrappers = ["env", "command", "exec", "nohup", "time", "builtin", "nice", "sudo", "xargs"]
+    wrappers += ["stdbuf", "caffeinate"]
+    keywords = ["{", "!", "if", "then", "else", "elif", "do", "while", "until"]
+    commands = [f"{shell} -c 'git push -f'" for shell in shells]
+    commands += [f"{word} git push -f" for word in [*wrappers, *keywords]]
+    assert [command for command in commands if decide(command)[0] != 2] == []
+
+
+def test_an_escaped_quote_does_not_end_the_quoted_text() -> None:
+    assert decide('git commit -m "say \\"cat .env\\" aloud"') == (0, "")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'git commit -m "fix # 2" && git push -f',
+        r'echo "a \" # b" && git push -f',
+        'echo "it\'s $(git push -f)"',
+        r"echo \' $(git push -f)",
+        r"""echo "\"' $(git push -f)\"""",
+    ],
+)
+def test_text_in_quotes_does_not_hide_the_command_after_it(command: str) -> None:
+    """A `#` in quotes starts no comment; an apostrophe in double quotes makes nothing literal."""
+    assert decide(command)[0] == 2
