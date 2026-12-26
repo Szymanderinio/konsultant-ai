@@ -27,7 +27,8 @@ def direction(text: str) -> object:
 
 
 def test_vectors_come_back_in_the_order_of_the_texts(tmp_path: Path) -> None:
-    with VectorStore(tmp_path / "m.sqlite", FakeModel()) as store:
+    # A fresh clone has no `data/cache/vectors/`.
+    with VectorStore(tmp_path / "cache" / "vectors" / "m.sqlite", FakeModel()) as store:
         found = [v.tolist() for v in store.vectors(["aaa", "b", "aaa"])]
 
     assert found == [direction("aaa"), direction("b"), direction("aaa")]

@@ -36,7 +36,9 @@ def client_serving(body: bytes, calls: list[str]) -> httpx.Client:
 def test_a_download_with_the_pinned_hash_is_saved(tmp_path: Path) -> None:
     calls: list[str] = []
 
-    path = fetch(source(hashlib.sha256(PDF).hexdigest()), tmp_path, client_serving(PDF, calls))
+    raw = tmp_path / "data" / "raw"  # a fresh clone has neither folder
+
+    path = fetch(source(hashlib.sha256(PDF).hexdigest()), raw, client_serving(PDF, calls))
 
     assert path.read_bytes() == PDF
     assert calls == ["https://example.com/owu.pdf"]
