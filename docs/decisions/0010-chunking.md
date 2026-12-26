@@ -22,13 +22,18 @@ documents and the 75 answerable questions:
   | 90 | 503, 1 cut | 511, 0 cut | 619, 0 cut |
   | 180 | 669, 0 cut | 669, 0 cut | 703, 0 cut |
 
-  Questions with the answer in the first 5, and how much of the text of those 5 is a repetition:
+  Questions with the answer in the first 5, cut by size, by paragraph and by heading
+  (`python -m konsultant_ai.evaluation.compare --overlap N`):
 
-  | Overlap | bge-m3: size, paragraph, heading | e5-large: size, paragraph, heading | Mean | Repeated text |
+  | Overlap | e5-large | bge-m3 | Qwen3 | Mean of 9 |
   |---|---|---|---|---|
-  | 0 | 40, 46, 52 | 41, 50, 54 | 47.2 | 5.7% |
-  | 90 | 45, 49, 55 | 47, 51, 54 | 50.2 | 8.1% |
-  | 180 | 47, 49, 53 | 47, 53, 52 | 50.2 | 13.1% |
+  | 0 | 41, 50, 54 | 40, 46, 52 | 35, 37, 46 | 44.6 |
+  | 90 | 47, 51, 54 | 45, 49, 55 | 40, 43, 44 | 47.6 |
+  | 180 | 47, 53, 52 | 47, 49, 53 | 40, 39, 42 | 46.9 |
+
+  For cutting by heading alone the overlap makes no clear difference to the hits (means 50.7, 51.0 and
+  49.0), but without it two answers are cut. The share of the text of the first 5 chunks that repeats
+  a higher one was 5.7%, 8.1% and 13.1% for bge-m3 and e5-large, counted by a throwaway script.
 
 - **Search time does not decide:** 300 queries in a local Qdrant took a median of 1.6 ms with 406, 503
   and 670 chunks.
@@ -44,7 +49,7 @@ Docling's JSON. A quote that a chunker cuts counts as a miss.
 ## Alternatives
 
 - Overlap 0: finds 3 questions fewer on average and cuts up to 6 answers.
-- Overlap 180: finds as many as 90, with up to a third more chunks and more repeated text for the
+- Overlap 180: finds no more than 90 on average, with up to a third more chunks and more repeated text for the
   answering model to read. It would keep the one quote whole that cutting by size loses (q019).
 - Chunks of 225 tokens: 48 and 49 hits against 48 and 54 (by size and by heading, e5-large), measured
   on a prototype of these chunkers.
