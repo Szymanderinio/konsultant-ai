@@ -1,7 +1,7 @@
 # Contributing
 
 The same workflow for people and AI coding agents. The rules an agent loads every session are in
-[`CLAUDE.md`](../CLAUDE.md); this page is the long form.
+[`CLAUDE.md`](../CLAUDE.md).
 
 ## Setup
 
@@ -19,7 +19,10 @@ Copy `.env.example` to `.env` for the API keys. `.env` never leaves your machine
 2. Record any choice someone could make differently in [`decisions/`](decisions/README.md).
 3. Write the test that fails, then the code, then the missing cases ([`testing.md`](testing.md)).
 4. `make ci` green; commit with explicit paths.
-5. Update [`status.md`](status.md) when a milestone criterion passes; add a lesson when something
+5. A milestone goes to `main` through a pull request: `git push -u origin <branch>`,
+   `gh pr create`, CI green, the owner's yes, `gh pr merge --squash --delete-branch`. CI runs on pull
+   requests and on pushes to `main`; pushing a branch alone runs nothing.
+6. Update [`status.md`](status.md) when a milestone criterion passes; add a lesson when something
    went wrong ([`lessons.md`](lessons.md)).
 
 ## Commits
@@ -39,7 +42,7 @@ Copy `.env.example` to `.env` for the API keys. `.env` never leaves your machine
 | Git hooks | `.githooks/`, `tools/git_hooks/` | secrets and big files in commits; bad commit messages |
 | Lint | `pyproject.toml` | blocking calls in async code (ruff `ASYNC`), layer breaks (import-linter), type holes (basedpyright, warnings fail) |
 | Audit clock | `tools/audit_due.py` | more than 20 commits without a quality audit |
-| Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md`, incomplete decision records, README test counts that differ from pytest |
+| Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md`, incomplete decision records, README test counts that differ from pytest, a done milestone without an audit, a README status behind `status.md` |
 
 Each guardrail has tests in `tests/repo_tools/`, including the commands it must let through.
 

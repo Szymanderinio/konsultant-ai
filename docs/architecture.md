@@ -2,25 +2,8 @@
 
 ## Target flow
 
-Solid boxes exist today; dashed ones are milestones in [`spec.md`](spec.md).
-
-```mermaid
-flowchart LR
-  subgraph ingest [Ingest, offline]
-    PDF[OWU PDFs] -.-> DOC[Docling: JSON] -.-> CH[chunkers] -.-> IDX[(Qdrant: dense + sparse)]
-  end
-  subgraph serve [Serving]
-    Q[question] -.-> G[guardrails: PII, injection, safety] -.-> A[LangGraph agent]
-    A -.-> R[hybrid search + reranker] -.-> IDX
-    A -.-> L[LiteLLM: Claude, Bielik] -.-> ANS[answer with citation or hand-off]
-  end
-  API[FastAPI app] --> H[health: probes, runner]
-  H --> QD[(Qdrant)]
-  H --> RD[(Redis)]
-  H --> PG[(Postgres: agent checkpoints)]
-  classDef planned stroke-dasharray: 5 5
-  class PDF,DOC,CH,IDX,Q,G,A,R,L,ANS planned
-```
+The diagram of the target system, with what is built and what is planned, is in the
+[README](../README.md#architecture). This page says what each module owns and where new code goes.
 
 ## Modules today
 
@@ -50,11 +33,19 @@ flowchart LR
 - A route: `api/<area>.py` as a router factory that takes its dependencies; registered in `api/app.py`.
 - A dependency check: a class with `name` and `async def check()` in `health/probes.py`, wired in the
   lifespan, with a unit test through the runner and an integration test against the real service.
-- Corpus (M1): `data/sources.toml` (URLs and SHA-256, committed), `src/konsultant_ai/corpus/` (download
-  and Docling conversion), `data/raw/` and `data/converted/` (git-ignored), a `make corpus` target.
-- Golden set and evaluation: `eval/` from M1 (`eval/golden.jsonl`, `eval/README.md` with how it was
-  made); evaluation code (M6) in `src/konsultant_ai/evaluation/`.
-- Retrieval, agent, guardrails (M2–M7): one package each under `src/konsultant_ai/`, below `api` in the
+- A document: an entry in `data/sources.toml` with the fields of the others, then `make corpus`; the
+  files land in `data/raw/` and `data/converted/`, both git-ignored.
+- A test question: replace one in `eval/golden.jsonl`. The counts (60, 15, 15) are fixed by the spec
+  and by `REQUIRED_COUNTS` in `evaluation/golden.py`, so adding one changes those first. `make test`
+  checks its shape and `uv run pytest -m corpus` its quote.
+- A chunker: a function in `retrieval/chunking.py`, added to `CHUNKERS`. An embedding model: an
+  `EmbeddingModel` with a pinned revision in `retrieval/models.py`, added to `MODELS`; it must read at
+  least 512 tokens, or chunks are cut without a warning.
+  `make compare` picks up both. It runs on this machine and costs no money: a new model is a download
+  and a few minutes of its GPU, a repeated run reads the saved vectors.
+- Hybrid search and reranking (M3): `retrieval/`. A script that scores something: `evaluation/`.
+- Agent and guardrails (M5, M7): one package each under `src/konsultant_ai/`, below `api` in the
   layers contract; experiments that are not product code go under `experiments/`, outside the package.
-- A new dependency goes in the main group when product code imports it, in `dev` otherwise; heavy
+- A new dependency goes in the main group when the service or `make compare` always needs it, in `dev`
+  otherwise (also `anthropic`, which only the drafting script imports); heavy
   experiment-only libraries get their own dependency group.

@@ -34,7 +34,8 @@ What makes it worth showing:
 ## Milestones and acceptance criteria
 
 Each criterion is a command that passes or fails, or a table produced by a script in the repo; the
-few that need a person say "(manual)" and name their evidence. Progress is tracked in
+few that need a person say "(manual)" and name their evidence. Criteria of a milestone that has not
+started are a draft: its first step turns them into commands. Progress is tracked in
 [`status.md`](status.md).
 
 ### M0 Foundation
@@ -49,7 +50,7 @@ few that need a person say "(manual)" and name their evidence. Progress is track
 
 - `data/sources.toml` lists 5–8 public OWU (OC, AC, assistance) with URL and SHA-256 (committed).
   `make corpus` downloads them to `data/raw/`, checks the hashes and converts them with Docling to
-  Markdown in `data/converted/`; both folders are git-ignored (the documents are not ours).
+  JSON and Markdown in `data/converted/`; both folders are git-ignored (the documents are not ours).
 - `eval/golden.jsonl`: 90 items: 60 answerable questions in Polish, 15 answerable in English, 15 in
   Polish that the OWU do not answer. Each answerable item has document, page, a verbatim quote and a
   reference answer; no chunk ids (every chunking strategy cuts differently).
@@ -79,7 +80,9 @@ few that need a person say "(manual)" and name their evidence. Progress is track
   (GPL-3.0: used offline for the experiment), sparse vectors from bge-m3.
 - Fusion: RRF and DBSF in Qdrant.
 - Rerank top-50 → top-5 with `BAAI/bge-reranker-v2-m3` and `Qwen/Qwen3-Reranker-0.6B`.
-- Output: dense → hybrid → + reranker: recall@5, MRR, p95 latency.
+- Output: dense → hybrid → + reranker: recall@5, MRR, p95 latency; questions about the OC statute and
+  about the insurers' terms apart. The dense baseline is the M2 table.
+- The overlap is measured again on the best variant (decision 0010).
 
 ### M4 Answering service
 

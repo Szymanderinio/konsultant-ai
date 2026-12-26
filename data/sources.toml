@@ -1,8 +1,8 @@
 # The corpus: public documents of their publishers, not ours. They are never committed:
 # `make corpus` downloads each one to data/raw/<id>.pdf, refuses it unless its SHA-256 matches,
-# and converts it to data/converted/<id>.md plus <id>.pages.json (text per page).
+# and converts it to data/converted/: <id>.json, <id>.md and <id>.pages.json (text per page).
 # OC has no insurer terms: its rules are the statute, so the statute is the OC document.
-# Each URL was opened and its text read on 2026-12-22 (welyo plan/ustalenia.md).
+# Each URL was opened and its text read on 2026-12-22.
 
 [[document]]
 id = "oc-ustawa"

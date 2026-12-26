@@ -14,7 +14,7 @@ misses one of the template's sections or this index.
 | [0005 Guardrails for AI coding agents](0005-agent-guardrails.md) | Accepted |
 | [0006 Documentation an agent can use](0006-docs-for-agents.md) | Accepted |
 | [0007 Corpus: six public documents, Docling without OCR, text per page](0007-corpus-conversion.md) | Accepted |
-| [0008 Golden set: drafted by Claude Sonnet 5.6, reviewed by a person](0008-golden-set-drafting.md) | Accepted |
+| [0008 Golden set: drafted by Claude Sonnet 5.6, reviewed by agents that did not draft it](0008-golden-set-drafting.md) | Accepted |
 | [0009 Ranking metrics: our own, checked against scikit-learn](0009-ranking-metrics.md) | Accepted |
 | [0010 Chunking: at most 450 tokens, an overlap of 90, cut from Docling's JSON](0010-chunking.md) | Accepted |
 | [0011 Embedding models run with sentence-transformers, tokens counted with tokenizers](0011-running-embedding-models.md) | Accepted |
