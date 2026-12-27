@@ -2,8 +2,9 @@
 
 ## Status
 
-Accepted (2026-12-27: the owner agreed to put the tables in the chunks). The five tables left out were
-chosen while building it and are waiting for the owner's look. Corrected on 2026-12-28 after a reviewer
+Accepted (2026-12-27: the owner agreed to put the tables in the chunks; 2026-12-28: that the Allianz
+assistance table stays out). The three tables with only paragraph numbers were left out while building
+it. Corrected on 2026-12-28 after a reviewer
 read the tables next to the PDF: the Allianz assistance table does hold facts of its own.
 
 ## Context
@@ -34,8 +35,9 @@ Measured with bge-m3 cut by heading, on the 75 questions from before and 6 new o
 | column names before the cells, all tables | 55 | 1 for all six |
 | column names before the cells, without the paragraph-number tables | 56 | 1 for all six |
 
-The comparison was a throwaway script; `make compare` repeats the last row (62 of 81, also after the
-headings of one document were put in order, decision 0010).
+The comparison was a throwaway script; `make compare` repeated the last row (62 of 81) until the
+chunks got the title of their chapter (decision 0010); the six questions still have their answer in the
+first 5.
 
 ## Decision
 
@@ -55,10 +57,10 @@ the page, in its column. Tables that would mislead are left out by page in `data
 
 ## Consequences
 
-- 624 chunks by heading instead of 619. No quote is cut any more, also by size (q019 was, decision 0010).
+- 624 chunks by heading instead of 619, before the chapter titles. No quote is cut any more, also by size (q019 was, decision 0010).
 - A new document needs its tables read next to the PDF: nothing can tell that a publisher moved a column.
 - A "Plus" customer of Allianz who asks about a hired car gets the answer of § 12.6, up to 5 days less
-  than the table promises. M4 has to hand such a question over, or the table comes back corrected.
+  than the table promises. M4 hands such a question over to a person.
 - Docling reads one table as loose text (Generali, page 17, the limits of rehabilitation): the limits are
   there, in the right order, but not joined to their column names.
 - One cell is empty in the PDF itself (Allianz AC, page 8: how the "ASO" variant settles a claim).

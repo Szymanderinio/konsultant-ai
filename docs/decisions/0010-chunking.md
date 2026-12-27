@@ -6,6 +6,8 @@ Accepted (2026-12-26, reviewed with the owner). To be measured again in M3, when
 reranker change which chunks reach the first 5. Tables: changed by
 [0012](0012-tables-in-chunks.md), so the counts below are from before it. Docling's order: since
 2026-12-28 a heading it read too late goes back to its place on the page (nine in the Generali terms).
+Changed on 2026-12-28 with the owner: cut by heading, every chunk starts with the title of its chapter
+(below).
 
 ## Context
 
@@ -49,6 +51,30 @@ A chunk has at most 450 tokens, counted by the tokenizer of e5-large, and repeat
 the previous one, for all three ways of cutting. The chunkers read headings and paragraphs from
 Docling's JSON. A quote that a chunker cuts counts as a miss.
 
+### The title of the chapter (2026-12-28)
+
+Cut by heading, 3 of the 35 chunks of § 10–12 of the Allianz assistance said which variant they were
+about, so "650 km" could be read as anybody's. Every chunk now starts with the headings that open its
+chapter ("§12. Wariant Assistance Plus"), inside the 450 tokens. All chunks of those paragraphs name
+their variant, and the questions with the answer in the first 5, of 81, are:
+
+| Title in the chunk | bge-m3 | e5-large |
+|---|---|---|
+| none | 62 | 58 |
+| the chapter (`make compare`) | 66, all 81 in the first 50 | 59 |
+| the chapter and the name of the variant from the subheading | 63 | 55 |
+| the chapter and every subheading | 63 | 54 |
+
+- 62 to 66 is 6 questions gained and 2 lost, which chance can give (sign test, p = 0.29). The reason for
+  the title is the name of the variant.
+- The last two rows, and "none", come from a throwaway script, whose own count for the chapter is 65. The
+  last row was measured before the fix in the next point.
+- Docling took 32 lines with only a chapter number for plain text (30 in the PZU terms, 2 in Generali).
+  Their chunks would have got the title of another chapter; such a line is now a heading.
+- Only UNIQA names its variants in subheadings of one chapter (§ 3), so 6 of the 39 chunks there name
+  one. With the name in the searched text, a question like "can I buy VIP Extra?" brings five
+  descriptions of VIP and pushes out the paragraph that says who can buy it (q072, q074, both models).
+
 ## Alternatives
 
 - Overlap 0: finds 3.5 questions fewer on average and cuts up to 7 answers.
@@ -61,6 +87,8 @@ Docling's JSON. A quote that a chunker cuts counts as a miss.
 
 ## Consequences
 
+- Open: a UNIQA chunk of § 3 mostly does not name its variant, and 84 of the 191 PZU chunks name none of
+  the insurances the document holds together. The model that answers has to get both next to the text (M4).
 - One question of 75 is 1.3 percentage points: a difference of one or two questions is a tie.
 - The overlap was chosen on the same 75 questions the README table reports, and no questions are held
   out: read the table as a comparison of the variants, not as the accuracy on new questions.

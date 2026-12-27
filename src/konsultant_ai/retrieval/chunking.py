@@ -8,13 +8,18 @@ All three use one rule, `_pack`: take pieces until the next one does not fit. Th
 piece is: a word, a paragraph, or a paragraph within one section.
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import takewhile
 
 from konsultant_ai.corpus.blocks import Block
 
 MAX_TOKENS = 450
 OVERLAP = 90
+
+# "§ 12. Wariant Plus", "Rozdział 3" and "ROZDZIAŁ II", or the title before the number: "Zakres § 3"
+CHAPTER = re.compile(r"^(§ ?\d|rozdział \w)|§ ?\d+$", re.IGNORECASE)
 
 type CountTokens = Callable[[str], int]
 type Chunker = Callable[[list[Block], int, int, CountTokens], list[str]]
@@ -53,12 +58,19 @@ def by_paragraph(blocks: list[Block], size: int, overlap: int, count: CountToken
 
 
 def by_heading(blocks: list[Block], size: int, overlap: int, count: CountTokens) -> list[str]:
-    """Like `by_paragraph`, but a chunk never holds text from two sections."""
-    return [
-        chunk
-        for section in _sections(blocks)
-        for chunk in by_paragraph(section, size, overlap, count)
-    ]
+    """Like `by_paragraph`, but a chunk never holds text from two sections and starts with the title
+    of its chapter: "tow up to 650 km" alone does not say for which variant (decision 0010)."""
+    chunks: list[str] = []
+    title = ""
+    for section in _sections(blocks):
+        text = section
+        headings = [block.text for block in takewhile(lambda block: block.is_heading, section)]
+        if any(CHAPTER.search(heading) for heading in headings):
+            title, text = " ".join(headings), section[len(headings) :]
+        room = size - count(title)
+        cut_text = by_paragraph(text, room, min(overlap, room - 1), count)
+        chunks += [f"{title} {chunk}".strip() for chunk in cut_text or [""]]
+    return chunks
 
 
 CHUNKERS: dict[str, Chunker] = {

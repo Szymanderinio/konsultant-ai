@@ -7,7 +7,7 @@ source under every answer, and otherwise hand the case to a human consultant wit
 summary. Every claim about quality, cost and latency will be a number from a script in this repo.
 
 > **Status:** the search is built and measured; it does not answer customers yet (M4 and M5).
-> The best of nine variants has the answer in its first 5 chunks for 62 of 81 test questions. M0–M2 are
+> The best of nine variants has the answer in its first 5 chunks for 66 of 81 test questions. M0–M2 are
 > done, M3 is under way: hybrid search and a reranker come next.
 > Progress: [`docs/status.md`](docs/status.md).
 
@@ -83,7 +83,7 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 
 | Question | Milestone | Result |
 |---|---|---|
-| Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (62 and 58 of 81), table below |
+| Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (66 and 59 of 81), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | not measured yet |
 | Does the hand-off summary spare the consultant a question back to the customer? | M5 | not measured yet |
 | How often does it answer one of 15 questions the terms do not cover? The right answer is a hand-off. | M6 | not measured yet |
@@ -100,36 +100,37 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 |---|---|---|---|---|---|---|---|---|---|---|
 | multilingual-e5-large | by size | 507 | 0.64 (52 of 81) | 0.47 | 0.52 | 41 of 66 | 11 of 15 | 5 of 15 | 47 of 66 | 73 of 81 |
 | multilingual-e5-large | by paragraph | 515 | 0.72 (58 of 81) | 0.51 | 0.56 | 47 of 66 | 11 of 15 | 7 of 15 | 51 of 66 | 79 of 81 |
-| multilingual-e5-large | by heading | 624 | 0.72 (58 of 81) | 0.52 | 0.57 | 47 of 66 | 11 of 15 | 5 of 15 | 53 of 66 | 79 of 81 |
+| multilingual-e5-large | by heading | 636 | 0.73 (59 of 81) | 0.52 | 0.57 | 48 of 66 | 11 of 15 | 6 of 15 | 53 of 66 | 77 of 81 |
 | bge-m3 | by size | 507 | 0.65 (53 of 81) | 0.47 | 0.52 | 43 of 66 | 10 of 15 | 5 of 15 | 48 of 66 | 77 of 81 |
-| bge-m3 | by paragraph | 515 | 0.68 (55 of 81) | 0.50 | 0.55 | 46 of 66 | 9 of 15 | 4 of 15 | 51 of 66 | 77 of 81 |
-| bge-m3 | by heading | 624 | 0.77 (62 of 81) | 0.58 | 0.62 | 50 of 66 | 12 of 15 | 5 of 15 | 57 of 66 | 78 of 81 |
-| Qwen3-Embedding-0.6B | by size | 507 | 0.57 (46 of 81) | 0.34 | 0.40 | 38 of 66 | 8 of 15 | 4 of 15 | 42 of 66 | 72 of 81 |
+| bge-m3 | by paragraph | 515 | 0.68 (55 of 81) | 0.51 | 0.55 | 46 of 66 | 9 of 15 | 4 of 15 | 51 of 66 | 77 of 81 |
+| bge-m3 | by heading | 636 | 0.81 (66 of 81) | 0.62 | 0.66 | 54 of 66 | 12 of 15 | 6 of 15 | 60 of 66 | 81 of 81 |
+| Qwen3-Embedding-0.6B | by size | 507 | 0.56 (45 of 81) | 0.34 | 0.39 | 37 of 66 | 8 of 15 | 4 of 15 | 41 of 66 | 72 of 81 |
 | Qwen3-Embedding-0.6B | by paragraph | 515 | 0.56 (45 of 81) | 0.37 | 0.42 | 37 of 66 | 8 of 15 | 4 of 15 | 41 of 66 | 74 of 81 |
-| Qwen3-Embedding-0.6B | by heading | 624 | 0.59 (48 of 81) | 0.38 | 0.43 | 39 of 66 | 9 of 15 | 4 of 15 | 44 of 66 | 77 of 81 |
+| Qwen3-Embedding-0.6B | by heading | 636 | 0.62 (50 of 81) | 0.40 | 0.46 | 40 of 66 | 10 of 15 | 5 of 15 | 45 of 66 | 76 of 81 |
 
 <!-- make compare: end -->
 
 recall@5 counts the questions whose whole quote from the policy terms is in one of the first 5 chunks,
 searched in the documents of the customer's insurer and in the OC statute; the 15 questions about the
 statute name no insurer, so they search all six documents. A chunk has at most 450 tokens and repeats up to
-90 of the previous one ([decision 0010](docs/decisions/0010-chunking.md)). A difference of one or two
+90 of the previous one; cut by heading, it starts with the title of its chapter
+([decision 0010](docs/decisions/0010-chunking.md)). A difference of one or two
 questions is a tie, and no questions are held out: the table compares variants, it does not promise
 the same accuracy on new questions. The two best models are a tie too: `bge-m3` alone finds
-10 answers and `multilingual-e5-large` alone 6, a split that chance gives often (sign test, p = 0.45).
+11 answers and `multilingual-e5-large` alone 4, a split that chance can give (sign test, p = 0.12).
 
-What it says about the next step (M3), for `bge-m3` cut by heading: it finds 57 of 66 answers in the
-insurers' terms and only 5 of 15 in the statute, and 78 of 81 are in the first 50 chunks, which is
-the most a reranker of 50 candidates can reach.
+What it says about the next step (M3), for `bge-m3` cut by heading: it finds 60 of 66 answers in the
+insurers' terms and only 6 of 15 in the statute, and all 81 are in the first 50 chunks, so a reranker of
+50 candidates could reach every one.
 
 ## How it is kept correct
 
 | Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, the whole comparison on three tiny documents, the paid drafting request | 191 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, the whole comparison on three tiny documents, the paid drafting request | 205 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 282 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop | 5 |
-| Corpus | on the real documents, locally: every quote on its page and whole in a chunk, no chunk over 450 tokens, chapters in order, every table under the sentence that announces it, the real Polish model | 17 |
+| Corpus | on the real documents, locally: every quote on its page and whole in a chunk, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the real Polish model | 25 |
 
 Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`;
 `make docs-check` fails when a number here differs from that count.

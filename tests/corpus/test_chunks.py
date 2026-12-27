@@ -21,3 +21,21 @@ def test_chunks_fit_and_hold_the_quotes_whole(name: str) -> None:
     answerable = [item for item in benchmark.items if item.kind == "answerable"]
     lost = {i.id for i in answerable if not any(holds_answer(i, chunk) for chunk in chunks)}
     assert lost == set()
+
+
+def test_every_chunk_of_the_allianz_variants_says_which_one_it_is_about() -> None:
+    blocks = load_benchmark().documents["allianz-assistance"]
+    start, end = (
+        next(n for n, block in enumerate(blocks) if block.text.startswith(chapter))
+        for chapter in ("§10.", "§13.")
+    )
+
+    chunks = CHUNKERS["heading"](blocks[start:end], MAX_TOKENS, OVERLAP, token_counter())
+
+    assert len(chunks) > 30
+    names = (
+        "Wariant Assistance Podstawowy",
+        "Wariant Assistance Standard",
+        "Wariant Assistance Plus",
+    )
+    assert [chunk[:60] for chunk in chunks if not any(name in chunk for name in names)] == []

@@ -82,6 +82,7 @@ Search code for M4 to use and a comparison of its variants; the service does not
 - `make test-corpus`: tables are in the chunks, every row with its column names and each table under the
   sentence that announces it (decision 0012); the Polish model gives a question and the terms the same
   words (decision 0013).
+- `make test-corpus`: every chunk cut by heading starts with the title of its own chapter (decision 0010).
 - `make test`: the words for BM25, with "§ 13" as one word; the fusion and the reranking order on small
   cases worked out by hand; the comparison on tiny documents.
 - `make test-integration`: chunks go into Qdrant with dense and sparse vectors, a search returns them, and

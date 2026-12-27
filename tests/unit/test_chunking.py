@@ -93,6 +93,44 @@ def test_by_heading_cuts_a_long_section_by_paragraph() -> None:
     assert by_heading(blocks, 6, 2, words) == ["Kradzież a b c d e", "d e f g"]
 
 
+@pytest.mark.parametrize(
+    "title",
+    [
+        ["§ 12. Wariant Plus"],
+        ["Zakres ubezpieczenia § 3"],
+        ["ROZDZIAŁ II"],
+        ["Rozdział 3", "Składka"],
+    ],
+)
+def test_by_heading_puts_the_chapter_title_in_front_of_every_chunk(title: list[str]) -> None:
+    blocks = [*map(heading, title), paragraph("a b c"), heading("Holowanie"), paragraph("d e f g")]
+    chapter = " ".join(title)
+
+    chunks = by_heading(blocks, words(chapter) + 4, 0, words)
+
+    assert chunks == [f"{chapter} a b c", f"{chapter} Holowanie", f"{chapter} d e f g"]
+
+
+def test_by_heading_changes_the_title_with_the_chapter() -> None:
+    blocks = [
+        paragraph("wstęp"),
+        heading("§ 1"), paragraph("a"), heading("Kradzież z § 9 umowy"), paragraph("b"),
+        heading("§ 2"), paragraph("c"), heading("Szkoda"), paragraph("d"),
+    ]  # fmt: skip
+    assert by_heading(blocks, 10, 0, words) == [
+        "wstęp", "§ 1 a", "§ 1 Kradzież z § 9 umowy b", "§ 2 c", "§ 2 Szkoda d",
+    ]  # fmt: skip
+
+
+def test_a_chapter_without_text_keeps_its_title() -> None:
+    assert by_heading([heading("§ 7"), heading("(uchylony)")], 10, 0, words) == ["§ 7 (uchylony)"]
+
+
+def test_a_chunk_that_mentions_its_chapter_still_gets_the_title() -> None:
+    blocks = [heading("§ 8"), paragraph("a b c d"), paragraph("jak w § 8 ust. 2")]
+    assert by_heading(blocks, 9, 0, words) == ["§ 8 a b c d", "§ 8 jak w § 8 ust. 2"]
+
+
 # what holds for every way of cutting
 
 
