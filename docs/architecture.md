@@ -38,7 +38,7 @@ The diagram of the target system, with what is built and what is planned, is in 
   that would mislead goes to `skipped_table_pages` with the reason (decision 0012).
 - A test question: replace one in `eval/golden.jsonl`. The counts (66, 15, 15) are fixed by the spec
   and by `REQUIRED_COUNTS` in `evaluation/golden.py`, so adding one changes those first. `make test`
-  checks its shape and `uv run pytest -m corpus` its quote.
+  checks its shape and `make test-corpus` its quote.
 - A chunker: a function in `retrieval/chunking.py`, added to `CHUNKERS`. An embedding model: an
   `EmbeddingModel` with a pinned revision in `retrieval/models.py`, added to `MODELS`; it must read at
   least 512 tokens, or chunks are cut without a warning.

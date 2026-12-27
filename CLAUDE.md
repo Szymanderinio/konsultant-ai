@@ -41,7 +41,7 @@ Where things are, one place each:
    monthly PyPI downloads, last release, license, wheels for our Python and what it pulls into CI,
    next to at least two alternatives. The user sees these numbers before saying yes. Not widely used: not added.
 9. **Commits:** one finished step each, `make ci` green, explicit paths (`git add <path>`), English
-   conventional subject, no AI attribution. One branch per milestone (`m3-hybrid`), merged through a
+   conventional subject, no AI attribution. One branch per milestone (`feat/m3-hybrid-reranking`), merged through a
    pull request: CI green, the owner's yes, squash, branch deleted. Git hooks check the message and
    secrets, the Bash hook refuses `git add -A`; never bypass either.
 10. **Learn once.** A mistake goes to `docs/lessons.md`. The second time, it becomes a test, a hook or a
@@ -65,7 +65,7 @@ tests/
   unit/         fast, no services
   integration/  against compose.yaml (`-m integration`)
   repo_tools/   the guardrails in tools/
-  corpus/       quotes, chunks and tables of the converted documents (`-m corpus`, after `make corpus`)
+  corpus/       quotes, chunks and tables of the converted documents (`make test-corpus`)
 eval/         golden.jsonl (96 questions) and how it was made
 data/         sources.toml (URLs and SHA-256, committed); raw/, converted/, cache/, models/ are git-ignored
 tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, readme_media.py

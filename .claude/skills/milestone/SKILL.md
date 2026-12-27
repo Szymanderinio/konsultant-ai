@@ -10,13 +10,15 @@ allowed-tools: Read, Glob, Grep, Edit, Write, Bash
 
 1. Read `docs/spec.md` (the milestone), `docs/status.md`, `docs/architecture.md` and the decision
    records it touches. Read `docs/lessons.md`.
-2. Work on the milestone's branch (rule 9 of `CLAUDE.md`): `git switch -c m<N>-<slug> main`, or
-   `git switch m<N>-<slug>` if it exists. The user merges it to `main`. First check that the
-   previous milestone is on `main` (`git log main..m<N-1>-<slug>` is empty); if not, stop and ask.
+2. Work on the milestone's branch (rule 9 of `CLAUDE.md`). `git branch --list 'feat/m<N>-*'` shows it:
+   switch to it, or create it with `git fetch` and
+   `git switch -c feat/m<N>-<slug> --no-track origin/main`. A leftover `feat/m<N-1>-*` branch means the
+   previous milestone is not on `main`: stop and ask.
 3. Rewrite each acceptance criterion of the milestone as a command that passes or fails, or a table a
    named script produces. Show them to the user and wait for agreement before any code.
 4. List every choice someone could make differently (library, model id, threshold, data source). For
-   each: read the source now (docs, package code, a run), write a record from
+   each: read the source now (docs, package code, a run) and count how often the case it is for comes up,
+   write a record from
    `docs/decisions/0000-template.md` with status `Proposed`, add it to the index, and ask the user.
 5. Paid work (GPU, Batch API, an evaluation over ~1 USD): write the cost estimate with its inputs and
    wait for a yes.

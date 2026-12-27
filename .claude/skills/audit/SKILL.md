@@ -30,16 +30,18 @@ review: it reads what is there, not what was meant.
 5. **Secrets and data:** no secret in history:
    `git log -p --all | uv run python -c "import sys; from tools.git_hooks.pre_commit import text_problems; print(text_problems(sys.stdin.read()))"`
    prints `[]`. Errors that leave the process carry no message text; raw data stays out of git.
-6. **Docs truth:** every number in README and `docs/` has a command and a date; every claim about
+6. **Corpus:** each table that was added or left out, and each question written since the last audit, is
+   read next to the picture of its page. "The same is in § 12" is checked row by row.
+7. **Docs truth:** every number in README and `docs/` has a command and a date; every claim about
    what a guard does names the cases, and each case is a test; `docs/status.md`
    matches the code; `CLAUDE.md` rules still describe how work is done; module docstrings match.
    Cold start: give a fresh agent only the repository and ask it to plan the next milestone (files,
    layer, criteria, commands, cost, how it reaches `main`). Each wrong or missing answer is a defect of
    the docs.
-7. **Decisions:** choices made since the last audit have a record; `Proposed` records older than a
+8. **Decisions:** choices made since the last audit have a record; `Proposed` records older than a
    week are raised with the user.
-8. **Lessons:** each lesson that happened twice became a test, a hook or a rule.
-9. **Dependencies:** `uv tree --outdated --depth 1` and `uv lock --upgrade --dry-run`: list updates;
+9. **Lessons:** each lesson that happened twice became a test, a hook or a rule.
+10. **Dependencies:** `uv tree --outdated --depth 1` and `uv lock --upgrade --dry-run`: list updates;
    upgrade only in its own commit with `make ci` green.
 
 ## Output

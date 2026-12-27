@@ -44,7 +44,7 @@ Copy `.env.example` to `.env` for the API keys. `.env` never leaves your machine
 | Audit clock | `tools/audit_due.py` | more than 20 commits without a quality audit |
 | Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md`, incomplete decision records, README test counts that differ from pytest, a done milestone without an audit, a README status behind `status.md` |
 
-Each guardrail has tests in `tests/repo_tools/`, including the commands it must let through.
+Each guardrail except lint has tests in `tests/repo_tools/`, including what it must let through.
 
 Two settings in `.claude/settings.json` are not guardrails: `attribution` set to empty strings
 stops Claude Code from adding its own co-author line to commits and pull requests, and

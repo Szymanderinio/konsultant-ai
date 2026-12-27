@@ -52,12 +52,13 @@ started are a draft: its first step turns them into commands. Progress is tracke
   `make corpus` downloads them to `data/raw/`, checks the hashes and converts them with Docling to
   JSON and Markdown in `data/converted/`; both folders are git-ignored (the documents are not ours).
 - `eval/golden.jsonl`: 96 items: 66 answerable questions in Polish (6 of them about tables, added in
-  M3), 15 answerable in English, 15 in Polish that the OWU do not answer. Each answerable item has document, page, a verbatim quote and a
-  reference answer; no chunk ids (every chunking strategy cuts differently).
+  M3), 15 answerable in English, 15 in Polish that the OWU do not answer. Each answerable item
+  has document, page, a verbatim quote and a reference answer; no chunk ids (every chunking strategy
+  cuts differently).
 - `make test` checks the golden-set schema and counts (runs in CI). A test marked `corpus` checks that
   every quote occurs in its converted document; it runs locally after `make corpus`
-  (`pytest -m corpus`), since CI has no corpus.
-- (manual) Drafted with an LLM and reviewed item by item by independent review passes, with the
+  (`make test-corpus`), since CI has no corpus.
+- (manual) The 90 items of M1 were drafted with an LLM and reviewed item by item by independent review passes, with the
   person deciding what the reviews cannot (decision 0008); `eval/README.md` records the model, the
   cost and what each pass changed. The drafting model and its cost estimate are a decision
   record before the run.
@@ -67,7 +68,7 @@ started are a draft: its first step turns them into commands. Progress is tracke
 - `make test` checks recall@k, MRR and nDCG@k on hand-computed cases and against a library.
 - Three chunkers (by size, by paragraph, by heading), chunks of at most 450 tokens with an overlap of
   90 (decision 0010). A chunk is a hit when it contains the whole quote; a quote that a chunker cuts
-  is a miss. `uv run pytest -m corpus` checks that no chunk is over 450 tokens and that every quote is
+  is a miss. `make test-corpus` checks that no chunk is over 450 tokens and that every quote is
   whole in a chunk.
 - Models: `intfloat/multilingual-e5-large` (MIT; `query:` / `passage:` prefixes), `BAAI/bge-m3`
   (MIT), `Qwen/Qwen3-Embedding-0.6B` (Apache-2.0; instruction on the query only).
@@ -76,15 +77,25 @@ started are a draft: its first step turns them into commands. Progress is tracke
 
 ### M3 Hybrid search and reranking
 
-- Tables are in the chunks, every row with its column names (decision 0012); `uv run pytest -m corpus`
-  checks that each is under the sentence that announces it.
-- Sparse in three variants: BM25 on raw text, BM25 on spaCy `pl_core_news_sm` lemmas with "§ 13" as one
-  word (decision 0013; `make lemma-model`), sparse vectors from bge-m3.
-- Fusion: RRF and DBSF in Qdrant.
-- Rerank top-50 → top-5 with `BAAI/bge-reranker-v2-m3` and `Qwen/Qwen3-Reranker-0.6B`.
-- Output: dense → hybrid → + reranker: recall@5, MRR, p95 latency; questions about the OC statute and
-  about the insurers' terms apart. The dense baseline is the M2 table.
+Search code for M4 to use and a comparison of its variants; the service does not change yet.
+
+- `make test-corpus`: tables are in the chunks, every row with its column names and each table under the
+  sentence that announces it (decision 0012); the Polish model gives a question and the terms the same
+  words (decision 0013).
+- `make test`: the words for BM25, with "§ 13" as one word; the fusion and the reranking order on small
+  cases worked out by hand; the comparison on tiny documents.
+- `make test-integration`: chunks go into Qdrant with dense and sparse vectors, a search returns them, and
+  a question about one insurer never gets a chunk of another.
+- `make compare-search` (to be written) writes a second README table for the 81 answerable questions,
+  bge-m3 cut by heading: dense → hybrid → + reranker, with recall@5, MRR, p95, and the OC statute apart
+  from the insurers' terms.
+  - Sparse: BM25 on raw text, BM25 on spaCy `pl_core_news_sm` lemmas, sparse vectors from bge-m3.
+  - Fusion in Qdrant: RRF with k=2 and DBSF.
+  - Rerankers: `BAAI/bge-reranker-v2-m3` and `Qwen/Qwen3-Reranker-0.6B`, the first 20 candidates → 5.
+  - p95: one question at a time from its text to the 5 chunks, models loaded, on the owner's Mac (M3 Pro).
 - The overlap is measured again on the best variant (decision 0010).
+- Open choices, each a decision record before its code: the Qdrant client (`qdrant-client` is not a
+  dependency yet), and what computes the BM25 weights and the sparse vectors of bge-m3.
 
 ### M4 Answering service
 
