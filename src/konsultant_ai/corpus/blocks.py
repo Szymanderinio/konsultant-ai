@@ -16,6 +16,8 @@ from konsultant_ai.corpus.tables import table_rows
 
 # A soft hyphen cuts a word in two, the bell character is the bullet of a list item (both PZU).
 INVISIBLE = re.compile("\xad ?|\x07")
+# Docling takes 32 of these lines for plain text (PZU and Generali).
+CHAPTER_NUMBER = re.compile(r"§ ?\d+|Rozdział \d+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,7 +46,8 @@ def blocks_of(
     for index, item in enumerate(texts):
         blocks += rows_before.get(index, [])
         text = INVISIBLE.sub("", cast(str, item["text"]))
-        blocks.append(Block(text=text, is_heading=item["label"] == "section_header"))
+        is_heading = item["label"] == "section_header" or bool(CHAPTER_NUMBER.fullmatch(text))
+        blocks.append(Block(text=text, is_heading=is_heading))
     return blocks + rows_before.get(len(texts), [])
 
 
@@ -55,17 +58,19 @@ def page_of(item: dict[str, object]) -> int:
 def _down_the_page(texts: Iterable[dict[str, object]]) -> list[dict[str, object]]:
     """Docling's order, but never back up a column: a text goes before the lower ones it came after.
 
-    Docling puts nine headings of the Generali terms in the wrong place, mostly chapter numbers, so
-    the rules of one chapter had the number of another.
+    Docling puts nine chapter numbers of the Generali terms after the chapter. The number is centred
+    and the title beside it is short: they share no column, but both share one with the text below.
     """
     ordered: list[dict[str, object]] = []
     for text in texts:
-        place = len(ordered)
+        place, moved = len(ordered), [text]
         for index in range(len(ordered) - 1, -1, -1):
-            if page_of(ordered[index]) != page_of(text):
+            other = ordered[index]
+            if page_of(other) != page_of(text):
                 break
-            if _share_a_column(ordered[index], text) and _top(ordered[index]) < _top(text):
+            if _top(other) < _top(text) and any(_share_a_column(other, one) for one in moved):
                 place = index
+                moved.append(other)
         ordered.insert(place, text)
     return ordered
 

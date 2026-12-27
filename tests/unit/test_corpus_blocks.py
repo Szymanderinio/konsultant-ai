@@ -116,6 +116,42 @@ def test_a_chapter_number_comes_before_its_chapter() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("text", "is_heading"),
+    [("§ 32", True), ("§32", True), ("Rozdział 26", True), ("§ 32 ust. 1", False), ("32", False)],
+)
+def test_a_line_with_only_a_chapter_number_is_a_heading(text: str, *, is_heading: bool) -> None:
+    # Docling calls 30 of them plain text in the PZU terms and 2 in the Generali ones.
+    assert blocks_of({"texts": [item(text, "text")]}) == [Block(text=text, is_heading=is_heading)]
+
+
+def test_a_centred_number_goes_over_the_short_title_beside_it() -> None:
+    # Generali, page 6: neither the title nor the first point reaches the middle of the page, so
+    # "Rozdział 3" landed inside its own chapter.
+    doc: dict[str, object] = {
+        "texts": [
+            placed("Zawarcie umowy", at(6, 32, 170, 725, 715)),
+            placed("1. Umowę zawrzesz:", at(6, 32, 160, 700, 690)),
+            placed("w obecności naszego przedstawiciela", at(6, 32, 503, 680, 660)),
+            placed("Rozdział 3", at(6, 243, 292, 748, 738)),
+        ]
+    }
+
+    assert [block.text for block in blocks_of(doc)][:2] == ["Rozdział 3", "Zawarcie umowy"]
+
+
+def test_a_text_moved_up_its_column_does_not_pass_the_other_one() -> None:
+    doc: dict[str, object] = {
+        "texts": [
+            placed("lewa, dół", at(1, 20, 200, 100, 50)),
+            placed("prawa, dół", at(1, 210, 390, 300, 200)),
+            placed("prawa, góra", at(1, 210, 390, 700, 600)),
+        ]
+    }
+
+    assert [b.text for b in blocks_of(doc)] == ["lewa, dół", "prawa, góra", "prawa, dół"]
+
+
 def test_the_second_column_and_the_next_page_stay_where_they_are() -> None:
     doc: dict[str, object] = {
         "texts": [
