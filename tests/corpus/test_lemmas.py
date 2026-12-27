@@ -20,3 +20,4 @@ def test_the_forms_a_customer_uses_meet_the_forms_of_the_terms() -> None:
     assert {"samochód", "umowa"} <= set(question) & set(terms)
     assert search_words(["umowy", "umowie"], lemmatizer()) == [["umowa"], ["umowa"]]
     assert "§13" in terms
+    assert "art33" in search_words(["zgodnie z art. 33 ustawy"], lemmatizer())[0]

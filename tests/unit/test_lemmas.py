@@ -20,7 +20,8 @@ from konsultant_ai.retrieval.lemmas import (
     search_words,
 )
 
-FORMS = {"umowy": "umowa", "umowie": "umowa"}  # what the real model gives (tests/corpus)
+# What the real model gives (tests/corpus).
+FORMS = {"umowy": "umowa", "umowie": "umowa", "art.": "artykuł"}
 
 
 def lemmatize(texts: list[str]) -> list[list[str]]:

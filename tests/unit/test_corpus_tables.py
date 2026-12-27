@@ -89,6 +89,12 @@ def test_a_row_with_only_its_first_cell_marked_as_a_header_is_still_a_row() -> N
     assert rows == ["Świadczenie: samochód zastępczy | Optymalny: 5 dni"]
 
 
+def test_an_empty_row_does_not_end_the_header() -> None:
+    header, empty, row = [(cell("Limit", header=True), 1)], [(cell(""), 1)], [(cell("5 dni"), 1)]
+
+    assert table_rows(table(header, empty, row)) == ["Limit: 5 dni"]
+
+
 def test_empty_cells_and_empty_tables_give_no_text() -> None:
     assert table_rows(table([(cell("Autocasco"), 1), (cell(" "), 1)])) == ["Autocasco"]
     assert table_rows(table([(cell(""), 1)])) == []
@@ -99,6 +105,7 @@ def test_empty_cells_and_empty_tables_give_no_text() -> None:
     [
         ("Warsztat part- nerski", "Warsztat partnerski"),
         ("uży- ćwiczenie", "użyćwiczenie"),
+        ("form- alny", "formalny"),
         ("samochód - do 3 dni", "samochód - do 3 dni"),
         ("samochód- 5 dni", "samochód- 5 dni"),
         ("dwu- i trzyletnie", "dwu- i trzyletnie"),

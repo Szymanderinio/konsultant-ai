@@ -102,9 +102,9 @@ def test_a_chapter_number_comes_before_its_chapter() -> None:
     doc: dict[str, object] = {
         "texts": [
             placed("Rozdział 28", at(16, 243, 292, 618, 608)),
+            placed("Zasady zgłaszania szkód", at(16, 32, 503, 595, 480)),
             placed("Rozdział 27", at(16, 243, 292, 748, 738)),
             placed("Wysokość odszkodowania", at(16, 32, 503, 725, 640)),
-            placed("Zasady zgłaszania szkód", at(16, 32, 503, 595, 480)),
         ]
     }
 
@@ -122,10 +122,13 @@ def test_the_second_column_and_the_next_page_stay_where_they_are() -> None:
             placed("lewa, dół", at(1, 20, 200, 100, 50)),
             placed("prawa, góra", at(1, 210, 390, 700, 600)),
             placed("następna strona", at(2, 20, 200, 700, 600)),
+            placed("ten sam wiersz", at(2, 190, 390, 700, 600)),
         ]
     }
 
-    assert [b.text for b in blocks_of(doc)] == ["lewa, dół", "prawa, góra", "następna strona"]
+    assert [block.text for block in blocks_of(doc)] == [
+        "lewa, dół", "prawa, góra", "następna strona", "ten sam wiersz",
+    ]  # fmt: skip
 
 
 def one_cell_table(text: str, prov: list[dict[str, object]]) -> dict[str, object]:
