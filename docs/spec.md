@@ -88,7 +88,10 @@ started are a draft: its first step turns them into commands. Progress is tracke
 
 - An async endpoint streams tokens over SSE; every model call sits under `asyncio.timeout`;
   a client disconnect cancels the work.
-- It answers only with a citation from retrieved text, otherwise it hands off.
+- The customer reads short, full sentences in plain language, never a pasted clause. The document and
+  the page are shown under the answer; the exact quote is stored with it, so a person or a test can
+  check it.
+- Without a quote from the retrieved text there is no answer: it hands off.
 - LiteLLM (version pinned with hashes) routes Claude and a local Bielik through Ollama; Langfuse traces.
 - Output: time to first token, p95, cost per question.
 

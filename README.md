@@ -1,10 +1,10 @@
 # konsultant-ai
 
 A first-line customer-service assistant for motor insurance, in Polish, built milestone by milestone.
-Its goal: answer questions about third-party liability (OC), own-damage (AC) and assistance cover
-**only with a citation** from the insurer's public general terms of insurance (OWU), and otherwise
-hand the case to a human consultant with a structured summary. Every claim about quality, cost and
-latency will be a number from a script in this repo.
+Its goal: answer questions about third-party liability (OC), own-damage (AC) and assistance cover in
+plain sentences, **only from** the insurer's public general terms of insurance (OWU) and with the
+source under every answer, and otherwise hand the case to a human consultant with a structured
+summary. Every claim about quality, cost and latency will be a number from a script in this repo.
 
 > **Status:** M0–M2 are done: the service skeleton with its quality gates, a corpus of six public
 > documents, 90 test questions, and three embedding models compared on three ways of cutting the text.
