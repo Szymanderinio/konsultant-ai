@@ -40,6 +40,9 @@ dev = [
 embeddings = [
     "sentence-transformers>=6.3.0",
 ]
+lemmas = [
+    "spacy>=3.8.21,<3.9",
+]
 
 [tool.ruff]
 line-length = 100

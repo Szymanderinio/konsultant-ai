@@ -35,7 +35,7 @@ Framework behaviour (FastAPI routing, pydantic defaults), trivial wrappers and f
 | Unit, and the shape of the golden set | `tests/unit/` | nothing | `make test` |
 | Guardrails | `tests/repo_tools/` | git | `make test` |
 | Integration | `tests/integration/` | Docker (the command starts the services) | `make test-integration` |
-| Quotes and chunks in the corpus | `tests/corpus/` | `make corpus` | `uv run pytest -m corpus` |
+| Quotes, chunks, tables and Polish word forms on the real documents and model | `tests/corpus/` | `make corpus`, `make lemma-model` | `uv run --group lemmas pytest -m corpus` |
 | Evaluation (planned, M6) | `eval/` | API keys, budget approval | by label in CI |
 
 `pytest` runs with `filterwarnings = error`, `--strict-markers` and `--strict-config`: a warning, an

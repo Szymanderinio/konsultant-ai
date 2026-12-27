@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration docs-check audit-due readme-media corpus compare ci
+.PHONY: help install up down dev format lint test test-integration docs-check audit-due readme-media corpus lemma-model compare ci
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -40,6 +40,9 @@ audit-due:  ## fails when the periodic audit is overdue
 
 corpus:  ## download the sources (hash-checked) and convert them with Docling
 	uv run --group corpus python -m konsultant_ai.corpus
+
+lemma-model:  ## download the Polish spaCy model (GPL-3.0, hash-checked) to data/models/
+	uv run python -m konsultant_ai.retrieval.lemmas
 
 compare:  ## compare embedding models and chunkers (needs `make corpus`), write the README table
 	uv run --group embeddings python -m konsultant_ai.evaluation.compare

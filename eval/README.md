@@ -1,8 +1,8 @@
 # Golden set
 
-[`golden.jsonl`](golden.jsonl): 90 items for M1 (docs/spec.md). 60 answerable questions in Polish,
-15 in English about the Polish documents, and 15 in Polish that the corpus does not answer. Each
-answerable item gives the document, the page and a verbatim quote that answers it, a short reference
+[`golden.jsonl`](golden.jsonl): 96 items, 90 from M1 (docs/spec.md) and 6 about tables from M3. 66
+are answerable questions in Polish, 15 are in English about the Polish documents, and 15 in Polish are
+not answered by the corpus. Each answerable item gives the document, the page and a verbatim quote that answers it, a short reference
 answer, and the customer's `insurer`: retrieval searches that insurer's documents plus the OC statute
 (decision [0008](../docs/decisions/0008-golden-set-drafting.md)). A question without an insurer, like
 the 15 about the statute, searches all six documents.
@@ -28,9 +28,17 @@ the answer before and after, are in [`drafts/review-changes.jsonl`](drafts/revie
 verification then changed 8 answers once more (q002, q006, q015, q022, q027, q034, q040, q050); the raw drafts are in
 [`drafts/golden-draft.jsonl`](drafts/golden-draft.jsonl).
 
+## Six questions about tables (2026-12-27)
+
+The drafting model read the text of the pages without the tables, so no question could be about one.
+q091–q096 were written by the Claude Code session that put the tables into the chunks (decision
+[0012](../docs/decisions/0012-tables-in-chunks.md)), each about a fact that is only in a table, and
+checked against the page of the PDF. A quote from a table is its row as the chunks have it, with the
+column names. No second agent and no person has reviewed them yet.
+
 ## Limits
 
-- The reviews were done by agents. The owner decided the insurer rule; no person has read all 90
+- The reviews were done by agents. The owner decided the insurer rule; no person has read all 96
   items against the documents yet.
 - No question names a paragraph or a point ("§ 12 ust. 3"), so this set cannot show whether a search
   finds one.

@@ -21,6 +21,8 @@ title = "Ogólne warunki ubezpieczenia Autocasco Allianz Online"
 url = "https://www.allianz.pl/content/dam/onemarketing/cee/azpl/dokumenty/allianzonline/owu-azo/AZO-AC-02-22.pdf"
 sha256 = "f2be9842b48f62d0e1c9fe2f8f38effc095892031342ca7eda6488380b705938"
 pages = 11
+# Only paragraph numbers, which answer nothing and take places in the results.
+skipped_table_pages = [2]
 
 [[document]]
 id = "pzu-auto"
@@ -39,6 +41,10 @@ title = "Ogólne warunki ubezpieczenia Auto Assistance Allianz Online"
 url = "https://www.allianz.pl/content/dam/onemarketing/cee/azpl/dokumenty/allianzonline/owu-azo/AZO-CA-02-22.pdf"
 sha256 = "daacd2cf4b59bdd4071b05bbf71f9a452cfbed30947ee59f05deae79b2f6a601"
 pages = 13
+# Page 2: only paragraph numbers. Pages 12-13: the limits of three variants under two names, moved by
+# one column. It gives "Standard" the 650 km tow that § 12 gives "Plus", and "Podstawowy" Europe, when
+# § 4 says Poland only. The same limits are right in § 10-12, which stay in.
+skipped_table_pages = [2, 12, 13]
 
 [[document]]
 id = "generali-assistance"
@@ -57,3 +63,5 @@ title = "Ogólne warunki ubezpieczenia Assistance Auto dla klientów indywidualn
 url = "https://www.uniqa.pl/dokumenty/3819_OWU_Assistance_kierowcow_indywidualnych.pdf"
 sha256 = "6b3569388524533fe61e9e3b624dc66836c79c42a368192bec9740ef4d18062a"
 pages = 18
+# Only paragraph numbers, which answer nothing and take places in the results.
+skipped_table_pages = [1]

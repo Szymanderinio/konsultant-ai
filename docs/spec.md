@@ -51,8 +51,8 @@ started are a draft: its first step turns them into commands. Progress is tracke
 - `data/sources.toml` lists 5–8 public OWU (OC, AC, assistance) with URL and SHA-256 (committed).
   `make corpus` downloads them to `data/raw/`, checks the hashes and converts them with Docling to
   JSON and Markdown in `data/converted/`; both folders are git-ignored (the documents are not ours).
-- `eval/golden.jsonl`: 90 items: 60 answerable questions in Polish, 15 answerable in English, 15 in
-  Polish that the OWU do not answer. Each answerable item has document, page, a verbatim quote and a
+- `eval/golden.jsonl`: 96 items: 66 answerable questions in Polish (6 of them about tables, added in
+  M3), 15 answerable in English, 15 in Polish that the OWU do not answer. Each answerable item has document, page, a verbatim quote and a
   reference answer; no chunk ids (every chunking strategy cuts differently).
 - `make test` checks the golden-set schema and counts (runs in CI). A test marked `corpus` checks that
   every quote occurs in its converted document; it runs locally after `make corpus`
@@ -68,16 +68,18 @@ started are a draft: its first step turns them into commands. Progress is tracke
 - Three chunkers (by size, by paragraph, by heading), chunks of at most 450 tokens with an overlap of
   90 (decision 0010). A chunk is a hit when it contains the whole quote; a quote that a chunker cuts
   is a miss. `uv run pytest -m corpus` checks that no chunk is over 450 tokens and that every quote is
-  whole in a chunk, except one (q019) when cutting by size.
+  whole in a chunk.
 - Models: `intfloat/multilingual-e5-large` (MIT; `query:` / `passage:` prefixes), `BAAI/bge-m3`
   (MIT), `Qwen/Qwen3-Embedding-0.6B` (Apache-2.0; instruction on the query only).
-- One script in the repo writes the 3 models × 3 chunkers table: recall@5, MRR and nDCG@5 on the 75
+- One script in the repo writes the 3 models × 3 chunkers table: recall@5, MRR and nDCG@5 on the 81
   answerable questions, searched within the insurer's scope (decision 0008), Polish and English apart.
 
 ### M3 Hybrid search and reranking
 
-- Sparse in three variants: BM25 on raw text, BM25 on spaCy `pl_core_news_lg` lemmas
-  (GPL-3.0: used offline for the experiment), sparse vectors from bge-m3.
+- Tables are in the chunks, every row with its column names (decision 0012); `uv run pytest -m corpus`
+  checks that each is under the sentence that announces it.
+- Sparse in three variants: BM25 on raw text, BM25 on spaCy `pl_core_news_sm` lemmas with "§ 13" as one
+  word (decision 0013; `make lemma-model`), sparse vectors from bge-m3.
 - Fusion: RRF and DBSF in Qdrant.
 - Rerank top-50 → top-5 with `BAAI/bge-reranker-v2-m3` and `Qwen/Qwen3-Reranker-0.6B`.
 - Output: dense → hybrid → + reranker: recall@5, MRR, p95 latency; questions about the OC statute and

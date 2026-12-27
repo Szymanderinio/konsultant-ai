@@ -106,3 +106,22 @@ def test_page_texts_put_each_text_item_on_its_page_in_order() -> None:
         2: "Szkoda parkingowa\nciąg dalszy",
         3: "ciąg dalszy",
     }
+
+
+def test_page_texts_have_the_table_rows_but_not_the_skipped_ones() -> None:
+    # A quote from a table is checked against its page; a skipped table must not confirm one.
+    def table(text: str, page: int) -> dict[str, object]:
+        cell = {
+            "text": text,
+            "column_header": False,
+            "row_section": False,
+            "start_col_offset_idx": 0,
+        }
+        return {"data": {"grid": [[cell]]}, "prov": [{"page_no": page}]}
+
+    doc: dict[str, object] = {
+        "texts": [{"text": "§ 9. Odszkodowanie", "prov": [{"page_no": 1}]}],
+        "tables": [table("do 3 lat: 25%", 1), table("Standard: 650 km", 2)],
+    }
+
+    assert page_texts(doc, skipped_table_pages=(2,)) == {1: "§ 9. Odszkodowanie\ndo 3 lat: 25%"}

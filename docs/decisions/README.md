@@ -18,3 +18,5 @@ misses one of the template's sections or this index.
 | [0009 Ranking metrics: our own, checked against scikit-learn](0009-ranking-metrics.md) | Accepted |
 | [0010 Chunking: at most 450 tokens, an overlap of 90, cut from Docling's JSON](0010-chunking.md) | Accepted |
 | [0011 Embedding models run with sentence-transformers, tokens counted with tokenizers](0011-running-embedding-models.md) | Accepted |
+| [0012 Tables are in the chunks, one line per row with its column names](0012-tables-in-chunks.md) | Accepted |
+| [0013 Polish word forms for BM25: spaCy, its model downloaded apart](0013-polish-word-forms.md) | Accepted |

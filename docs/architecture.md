@@ -11,8 +11,8 @@ The diagram of the target system, with what is built and what is planned, is in 
 |---|---|---|
 | `konsultant_ai.api` | The app factory, lifespan (clients open and close), routes, status codes | What "healthy" means |
 | `konsultant_ai.health` | The probes and the readiness runner: concurrency, deadlines, the report | HTTP |
-| `konsultant_ai.retrieval` | The three chunkers, the embedding models, vectors on disk, search by similarity (M2) | Whether the results are good: that is `evaluation` |
-| `konsultant_ai.corpus` | The source list, hash-checked downloads, Docling conversion in a subprocess, text per page, headings and paragraphs in reading order | Chunking and search |
+| `konsultant_ai.retrieval` | The three chunkers, the embedding models, vectors on disk, search by similarity (M2), the words of a text for BM25 (M3) | Whether the results are good: that is `evaluation` |
+| `konsultant_ai.corpus` | The source list, hash-checked downloads, Docling conversion in a subprocess, text per page; headings, paragraphs and table rows in reading order | Chunking and search |
 | `konsultant_ai.evaluation` | The golden set (M1), ranking metrics and the comparison table (M2), the judge (from M6) | How the search works |
 | `konsultant_ai.config` | Every setting and its default; secrets as `SecretStr`; reads `.env` when present | Where the deployment puts its secrets |
 
@@ -34,8 +34,9 @@ The diagram of the target system, with what is built and what is planned, is in 
 - A dependency check: a class with `name` and `async def check()` in `health/probes.py`, wired in the
   lifespan, with a unit test through the runner and an integration test against the real service.
 - A document: an entry in `data/sources.toml` with the fields of the others, then `make corpus`; the
-  files land in `data/raw/` and `data/converted/`, both git-ignored.
-- A test question: replace one in `eval/golden.jsonl`. The counts (60, 15, 15) are fixed by the spec
+  files land in `data/raw/` and `data/converted/`, both git-ignored. Read its tables next to the PDF: one
+  that would mislead goes to `skipped_table_pages` with the reason (decision 0012).
+- A test question: replace one in `eval/golden.jsonl`. The counts (66, 15, 15) are fixed by the spec
   and by `REQUIRED_COUNTS` in `evaluation/golden.py`, so adding one changes those first. `make test`
   checks its shape and `uv run pytest -m corpus` its quote.
 - A chunker: a function in `retrieval/chunking.py`, added to `CHUNKERS`. An embedding model: an

@@ -7,9 +7,10 @@ source under every answer, and otherwise hand the case to a human consultant wit
 summary. Every claim about quality, cost and latency will be a number from a script in this repo.
 
 > **Status:** M0–M2 are done: the service skeleton with its quality gates, a corpus of six public
-> documents, 90 test questions, and three embedding models compared on three ways of cutting the text.
-> The best pair has the answer in its first 5 chunks for 56 of 75 questions. It does not answer
-> customers yet: hybrid search and a reranker (M3) come next, then the answering service and the agent.
+> documents, 96 test questions, and three embedding models compared on three ways of cutting the text.
+> The best pair has the answer in its first 5 chunks for 62 of 81 questions. M3 is under way: tables are
+> in the chunks and the words for a keyword search are ready; hybrid search and a reranker come next. It
+> does not answer customers yet: that is M4 and M5.
 > Progress: [`docs/status.md`](docs/status.md).
 
 <table><tr>
@@ -26,8 +27,12 @@ Both are captured from the running system by [`tools/readme_media.py`](tools/rea
 ## In it today
 
 - **Retrieval measured before it is built into a service.** Six public documents, each refused if its
-  hash changed; 75 questions with the exact quote that answers them and 15 that nothing answers;
+  hash changed; 81 questions with the exact quote that answers them and 15 that nothing answers;
   `make compare` scores every model and chunker on them ([results](#embedding-models-and-chunking-m2)).
+- **Tables a search can use.** Each row is one line with its column names, placed under the sentence that
+  announces it. The six questions about tables went from no answer to the first place. One insurer's
+  table has its variant names moved by a column, which would have promised a 650 km tow to the wrong
+  customers; it is left out, with the reason ([decision 0012](docs/decisions/0012-tables-in-chunks.md)).
 - **Readiness that cannot hang.** Each dependency probe runs concurrently under its own deadline; a
   hanging or failing service gives 503 with its name and the exception type; the full reason goes to
   the server log with credentials masked (a driver error can carry a password). Liveness touches no
@@ -48,7 +53,7 @@ flowchart LR
     PDF[OWU PDFs] --> DOC[Docling] --> CH[3 chunkers] -.-> IDX[(index in Qdrant<br/>dense + sparse)]
   end
   CH --> CMP[make compare<br/>3 models x 3 chunkers]
-  GOLD[90 test questions] --> CMP
+  GOLD[96 test questions] --> CMP
   Q[customer question] -.-> G[guardrails<br/>PII · injection · safety] -.-> A[LangGraph agent]
   A -.-> R[hybrid search<br/>+ reranker] -.-> IDX
   A -.-> L[LiteLLM<br/>Claude · Bielik] -.-> ANS[answer with citation<br/>or hand-off]
@@ -64,8 +69,8 @@ flowchart LR
 |---|---|---|
 | `konsultant_ai.api` | FastAPI app, lifespan, routes | built |
 | `konsultant_ai.health` | Readiness: concurrent probes, a deadline each | built |
-| `konsultant_ai.corpus` | Source list, hash-checked downloads, Docling conversion | built |
-| `konsultant_ai.retrieval` | Chunkers, embedding models, vectors on disk | built; hybrid search and reranking in M3 |
+| `konsultant_ai.corpus` | Source list, hash-checked downloads, Docling conversion, text and tables in reading order | built |
+| `konsultant_ai.retrieval` | Chunkers, embedding models, vectors on disk, Polish word forms for BM25 | built; hybrid search and reranking in M3 |
 | `konsultant_ai.evaluation` | Test questions, ranking metrics, the comparison | built; LLM judge and CI regression gate in M6 |
 | Answering and agent (M4–M5) | SSE answers, LiteLLM, LangGraph, hand-off | planned |
 | Guardrails for customer messages (M7) | Presidio, injection and safety classifiers | planned |
@@ -80,7 +85,7 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 
 | Question | Milestone | Result |
 |---|---|---|
-| Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (56 and 54 of 75), table below |
+| Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (62 and 58 of 81), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | not measured yet |
 | Does the hand-off summary spare the consultant a question back to the customer? | M5 | not measured yet |
 | How often does it answer one of 15 questions the terms do not cover? The right answer is a hand-off. | M6 | not measured yet |
@@ -91,19 +96,19 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 
 <!-- make compare: start -->
 
-`make compare`, 2026-12-26:
+`make compare`, 2026-12-27:
 
 | Model | Cut | Chunks | recall@5 | MRR@5 | nDCG@5 | Polish | English | OC statute | AC, assistance | in the first 50 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| multilingual-e5-large | by size | 503 | 0.63 (47 of 75) | 0.47 | 0.51 | 37 of 60 | 10 of 15 | 5 of 15 | 42 of 60 | 65 of 75 |
-| multilingual-e5-large | by paragraph | 511 | 0.69 (52 of 75) | 0.48 | 0.54 | 41 of 60 | 11 of 15 | 7 of 15 | 45 of 60 | 73 of 75 |
-| multilingual-e5-large | by heading | 619 | 0.72 (54 of 75) | 0.51 | 0.57 | 43 of 60 | 11 of 15 | 5 of 15 | 49 of 60 | 74 of 75 |
-| bge-m3 | by size | 503 | 0.61 (46 of 75) | 0.44 | 0.48 | 38 of 60 | 8 of 15 | 5 of 15 | 41 of 60 | 70 of 75 |
-| bge-m3 | by paragraph | 511 | 0.65 (49 of 75) | 0.48 | 0.52 | 40 of 60 | 9 of 15 | 4 of 15 | 45 of 60 | 72 of 75 |
-| bge-m3 | by heading | 619 | 0.75 (56 of 75) | 0.55 | 0.60 | 44 of 60 | 12 of 15 | 5 of 15 | 51 of 60 | 72 of 75 |
-| Qwen3-Embedding-0.6B | by size | 503 | 0.53 (40 of 75) | 0.30 | 0.36 | 32 of 60 | 8 of 15 | 4 of 15 | 36 of 60 | 63 of 75 |
-| Qwen3-Embedding-0.6B | by paragraph | 511 | 0.57 (43 of 75) | 0.36 | 0.41 | 34 of 60 | 9 of 15 | 5 of 15 | 38 of 60 | 67 of 75 |
-| Qwen3-Embedding-0.6B | by heading | 619 | 0.59 (44 of 75) | 0.37 | 0.42 | 34 of 60 | 10 of 15 | 4 of 15 | 40 of 60 | 71 of 75 |
+| multilingual-e5-large | by size | 507 | 0.65 (53 of 81) | 0.48 | 0.52 | 42 of 66 | 11 of 15 | 5 of 15 | 48 of 66 | 73 of 81 |
+| multilingual-e5-large | by paragraph | 515 | 0.69 (56 of 81) | 0.50 | 0.55 | 45 of 66 | 11 of 15 | 7 of 15 | 49 of 66 | 79 of 81 |
+| multilingual-e5-large | by heading | 623 | 0.72 (58 of 81) | 0.52 | 0.57 | 47 of 66 | 11 of 15 | 5 of 15 | 53 of 66 | 79 of 81 |
+| bge-m3 | by size | 507 | 0.64 (52 of 81) | 0.47 | 0.51 | 43 of 66 | 9 of 15 | 5 of 15 | 47 of 66 | 76 of 81 |
+| bge-m3 | by paragraph | 515 | 0.67 (54 of 81) | 0.50 | 0.54 | 45 of 66 | 9 of 15 | 4 of 15 | 50 of 66 | 77 of 81 |
+| bge-m3 | by heading | 623 | 0.77 (62 of 81) | 0.57 | 0.62 | 50 of 66 | 12 of 15 | 5 of 15 | 57 of 66 | 78 of 81 |
+| Qwen3-Embedding-0.6B | by size | 507 | 0.56 (45 of 81) | 0.33 | 0.39 | 38 of 66 | 7 of 15 | 4 of 15 | 41 of 66 | 72 of 81 |
+| Qwen3-Embedding-0.6B | by paragraph | 515 | 0.59 (48 of 81) | 0.37 | 0.43 | 39 of 66 | 9 of 15 | 5 of 15 | 43 of 66 | 73 of 81 |
+| Qwen3-Embedding-0.6B | by heading | 623 | 0.60 (49 of 81) | 0.38 | 0.43 | 39 of 66 | 10 of 15 | 4 of 15 | 45 of 66 | 77 of 81 |
 
 <!-- make compare: end -->
 
@@ -112,20 +117,21 @@ searched in the documents of the customer's insurer and in the OC statute; the 1
 statute name no insurer, so they search all six documents. A chunk has at most 450 tokens and repeats up to
 90 of the previous one ([decision 0010](docs/decisions/0010-chunking.md)). A difference of one or two
 questions is a tie, and no questions are held out: the table compares variants, it does not promise
-the same accuracy on new questions.
+the same accuracy on new questions. The two best models are a tie too: only `bge-m3` finds 10 answers and
+only `multilingual-e5-large` 6, which happens by chance with p = 0.45 (sign test).
 
-What it says about the next step (M3), for `bge-m3` cut by heading: it finds 51 of 60 answers in the
-insurers' terms and only 5 of 15 in the statute, and 72 of 75 are in the first 50 chunks, which is
+What it says about the next step (M3), for `bge-m3` cut by heading: it finds 57 of 66 answers in the
+insurers' terms and only 5 of 15 in the statute, and 78 of 81 are in the first 50 chunks, which is
 the most a reranker of 50 candidates can reach.
 
 ## How it is kept correct
 
-| Net | What it pins | Tests (2026-12-26) |
+| Net | What it pins | Tests (2026-12-27) |
 |---|---|---|
-| Unit | readiness: deadlines, cancellation, no error text leaks; downloads refused on a changed hash; chunkers: size limit, overlap, no lost word; the rules of the test questions; ranking metrics by hand and against scikit-learn; the whole comparison on three tiny documents; the drafting script spends only when told, and on the right request | 143 |
+| Unit | readiness: deadlines, cancellation, no error text leaks; downloads refused on a changed hash; chunkers: size limit, overlap, no lost word; tables: column names, merged cells, their place in the text; Polish word forms; the rules of the test questions; ranking metrics by hand and against scikit-learn; the whole comparison on three tiny documents; the drafting script spends only when told, and on the right request | 164 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 282 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop | 5 |
-| Corpus | on the real documents, locally: every quote on its page and whole in a chunk, no chunk over 450 tokens | 4 |
+| Corpus | on the real documents, locally: every quote on its page and whole in a chunk, no chunk over 450 tokens, every table under the sentence that announces it, the real Polish model | 10 |
 
 Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`;
 `make docs-check` fails when a number here differs from that count.
@@ -164,8 +170,8 @@ the hook and the deny rules are Claude Code features, active in a session starte
 
 Python 3.14 · FastAPI · Pydantic 2 · httpx · redis-py · psycopg 3 · uv · ruff · basedpyright ·
 import-linter · pytest · scikit-learn (to check the metrics) — Docling · sentence-transformers ·
-tokenizers — Qdrant 1.20.2 · Redis 8.12.2 · Postgres 18.7 in Docker Compose · GitHub Actions.
-Planned: spaCy, LangGraph, LiteLLM, Langfuse, Presidio, vLLM.
+tokenizers · spaCy — Qdrant 1.20.2 · Redis 8.12.2 · Postgres 18.7 in Docker Compose · GitHub Actions.
+Planned: LangGraph, LiteLLM, Langfuse, Presidio, vLLM.
 
 ## Run it
 
@@ -186,7 +192,8 @@ make test-integration   # against the running services
 ```sh
 make corpus             # download the six documents and convert them with Docling
 make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
-uv run pytest -m corpus # every quote is on its page and whole in a chunk
+make lemma-model        # the Polish spaCy model, 27 MB, GPL-3.0 (see License)
+uv run --group lemmas pytest -m corpus # quotes, chunks, tables and word forms, for real
 ```
 
 Copy `.env.example` to `.env` for API keys; it says which milestone needs which key.
@@ -207,4 +214,6 @@ questions quote the short passages that answer them. Customer data in tests is s
 ## License
 
 The code is MIT-licensed ([`LICENSE`](LICENSE)). The policy documents it reads are not part of
-the repository and keep their own terms (see Data above).
+the repository and keep their own terms (see Data above). The Polish spaCy model is GPL-3.0: it is not
+in the repository, `make lemma-model` downloads it from its publisher together with its license
+([decision 0013](docs/decisions/0013-polish-word-forms.md)).

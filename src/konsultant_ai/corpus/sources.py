@@ -20,6 +20,8 @@ class Source(BaseModel):
     url: str = Field(pattern=r"^https://")
     sha256: str
     pages: int = Field(gt=0)
+    # Tables that would mislead the search or the answer; the reason is in the file (decision 0012).
+    skipped_table_pages: tuple[int, ...] = ()
 
     @field_validator("sha256")
     @classmethod

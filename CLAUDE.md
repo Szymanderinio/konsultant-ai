@@ -57,17 +57,17 @@ Where things are, one place each:
 src/konsultant_ai/
   api/        FastAPI transport: app factory, lifespan, routes, status codes
   health/     dependency probes and the readiness runner
-  corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`), text blocks
-  retrieval/  chunkers, embedding models, vectors on disk (M2); hybrid search and reranker (M3)
+  corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`), text and tables
+  retrieval/  chunkers, embedding models, vectors (M2); words for BM25, hybrid search, reranker (M3)
   evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the judge (M6)
   config.py   Settings from the environment and `.env` (read when present in the working dir)
 tests/
   unit/         fast, no services
   integration/  against compose.yaml (`-m integration`)
   repo_tools/   the guardrails in tools/
-  corpus/       quotes and chunks against the converted documents (`-m corpus`, after `make corpus`)
-eval/         golden.jsonl (90 questions) and how it was made
-data/         sources.toml (URLs and SHA-256, committed); raw/ and converted/ are git-ignored
+  corpus/       quotes, chunks and tables of the converted documents (`-m corpus`, after `make corpus`)
+eval/         golden.jsonl (96 questions) and how it was made
+data/         sources.toml (URLs and SHA-256, committed); raw/, converted/, cache/, models/ are git-ignored
 tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, readme_media.py
 docs/         spec, status, architecture, decisions/, testing, contributing, lessons, audits/
 ```
@@ -78,7 +78,7 @@ Imports go down only; import-linter checks the layers (`docs/architecture.md`).
 
 - `make install` (uv sync + git hooks) · `make up` / `make down` (Qdrant, Redis, Postgres)
 - `make ci`: lint (ruff, format, basedpyright, import-linter), docs check, audit clock, tests
-- `make corpus` · `make compare` (3 models x 3 chunkers, writes the README table)
+- `make corpus` · `make lemma-model` · `make compare` (3 models x 3 chunkers, writes the README table)
 - `make test` (no services) · `make test-integration` (starts the services) · `make dev` (API :8000)
 
 ## Skills

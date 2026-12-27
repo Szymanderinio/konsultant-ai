@@ -3,7 +3,8 @@
 ## Status
 
 Accepted (2026-12-26, reviewed with the owner). To be measured again in M3, when hybrid search and a
-reranker change which chunks reach the first 5.
+reranker change which chunks reach the first 5. Tables: changed by
+[0012](0012-tables-in-chunks.md), so the counts below are from before it.
 
 ## Context
 
