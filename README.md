@@ -29,7 +29,7 @@ Both are captured from the running system by [`tools/readme_media.py`](tools/rea
   `make compare` scores every model and chunker on them ([results](#embedding-models-and-chunking-m2)).
 - **Tables a search can use.** Each row is one line with its column names, placed under the sentence that
   announces it. With `bge-m3` cut by heading, all six questions about tables have their answer in the
-  first place; before, no chunk held it. One insurer's table has its variant names moved by a column, which would have promised a 650 km tow to the wrong
+  first 5 chunks, five of them in the first one; before, no chunk held it. One insurer's table has its variant names moved by a column, which would have promised a 650 km tow to the wrong
   customers; it is left out, with the reason ([decision 0012](docs/decisions/0012-tables-in-chunks.md)).
 - **Readiness that cannot hang.** Each dependency probe runs concurrently under its own deadline; a
   hanging or failing service gives 503 with its name and `timeout` or the exception type; the full reason goes to
