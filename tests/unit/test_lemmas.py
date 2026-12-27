@@ -20,7 +20,7 @@ from konsultant_ai.retrieval.lemmas import (
     search_words,
 )
 
-FORMS = {"kluczyków": "kluczyk", "kluczyki": "kluczyk", "umowie": "umowa"}
+FORMS = {"umowy": "umowa", "umowie": "umowa"}  # what the real model gives (tests/corpus)
 
 
 def lemmatize(texts: list[str]) -> list[list[str]]:
@@ -29,13 +29,13 @@ def lemmatize(texts: list[str]) -> list[list[str]]:
 
 def test_upper_case_punctuation_and_line_breaks_do_not_make_other_words() -> None:
     # spaCy leaves "SZKODY" as it is and turns "szkody" into "szkoda": headings are in upper case.
-    assert search_words(["KLUCZYKI\n, umowie"], lemmatize) == [["kluczyk", "umowa"]]
+    assert search_words(["UMOWY\n, umowie"], lemmatize) == [["umowa", "umowa"]]
 
 
 def test_two_forms_of_a_word_become_the_same_word() -> None:
-    assert search_words(["zgubione kluczyki", "brak kluczyków"], lemmatize) == [
-        ["zgubione", "kluczyk"],
-        ["brak", "kluczyk"],
+    assert search_words(["koniec umowy", "w umowie"], lemmatize) == [
+        ["koniec", "umowa"],
+        ["w", "umowa"],
     ]
 
 
@@ -147,7 +147,7 @@ def test_spacy_loads_the_downloaded_folder_without_the_parts_that_only_cost_time
 
     class Pipeline:
         def pipe(self, texts: list[str]) -> list[list[SimpleNamespace]]:
-            return [[SimpleNamespace(lemma_="kluczyk")] for _ in texts]
+            return [[SimpleNamespace(lemma_="umowa")] for _ in texts]
 
     def load(path: Path, *, disable: list[str]) -> Pipeline:
         loaded.append((path, disable))
@@ -161,5 +161,5 @@ def test_spacy_loads_the_downloaded_folder_without_the_parts_that_only_cost_time
 
     lemmatize_texts = lemmatizer(tmp_path)
 
-    assert lemmatize_texts(["Kluczyki.", "Kluczyk"]) == [["kluczyk"], ["kluczyk"]]
+    assert lemmatize_texts(["umowy", "umowie"]) == [["umowa"], ["umowa"]]
     assert loaded == [(tmp_path / MODEL_FOLDER, ["parser", "ner"])]

@@ -76,11 +76,11 @@ def _place(table: dict[str, object], texts: list[dict[str, object]]) -> int:
     Docling's own order puts a table after the whole list it interrupts, so the percentages of one
     point would be read as those of another.
     """
-    page, box = page_of(table), _box(table)
+    page = page_of(table)
     above = [
-        (_box(text)["b"], index)
+        (_top(text), index)
         for index, text in enumerate(texts)
-        if page_of(text) == page and _box(text)["b"] >= box["t"] and _share_a_column(text, table)
+        if page_of(text) == page and _top(text) > _top(table) and _share_a_column(text, table)
     ]
     if above:
         return min(above)[1] + 1

@@ -158,7 +158,7 @@ def test_a_table_is_placed_by_the_nearest_text_above_it_on_its_page() -> None:
         "texts": [
             placed("inna strona", at(1, 20, 200, 520, 500)),
             placed("wyżej", at(2, 20, 200, 700, 690)),
-            placed("zapowiedź:", at(2, 20, 200, 600, 500)),  # its bottom touches the table
+            placed("zapowiedź:", at(2, 20, 200, 600, 499)),  # its box ends inside the table
             placed("uwaga w tabeli", at(2, 20, 200, 480, 470)),
             placed("niżej", at(2, 20, 200, 300, 290)),
         ],
