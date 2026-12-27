@@ -7,7 +7,7 @@ answer, and the customer's `insurer`: retrieval searches that insurer's document
 (decision [0008](../docs/decisions/0008-golden-set-drafting.md)). A question without an insurer, like
 the 15 about the statute, searches all six documents.
 
-`make test` checks the counts, ids, pages and insurer scope; `uv run pytest -m corpus`, after
+`make test` checks the counts, ids, pages and insurer scope; `make test-corpus`, after
 `make corpus`, checks that every quote is on its page.
 
 ## How it was made (2026-12-22)
@@ -34,7 +34,9 @@ The drafting model read the text of the pages without the tables, so no question
 q091–q096 were written by the Claude Code session that put the tables into the chunks (decision
 [0012](../docs/decisions/0012-tables-in-chunks.md)), each about a fact that is only in a table, and
 checked against the page of the PDF. A quote from a table is its row as the chunks have it, with the
-column names. No second agent and no person has reviewed them yet.
+column names. On 2026-12-28 an agent that had not written them read them against the PDFs: the questions
+and quotes stood, four answers (q092, q094, q095, q096) lacked a condition from another paragraph and
+were completed.
 
 ## Limits
 
@@ -44,6 +46,9 @@ column names. No second agent and no person has reviewed them yet.
   finds one.
 - The set reflects what the drafting model found worth asking; the reviews checked each item, not
   that every clause of every document is covered.
-- Two reference answers use a fact from a neighbouring page that the one-page quote cannot hold:
-  q002 (the policy does not renew if the premium is unpaid, statute p. 12) and q040 (a local tow is
-  refunded on a motorway, PZU p. 16).
+- Six reference answers use a fact from a page that the one-page quote cannot hold:
+  q002 (the policy does not renew if the premium is unpaid, statute p. 12), q040 (a local tow is
+  refunded on a motorway, PZU p. 16), q092 (the hourly rate, Allianz AC p. 9), q094 (twice in the policy
+  period, Generali p. 9), q095 and q096 (the conditions and what is not paid, Generali p. 11).
+- A hit means the quote was found, not that the chunk says whom it is for: only 3 of the 35 chunks of
+  Allianz assistance § 10–12 name their variant (q048).

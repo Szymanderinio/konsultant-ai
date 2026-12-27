@@ -5,12 +5,17 @@ They come from Docling's JSON, not from its Markdown: the Markdown puts the numb
 """
 
 import json
+import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
 from konsultant_ai.corpus.sources import Source
 from konsultant_ai.corpus.tables import table_rows
+
+# A soft hyphen cuts a word in two, the bell character is the bullet of a list item (both PZU).
+INVISIBLE = re.compile("\xad ?|\x07")
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,11 +30,11 @@ def blocks_of(
     docling_doc: dict[str, object], skipped_table_pages: tuple[int, ...] = ()
 ) -> list[Block]:
     """The text of the pages, without what repeats on every page: headers, footers, page numbers."""
-    texts = [
+    texts = _down_the_page(
         item
         for item in cast(list[dict[str, object]], docling_doc.get("texts", []))
         if item["content_layer"] == "body" and not _is_page_number(item)
-    ]
+    )
     rows_before: dict[int, list[Block]] = {}
     for table in cast(list[dict[str, object]], docling_doc.get("tables", [])):
         if page_of(table) not in skipped_table_pages:
@@ -38,13 +43,31 @@ def blocks_of(
     blocks: list[Block] = []
     for index, item in enumerate(texts):
         blocks += rows_before.get(index, [])
-        text = cast(str, item["text"])
+        text = INVISIBLE.sub("", cast(str, item["text"]))
         blocks.append(Block(text=text, is_heading=item["label"] == "section_header"))
     return blocks + rows_before.get(len(texts), [])
 
 
 def page_of(item: dict[str, object]) -> int:
     return cast(int, cast(list[dict[str, object]], item["prov"])[0]["page_no"])
+
+
+def _down_the_page(texts: Iterable[dict[str, object]]) -> list[dict[str, object]]:
+    """Docling's order, but never back up a column: a text goes before the lower ones it came after.
+
+    Docling puts nine headings of the Generali terms in the wrong place, mostly chapter numbers, so
+    the rules of one chapter had the number of another.
+    """
+    ordered: list[dict[str, object]] = []
+    for text in texts:
+        place = len(ordered)
+        for index in range(len(ordered) - 1, -1, -1):
+            if page_of(ordered[index]) != page_of(text):
+                break
+            if _share_a_column(ordered[index], text) and _top(ordered[index]) < _top(text):
+                place = index
+        ordered.insert(place, text)
+    return ordered
 
 
 def _place(table: dict[str, object], texts: list[dict[str, object]]) -> int:
@@ -57,14 +80,19 @@ def _place(table: dict[str, object], texts: list[dict[str, object]]) -> int:
     above = [
         (_box(text)["b"], index)
         for index, text in enumerate(texts)
-        if page_of(text) == page
-        and _box(text)["b"] >= box["t"]
-        and _box(text)["l"] < box["r"]
-        and _box(text)["r"] > box["l"]
+        if page_of(text) == page and _box(text)["b"] >= box["t"] and _share_a_column(text, table)
     ]
     if above:
         return min(above)[1] + 1
     return sum(page_of(text) < page for text in texts)
+
+
+def _share_a_column(one: dict[str, object], other: dict[str, object]) -> bool:
+    return _box(one)["l"] < _box(other)["r"] and _box(other)["l"] < _box(one)["r"]
+
+
+def _top(item: dict[str, object]) -> float:
+    return _box(item)["t"]
 
 
 def _box(item: dict[str, object]) -> dict[str, float]:

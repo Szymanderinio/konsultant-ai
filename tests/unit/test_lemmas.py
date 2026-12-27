@@ -27,6 +27,11 @@ def lemmatize(texts: list[str]) -> list[list[str]]:
     return [[FORMS.get(word, word) for word in text.split()] for text in texts]
 
 
+def test_upper_case_punctuation_and_line_breaks_do_not_make_other_words() -> None:
+    # spaCy leaves "SZKODY" as it is and turns "szkody" into "szkoda": headings are in upper case.
+    assert search_words(["KLUCZYKI\n, umowie"], lemmatize) == [["kluczyk", "umowa"]]
+
+
 def test_two_forms_of_a_word_become_the_same_word() -> None:
     assert search_words(["zgubione kluczyki", "brak kluczyków"], lemmatize) == [
         ["zgubione", "kluczyk"],
@@ -36,7 +41,13 @@ def test_two_forms_of_a_word_become_the_same_word() -> None:
 
 @pytest.mark.parametrize(
     ("text", "reference"),
-    [("§ 13", "§13"), ("§13", "§13"), ("art. 33", "art33"), ("Art. 14a", "art14a")],
+    [
+        ("§ 13", "§13"),
+        ("§13", "§13"),
+        ("§ 13A", "§13a"),
+        ("art. 33", "art33"),
+        ("Art. 14a", "art14a"),
+    ],
 )
 def test_a_paragraph_and_its_number_are_one_word(text: str, reference: str) -> None:
     # With "13" alone every "13 dni" and "ust. 13" is a hit too.
@@ -44,7 +55,7 @@ def test_a_paragraph_and_its_number_are_one_word(text: str, reference: str) -> N
 
 
 def test_other_numbers_and_words_ending_in_art_are_not_references() -> None:
-    (words,) = search_words(["start 13 dni po ust. 4"], lemmatize)
+    (words,) = search_words(["start. 13 dni po ust. 4"], lemmatize)
 
     assert words == ["start", "13", "dni", "po", "ust", "4"]
 
@@ -59,10 +70,10 @@ def wheel() -> bytes:
     return packed.getvalue()
 
 
-def serving(body: bytes) -> httpx.Client:
+def serving(body: bytes, status: int = 200) -> httpx.Client:
     def handler(request: httpx.Request) -> httpx.Response:
         assert str(request.url) == MODEL_URL
-        return httpx.Response(200, content=body)
+        return httpx.Response(status, content=body)
 
     return httpx.Client(transport=httpx.MockTransport(handler))
 
@@ -72,11 +83,48 @@ def test_the_model_is_unpacked_with_its_license(
 ) -> None:
     monkeypatch.setattr(module, "MODEL_SHA256", hashlib.sha256(wheel()).hexdigest())
 
-    folder = download(tmp_path, serving(wheel()))
+    models = tmp_path / "data" / "models"  # a fresh clone has neither folder
 
-    assert folder == tmp_path / MODEL_FOLDER
+    folder = download(models, serving(wheel()))
+
+    assert folder == models / MODEL_FOLDER
     assert sorted(path.name for path in folder.iterdir()) == ["LICENSE", "meta.json"]
-    assert [path.name for path in tmp_path.iterdir()] == [MODEL_FOLDER]
+    assert [path.name for path in models.iterdir()] == [MODEL_FOLDER]
+
+
+def test_an_interrupted_download_does_not_look_like_a_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(module, "MODEL_SHA256", hashlib.sha256(wheel()).hexdigest())
+
+    def interrupted(*_: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(Path, "rename", interrupted)
+
+    with pytest.raises(KeyboardInterrupt):
+        download(tmp_path, serving(wheel()))
+
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_failed_download_says_what_the_server_answered(tmp_path: Path) -> None:
+    with pytest.raises(httpx.HTTPStatusError, match="503"):
+        download(tmp_path, serving(b"busy", status=503))
+
+
+def test_a_model_that_is_there_is_not_downloaded_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / MODEL_FOLDER).mkdir()
+    monkeypatch.setattr(module, "MODELS", tmp_path)
+
+    def no_download(*_: object) -> None:
+        raise AssertionError("downloaded again")
+
+    monkeypatch.setattr(module, "download", no_download)
+
+    assert module.main() == 0
 
 
 def test_a_changed_model_is_refused_and_nothing_is_written(tmp_path: Path) -> None:
@@ -97,13 +145,9 @@ def test_spacy_loads_the_downloaded_folder_without_the_parts_that_only_cost_time
     (tmp_path / MODEL_FOLDER).mkdir()
     loaded: list[tuple[Path, list[str]]] = []
 
-    def token(lemma: str, *, punct: bool = False, space: bool = False) -> SimpleNamespace:
-        return SimpleNamespace(lemma_=lemma, is_punct=punct, is_space=space)
-
     class Pipeline:
         def pipe(self, texts: list[str]) -> list[list[SimpleNamespace]]:
-            ending = [token(".", punct=True), token("\n", space=True)]
-            return [[token("Kluczyk"), *ending] for _ in texts]
+            return [[SimpleNamespace(lemma_="kluczyk")] for _ in texts]
 
     def load(path: Path, *, disable: list[str]) -> Pipeline:
         loaded.append((path, disable))

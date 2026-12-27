@@ -6,11 +6,9 @@ plain sentences, **only from** the insurer's public general terms of insurance (
 source under every answer, and otherwise hand the case to a human consultant with a structured
 summary. Every claim about quality, cost and latency will be a number from a script in this repo.
 
-> **Status:** M0–M2 are done: the service skeleton with its quality gates, a corpus of six public
-> documents, 96 test questions, and three embedding models compared on three ways of cutting the text.
-> The best pair has the answer in its first 5 chunks for 62 of 81 questions. M3 is under way: tables are
-> in the chunks and the words for a keyword search are ready; hybrid search and a reranker come next. It
-> does not answer customers yet: that is M4 and M5.
+> **Status:** the search is built and measured; it does not answer customers yet (M4 and M5).
+> The best of nine variants has the answer in its first 5 chunks for 62 of 81 test questions. M0–M2 are
+> done, M3 is under way: hybrid search and a reranker come next.
 > Progress: [`docs/status.md`](docs/status.md).
 
 <table><tr>
@@ -30,11 +28,11 @@ Both are captured from the running system by [`tools/readme_media.py`](tools/rea
   hash changed; 81 questions with the exact quote that answers them and 15 that nothing answers;
   `make compare` scores every model and chunker on them ([results](#embedding-models-and-chunking-m2)).
 - **Tables a search can use.** Each row is one line with its column names, placed under the sentence that
-  announces it. The six questions about tables went from no answer to the first place. One insurer's
-  table has its variant names moved by a column, which would have promised a 650 km tow to the wrong
+  announces it. With `bge-m3` cut by heading, all six questions about tables have their answer in the
+  first place; before, no chunk held it. One insurer's table has its variant names moved by a column, which would have promised a 650 km tow to the wrong
   customers; it is left out, with the reason ([decision 0012](docs/decisions/0012-tables-in-chunks.md)).
 - **Readiness that cannot hang.** Each dependency probe runs concurrently under its own deadline; a
-  hanging or failing service gives 503 with its name and the exception type; the full reason goes to
+  hanging or failing service gives 503 with its name and `timeout` or the exception type; the full reason goes to
   the server log with credentials masked (a driver error can carry a password). Liveness touches no
   dependency.
 - **Quality gates in one command.** `make ci`: lint, types with warnings as errors, layer contracts,
@@ -96,19 +94,19 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 
 <!-- make compare: start -->
 
-`make compare`, 2026-12-27:
+`make compare`, 2026-12-28:
 
 | Model | Cut | Chunks | recall@5 | MRR@5 | nDCG@5 | Polish | English | OC statute | AC, assistance | in the first 50 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| multilingual-e5-large | by size | 507 | 0.65 (53 of 81) | 0.48 | 0.52 | 42 of 66 | 11 of 15 | 5 of 15 | 48 of 66 | 73 of 81 |
-| multilingual-e5-large | by paragraph | 515 | 0.69 (56 of 81) | 0.50 | 0.55 | 45 of 66 | 11 of 15 | 7 of 15 | 49 of 66 | 79 of 81 |
-| multilingual-e5-large | by heading | 623 | 0.72 (58 of 81) | 0.52 | 0.57 | 47 of 66 | 11 of 15 | 5 of 15 | 53 of 66 | 79 of 81 |
-| bge-m3 | by size | 507 | 0.64 (52 of 81) | 0.47 | 0.51 | 43 of 66 | 9 of 15 | 5 of 15 | 47 of 66 | 76 of 81 |
-| bge-m3 | by paragraph | 515 | 0.67 (54 of 81) | 0.50 | 0.54 | 45 of 66 | 9 of 15 | 4 of 15 | 50 of 66 | 77 of 81 |
-| bge-m3 | by heading | 623 | 0.77 (62 of 81) | 0.57 | 0.62 | 50 of 66 | 12 of 15 | 5 of 15 | 57 of 66 | 78 of 81 |
-| Qwen3-Embedding-0.6B | by size | 507 | 0.56 (45 of 81) | 0.33 | 0.39 | 38 of 66 | 7 of 15 | 4 of 15 | 41 of 66 | 72 of 81 |
-| Qwen3-Embedding-0.6B | by paragraph | 515 | 0.59 (48 of 81) | 0.37 | 0.43 | 39 of 66 | 9 of 15 | 5 of 15 | 43 of 66 | 73 of 81 |
-| Qwen3-Embedding-0.6B | by heading | 623 | 0.60 (49 of 81) | 0.38 | 0.43 | 39 of 66 | 10 of 15 | 4 of 15 | 45 of 66 | 77 of 81 |
+| multilingual-e5-large | by size | 507 | 0.64 (52 of 81) | 0.47 | 0.52 | 41 of 66 | 11 of 15 | 5 of 15 | 47 of 66 | 73 of 81 |
+| multilingual-e5-large | by paragraph | 515 | 0.72 (58 of 81) | 0.51 | 0.56 | 47 of 66 | 11 of 15 | 7 of 15 | 51 of 66 | 79 of 81 |
+| multilingual-e5-large | by heading | 624 | 0.72 (58 of 81) | 0.52 | 0.57 | 47 of 66 | 11 of 15 | 5 of 15 | 53 of 66 | 79 of 81 |
+| bge-m3 | by size | 507 | 0.65 (53 of 81) | 0.47 | 0.52 | 43 of 66 | 10 of 15 | 5 of 15 | 48 of 66 | 77 of 81 |
+| bge-m3 | by paragraph | 515 | 0.68 (55 of 81) | 0.50 | 0.55 | 46 of 66 | 9 of 15 | 4 of 15 | 51 of 66 | 77 of 81 |
+| bge-m3 | by heading | 624 | 0.77 (62 of 81) | 0.58 | 0.62 | 50 of 66 | 12 of 15 | 5 of 15 | 57 of 66 | 78 of 81 |
+| Qwen3-Embedding-0.6B | by size | 507 | 0.57 (46 of 81) | 0.34 | 0.40 | 38 of 66 | 8 of 15 | 4 of 15 | 42 of 66 | 72 of 81 |
+| Qwen3-Embedding-0.6B | by paragraph | 515 | 0.56 (45 of 81) | 0.37 | 0.42 | 37 of 66 | 8 of 15 | 4 of 15 | 41 of 66 | 74 of 81 |
+| Qwen3-Embedding-0.6B | by heading | 624 | 0.59 (48 of 81) | 0.38 | 0.43 | 39 of 66 | 9 of 15 | 4 of 15 | 44 of 66 | 77 of 81 |
 
 <!-- make compare: end -->
 
@@ -117,8 +115,8 @@ searched in the documents of the customer's insurer and in the OC statute; the 1
 statute name no insurer, so they search all six documents. A chunk has at most 450 tokens and repeats up to
 90 of the previous one ([decision 0010](docs/decisions/0010-chunking.md)). A difference of one or two
 questions is a tie, and no questions are held out: the table compares variants, it does not promise
-the same accuracy on new questions. The two best models are a tie too: only `bge-m3` finds 10 answers and
-only `multilingual-e5-large` 6, which happens by chance with p = 0.45 (sign test).
+the same accuracy on new questions. The two best models are a tie too: `bge-m3` alone finds
+10 answers and `multilingual-e5-large` alone 6, a split that chance gives often (sign test, p = 0.45).
 
 What it says about the next step (M3), for `bge-m3` cut by heading: it finds 57 of 66 answers in the
 insurers' terms and only 5 of 15 in the statute, and 78 of 81 are in the first 50 chunks, which is
@@ -126,12 +124,12 @@ the most a reranker of 50 candidates can reach.
 
 ## How it is kept correct
 
-| Net | What it pins | Tests (2026-12-27) |
+| Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness: deadlines, cancellation, no error text leaks; downloads refused on a changed hash; chunkers: size limit, overlap, no lost word; tables: column names, merged cells, their place in the text; Polish word forms; the rules of the test questions; ranking metrics by hand and against scikit-learn; the whole comparison on three tiny documents; the drafting script spends only when told, and on the right request | 164 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, the whole comparison on three tiny documents, the paid drafting request | 189 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 282 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop | 5 |
-| Corpus | on the real documents, locally: every quote on its page and whole in a chunk, no chunk over 450 tokens, every table under the sentence that announces it, the real Polish model | 10 |
+| Corpus | on the real documents, locally: every quote on its page and whole in a chunk, no chunk over 450 tokens, chapters in order, every table under the sentence that announces it, the real Polish model | 17 |
 
 Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`;
 `make docs-check` fails when a number here differs from that count.
@@ -192,8 +190,8 @@ make test-integration   # against the running services
 ```sh
 make corpus             # download the six documents and convert them with Docling
 make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
-make lemma-model        # the Polish spaCy model, 27 MB, GPL-3.0 (see License)
-uv run --group lemmas pytest -m corpus # quotes, chunks, tables and word forms, for real
+make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
+                        # Polish spaCy model, 27 MB, GPL-3.0 (see License)
 ```
 
 Copy `.env.example` to `.env` for API keys; it says which milestone needs which key.

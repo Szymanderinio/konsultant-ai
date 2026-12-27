@@ -1,9 +1,10 @@
 """The words of a text for BM25: dictionary forms, and a paragraph with its number as one word.
 
-BM25 compares words letter by letter, so "kluczyków" in a question would not find "kluczyk" in the
-terms. spaCy gives the dictionary form. Its Polish model is GPL-3.0 and this project is MIT, so the
-model is neither in the repository nor in an image: `make lemma-model` downloads it to data/models/,
-with its license, and refuses a changed file (decision 0013).
+BM25 compares words letter by letter, so "umowie" in a question would not find "umowa" in the terms.
+spaCy gives the dictionary form; it is a model and errs on rare words ("kluczyków" becomes
+"kluczyek"). Its Polish model is GPL-3.0 and this project is MIT, so the model is neither in the
+repository nor in an image: `make lemma-model` downloads it to data/models/, with its license, and
+refuses a changed file (decision 0013).
 """
 
 import hashlib
@@ -40,10 +41,14 @@ class ModelHashError(Exception):
 
 
 def search_words(texts: list[str], lemmatize: Lemmatize) -> list[list[str]]:
-    """The words of each text. "§ 13" also gives "§13": 13 alone is in "13 dni" and "ust. 13"."""
+    """The words of each text. "§ 13" also gives "§13": 13 alone is in "13 dni" and "ust. 13".
+
+    Lower case comes first: spaCy leaves the "SZKODY" of a heading as it is.
+    """
+    lemmatized = lemmatize([text.lower() for text in texts])
     return [
         re.findall(r"\w+", " ".join(lemmas).lower()) + _references(text)
-        for text, lemmas in zip(texts, lemmatize(texts), strict=True)
+        for text, lemmas in zip(texts, lemmatized, strict=True)
     ]
 
 
@@ -56,8 +61,6 @@ def _references(text: str) -> list[str]:
 
 class _Token(Protocol):
     lemma_: str
-    is_punct: bool
-    is_space: bool
 
 
 class _Pipeline(Protocol):
@@ -77,10 +80,7 @@ def lemmatizer(models: Path = MODELS) -> Lemmatize:
     pipeline = library.load(folder, disable=["parser", "ner"])
 
     def lemmatize(texts: list[str]) -> list[list[str]]:
-        return [
-            [t.lemma_.lower() for t in doc if not t.is_punct and not t.is_space]
-            for doc in pipeline.pipe(texts)
-        ]
+        return [[token.lemma_ for token in doc] for doc in pipeline.pipe(texts)]
 
     return lemmatize
 

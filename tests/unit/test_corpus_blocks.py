@@ -19,12 +19,17 @@ PZU = Source(
 )
 
 
+def at(page: int, left: int, right: int, top: int, bottom: int) -> list[dict[str, object]]:
+    """A place on a page. Docling measures from the bottom of the page, so the top is larger."""
+    return [{"page_no": page, "bbox": {"l": left, "r": right, "t": top, "b": bottom}}]
+
+
 def item(text: str, label: str, layer: str = "body", page: int = 1) -> dict[str, object]:
     return {
         "text": text,
         "label": label,
         "content_layer": layer,
-        "prov": [{"page_no": page}],
+        "prov": at(page, 0, 0, 0, 0),
     }
 
 
@@ -72,13 +77,55 @@ def test_page_numbers_that_docling_took_for_text_are_left_out() -> None:
     assert [b.text for b in blocks_of(doc)] == ["Suma ubezpieczenia wynosi", "500", "zł."]
 
 
-def at(page: int, left: int, right: int, top: int, bottom: int) -> list[dict[str, object]]:
-    """A place on a page. Docling measures from the bottom of the page, so the top is larger."""
-    return [{"page_no": page, "bbox": {"l": left, "r": right, "t": top, "b": bottom}}]
+@pytest.mark.parametrize(
+    ("raw", "clean"),
+    [
+        ("od\xadszko\xaddowania.", "odszkodowania."),
+        ("odpo\xad wiednie", "odpowiednie"),
+        ("Euro\xad-", "Euro-"),
+        ("3) \x07szkoda całkowita", "3) szkoda całkowita"),
+    ],
+)
+def test_invisible_characters_do_not_cut_words(raw: str, clean: str) -> None:
+    # PZU: a soft hyphen in 14 words, which a search by words would not find, and a bell character
+    # in most list items.
+    assert blocks_of({"texts": [item(raw, "text")]}) == [Block(text=clean, is_heading=False)]
 
 
 def placed(text: str, prov: list[dict[str, object]]) -> dict[str, object]:
     return {**item(text, "text"), "prov": prov}
+
+
+def test_a_chapter_number_comes_before_its_chapter() -> None:
+    # Generali, page 16: Docling reads the centred "Rozdział 28" first, so its rules seemed to be
+    # those of chapter 27.
+    doc: dict[str, object] = {
+        "texts": [
+            placed("Rozdział 28", at(16, 243, 292, 618, 608)),
+            placed("Rozdział 27", at(16, 243, 292, 748, 738)),
+            placed("Wysokość odszkodowania", at(16, 32, 503, 725, 640)),
+            placed("Zasady zgłaszania szkód", at(16, 32, 503, 595, 480)),
+        ]
+    }
+
+    assert [block.text for block in blocks_of(doc)] == [
+        "Rozdział 27",
+        "Wysokość odszkodowania",
+        "Rozdział 28",
+        "Zasady zgłaszania szkód",
+    ]
+
+
+def test_the_second_column_and_the_next_page_stay_where_they_are() -> None:
+    doc: dict[str, object] = {
+        "texts": [
+            placed("lewa, dół", at(1, 20, 200, 100, 50)),
+            placed("prawa, góra", at(1, 210, 390, 700, 600)),
+            placed("następna strona", at(2, 20, 200, 700, 600)),
+        ]
+    }
+
+    assert [b.text for b in blocks_of(doc)] == ["lewa, dół", "prawa, góra", "następna strona"]
 
 
 def one_cell_table(text: str, prov: list[dict[str, object]]) -> dict[str, object]:
@@ -104,6 +151,45 @@ def test_a_table_comes_after_the_text_right_above_it_in_its_column() -> None:
         Block(text="b) części porównywalnej jakości.", is_heading=False),
         Block(text="7. Bez rachunków", is_heading=False),
     ]
+
+
+def test_a_table_is_placed_by_the_nearest_text_above_it_on_its_page() -> None:
+    doc: dict[str, object] = {
+        "texts": [
+            placed("inna strona", at(1, 20, 200, 520, 500)),
+            placed("wyżej", at(2, 20, 200, 700, 690)),
+            placed("zapowiedź:", at(2, 20, 200, 600, 500)),  # its bottom touches the table
+            placed("uwaga w tabeli", at(2, 20, 200, 480, 470)),
+            placed("niżej", at(2, 20, 200, 300, 290)),
+        ],
+        "tables": [one_cell_table("tabela", at(2, 20, 200, 500, 400))],
+    }
+
+    assert [block.text for block in blocks_of(doc)] == [
+        "inna strona", "wyżej", "zapowiedź:", "tabela", "uwaga w tabeli", "niżej",
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("column", "bottoms", "expected"),
+    [
+        ((20, 200), (600, 505), ["lewa", "tabela", "prawa"]),
+        ((210, 390), (505, 600), ["lewa", "prawa", "tabela"]),
+    ],
+)
+def test_a_text_in_the_other_column_is_not_above_the_table(
+    column: tuple[int, int], bottoms: tuple[int, int], expected: list[str]
+) -> None:
+    # The other column has the lower text each time, so the height alone would choose it.
+    doc: dict[str, object] = {
+        "texts": [
+            placed("lewa", at(1, 20, 200, 700, bottoms[0])),
+            placed("prawa", at(1, 210, 390, 700, bottoms[1])),
+        ],
+        "tables": [one_cell_table("tabela", at(1, *column, 500, 400))],
+    }
+
+    assert [block.text for block in blocks_of(doc)] == expected
 
 
 @pytest.mark.parametrize(
@@ -144,6 +230,18 @@ def test_a_table_on_a_skipped_page_is_left_out() -> None:
     }
 
     assert [b.text for b in blocks_of(doc, skipped_table_pages=(12, 13))] == ["Limity:"]
+
+
+def test_the_skipped_pages_of_a_source_reach_its_blocks(tmp_path: Path) -> None:
+    doc = {
+        "texts": [placed("Limity:", at(12, 20, 200, 500, 490))],
+        "tables": [one_cell_table("Standard: 650 km", at(12, 20, 200, 480, 400))],
+    }
+    (tmp_path / "pzu-auto.json").write_text(json.dumps(doc))
+
+    blocks = load_blocks(tmp_path, PZU.model_copy(update={"skipped_table_pages": (12,)}))
+
+    assert [block.text for block in blocks] == ["Limity:"]
 
 
 def test_a_document_that_was_not_converted_says_how_to_get_it(tmp_path: Path) -> None:

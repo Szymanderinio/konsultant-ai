@@ -4,6 +4,8 @@ import re
 from itertools import groupby
 from typing import TypedDict, cast
 
+CUT_WORD = re.compile(r"(?<=[a-ząćęłńóśźż])- (?=[a-ząćęłńóśźż])(?!(?:i|lub|oraz|albo|a|czy)\b)")
+
 
 class Cell(TypedDict):
     """The fields of a Docling cell that are read here."""
@@ -24,8 +26,9 @@ def table_rows(table: dict[str, object]) -> list[str]:
     rows: list[str] = []
     names: list[str] = []
     for row in grid:
-        if any(cell["column_header"] for cell in row):
-            names = [_clean(cell["text"]) if cell["column_header"] else "" for cell in row]
+        filled = [cell for cell in row if cell["text"].strip()]
+        if filled and all(cell["column_header"] for cell in filled):
+            names = [_clean(cell["text"]) for cell in row]
             continue
         parts: list[str] = []
         for _, group in groupby(enumerate(row), key=lambda pair: pair[1]["start_col_offset_idx"]):
@@ -43,5 +46,6 @@ def table_rows(table: dict[str, object]) -> list[str]:
 
 
 def _clean(text: str) -> str:
-    """Docling joins a word cut at a line end ("part- nerski") in paragraphs, but not in cells."""
-    return re.sub(r"(?<=[a-ząćęłńóśźż])- (?=[a-ząćęłńóśźż])", "", text).strip()
+    """Join a word cut at the end of a line ("part- nerski"), which Docling does not do in cells.
+    "dwu- i trzyletnie" is two words, so the dash before a conjunction stays."""
+    return CUT_WORD.sub("", text).strip()

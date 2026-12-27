@@ -1,17 +1,12 @@
-"""The real Polish model. Needs `make lemma-model` and pytest with `--group lemmas`."""
-
-import importlib.util
+"""The real Polish model. Run with `make test-corpus`: without spaCy or the model it fails."""
 
 import pytest
 
-from konsultant_ai.retrieval.lemmas import MODEL_FOLDER, MODELS, lemmatizer, search_words
+from konsultant_ai.retrieval.lemmas import lemmatizer, search_words
 
 pytestmark = [
     pytest.mark.corpus,
-    pytest.mark.skipif(
-        importlib.util.find_spec("spacy") is None or not (MODELS / MODEL_FOLDER).exists(),
-        reason="run `make lemma-model`, then pytest with `--group lemmas`",
-    ),
+    pytest.mark.timeout(120),  # the first import of spaCy after an install took 24 s
     # Warnings of spaCy and its dependencies, not of this project.
     pytest.mark.filterwarnings("default"),
 ]
@@ -19,7 +14,7 @@ pytestmark = [
 
 def test_the_forms_a_customer_uses_meet_the_forms_of_the_terms() -> None:
     (question, terms) = search_words(
-        ["Ukradli mi samochód. Co z umową?", "§ 13. Umowy na kradzież samochodu"], lemmatizer()
+        ["Ukradli mi samochód. Co z umową?", "§ 13. UMOWY NA KRADZIEŻ SAMOCHODU"], lemmatizer()
     )
 
     assert {"samochód", "umowa"} <= set(question) & set(terms)

@@ -43,7 +43,7 @@ sha256 = "daacd2cf4b59bdd4071b05bbf71f9a452cfbed30947ee59f05deae79b2f6a601"
 pages = 13
 # Page 2: only paragraph numbers. Pages 12-13: the limits of three variants under two names, moved by
 # one column. It gives "Standard" the 650 km tow that § 12 gives "Plus", and "Podstawowy" Europe, when
-# § 4 says Poland only. The same limits are right in § 10-12, which stay in.
+# § 4 says Poland only. § 10-12 stay in; what only the table says is in decision 0012.
 skipped_table_pages = [2, 12, 13]
 
 [[document]]

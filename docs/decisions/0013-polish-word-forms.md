@@ -22,7 +22,8 @@ Search engines cut endings by rules (Stempel in Elasticsearch and Solr) or look 
 | [morfeusz2](https://pypi.org/project/morfeusz2/) 1.99.16 | not on GitHub | 0.05 M | not checked |
 
 Measured on the 75 questions of that day (BM25 and bge-m3 joined by RRF with k=2, first 20 to
-bge-reranker-v2-m3; a throwaway script, to be repeated by the M3 one). Answers in the first 5:
+bge-reranker-v2-m3; 50 candidates gave the same 60 with spaCy and took 4.1 s instead of 1.7 s, p95; a
+throwaway script, to be repeated by the M3 one). Answers in the first 5:
 
 | Word forms | before the reranker | after it |
 |---|---|---|
@@ -39,7 +40,9 @@ bge-reranker-v2-m3; a throwaway script, to be repeated by the M3 one). Answers i
 
 spaCy with `pl_core_news_sm` 3.8.0. After the reranker all variants are within two questions, a tie, so
 this decides: M7 needs spaCy anyway, to find names and places in personal data. "§ 13" and "art. 33" are
-also one word each, because the number alone is in "13 dni" and "ust. 13".
+also one word each, because the number alone is in "13 dni" and "ust. 13". The text is lower-cased
+first: spaCy leaves the "SZKODY" of a heading as it is and turns "szkody" into "szkoda" (the results are
+a tie: 58 of 81 before the reranker either way).
 
 The Polish models are GPL-3.0 and this project is MIT. The model is not in the repository nor in an
 image: `make lemma-model` downloads it to `data/models/` (git-ignored) with its license file, and
@@ -55,7 +58,8 @@ refuses it when the SHA-256 differs. This is the careful choice, not legal advic
 
 ## Consequences
 
-- spaCy is in its own dependency group, `lemmas` (16 packages), which CI does not install: unit tests use
-  a fake, `uv run --group lemmas pytest -m corpus` runs the real model.
+- spaCy is a model and errs on rare words: "kluczyka" stays as it is, "kluczyków" becomes "kluczyek".
+- spaCy is in its own dependency group, `lemmas` (16 packages new to `uv.lock`), which CI does not install: unit tests use
+  a fake, `make test-corpus` runs the real model.
 - Cutting the 619 chunks of that day into words took 12 s, one question 5 ms (median) and 24 ms (p95).
-- The Python process grows to about 580 MB.
+- The Python process takes about 580 MB, and 2.1 GB at its peak when it reads all chunks in one call.

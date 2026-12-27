@@ -1,10 +1,13 @@
 """The tables of the real documents, each under the sentence that announces it (decision 0012)."""
 
+import re
+
 import pytest
 
 from konsultant_ai.corpus.blocks import load_blocks
 from konsultant_ai.corpus.build import CONVERTED, SOURCES
 from konsultant_ai.corpus.sources import load_sources
+from konsultant_ai.evaluation.compare import load_benchmark
 
 pytestmark = pytest.mark.corpus
 
@@ -32,8 +35,14 @@ def test_a_table_is_under_the_sentence_that_announces_it(
 
 def test_no_limit_of_the_plus_variant_is_called_standard() -> None:
     # Allianz moved the names of the variants by one column: the 650 km tow is in § 12, "Plus".
-    source = next(s for s in load_sources(SOURCES) if s.id == "allianz-assistance")
+    # Read the way `make compare` reads the documents.
+    texts = [block.text for block in load_benchmark().documents["allianz-assistance"]]
 
-    texts = [block.text for block in load_blocks(CONVERTED, source)]
-
+    assert texts
     assert not [text for text in texts if "STANDARD:" in text]
+
+
+def test_tables_of_paragraph_numbers_are_left_out() -> None:
+    texts = [b.text for blocks in load_benchmark().documents.values() for b in blocks]
+
+    assert not [text for text in texts if re.match(r"rodzaj informacji:", text, re.IGNORECASE)]

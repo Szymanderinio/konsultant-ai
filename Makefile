@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration docs-check audit-due readme-media corpus lemma-model compare ci
+.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model compare ci
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -31,6 +31,9 @@ test:  ## unit and tool tests: no services needed
 
 test-integration: up  ## tests against the compose services
 	uv run pytest -m integration
+
+test-corpus: lemma-model  ## tests on the real documents and Polish model (needs `make corpus`)
+	uv run --group lemmas pytest -m corpus
 
 docs-check:  ## links, CLAUDE.md budget, decision records
 	uv run python tools/docs_check.py
