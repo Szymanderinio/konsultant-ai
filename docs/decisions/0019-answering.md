@@ -62,6 +62,18 @@ questions gained than lost, with p < 0.05 in the exact sign test on the 123.
    at least 1 second sooner than the start. If a faster way loses more, but not with p < 0.05, the owner decides,
    with the lost questions read one by one. The quotes must not get longer than two times the copied ones at the
    median: a whole passage would hold every answer.
+   **What the rule missed, added on 2026-12-28 after the results of these ways and before the two below.** It left
+   the 14 questions whose answer the search did not find out of the count. Read one by one, they matter most: the
+   right reaction there is "I do not find it", and Haiku without thinking answered 9 of them, some of the answers
+   wrong. So the count is now over all 137: good is the right quote when the passages hold it (108), and no answer
+   when they do not (15 + 14 = 29). In this count the ways above have: the start 128, numbers 123, no thinking 120,
+   both 124, the citations of the API 125, effort medium 127, Sonnet 135.
+
+   Two more ways can keep the speed and win the caution back (`experiments/careful.py`), both from Haiku without
+   thinking and with numbers: *reasoned* writes one sentence on whether its sentences are about this very question,
+   before the answer; *checked* has a second, short call read the question, the sentences and the answer. One of
+   them goes in when it loses no more than it gains against the start in the new count, its first words come at
+   least 1 second sooner at the median, and Sonnet is not better than it with p < 0.05.
 2. **When.** No text before its quotes are checked, whatever the time. Then the answer is streamed if that saves the
    customer at least 1 second at the median, with Claude or with Bielik; otherwise it is sent whole, because a
    whole answer cannot break off in the middle. One second is
