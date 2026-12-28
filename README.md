@@ -6,11 +6,36 @@ plain sentences, **only from** the insurer's public general terms of insurance (
 source under every answer, and otherwise hand the case to a human consultant with a structured
 summary. Every claim about quality, cost and latency is a number from a script in this repo.
 
-> **Status:** M0–M3 are done: the search is built, measured and chosen. For 108 of 122 test questions one of the
-> first 5 passages it finds contains the answer. The assistant itself is next: it does not write answers yet (M4), and
-> the API has only its health checks. The milestones, M0 to M10, are in [`docs/status.md`](docs/status.md).
+> **Status:** M0–M3 are done and M4 is built and measured, its audit is next. `POST /answers` finds the passages,
+> streams an answer in plain sentences with the quote, the document and the page under it, and says so when it finds
+> no answer. For 134 of 137 test questions it did the right one of the two. The agent that checks a policy, opens a
+> claim and hands the case over comes after that (M5). The milestones, M0 to M10, are in
+> [`docs/status.md`](docs/status.md).
 
 ## Results so far
+
+### The answers
+
+137 questions in a customer's words went through the search and then to each model. A reply is good when it rests on
+the right quote, or, where the passages found do not hold the answer (29 questions), when the assistant says that it
+does not find one. More is better in the second column, less in the next two.
+
+| Model | Good replies | Seconds to the first words (median) | USD per 1000 questions |
+|---|---|---|---|
+| Claude Sonnet 5.6 (chosen) | 134 of 137 | 2.5 | 12.30 |
+| Claude Haiku 5.5 | 126 of 137 | 3.4 | 0.72 |
+
+- **A quote cannot be made up.** Every sentence of the passages has a number; the model names the numbers, and code
+  puts the text of the terms in. The customer sees the first word only after that
+  ([decision 0019](docs/decisions/0019-answering.md)).
+- **What still goes wrong:** in 3 of the 29 questions without a basis it answered from a passage about something
+  close, such as another kind of cover. The search had missed the right passage for all three.
+- **When Claude does not answer,** a local Polish model does, as long as the customer has seen nothing. On a laptop
+  it is a weak backup: 19 of 28 good, with the first words after 16.9 seconds.
+- **Sonnet costs 17 times as much as Haiku.** For that 9 questions are won and 1 is lost, p = 0.02 (exact sign test,
+  one run each). The times leave out the search, which is measured below.
+
+### The search
 
 An assistant that answers only from documents is as good as the passages it is given, so the search came first. It
 was tested with 122 questions in a customer's words about six public documents. Each has the exact quote that answers
@@ -56,6 +81,10 @@ because both are turned into the dictionary form. The passage stays first after 
 
 ## In it today
 
+- **Answers over SSE that stop when they should.** Every step has a deadline; a customer who leaves stops the model;
+  a model that fails three times in a row is left alone for 30 seconds; terms that contradict themselves are not
+  quoted, and the assistant offers a consultant. Every answer leaves a trace in Langfuse with the passages, the raw
+  reply, the price and the exact quote.
 - **A search measured before it is built into a service.** Six public documents, each refused if its
   hash changed; 122 questions with the exact quote that answers them, and 15 that nothing answers, for M6;
   `make compare` and `make compare-search` score every variant on the 122 ([measurements](#measurements)).
@@ -84,15 +113,15 @@ flowchart LR
     PDF[OWU PDFs] --> DOC[Docling] --> CH[chunks by heading] --> IDX[(index in Qdrant<br/>vectors + words)]
   end
   GOLD[122 questions with a quote] --> CMP[make compare<br/>make compare-search] --> R
-  Q[customer question] -.-> G[guardrails<br/>PII · injection · safety] -.-> A[LangGraph agent]
-  A -.-> R[hybrid search<br/>+ reranker] --> IDX
-  A -.-> L[LiteLLM<br/>Claude · Bielik] -.-> ANS[answer with citation<br/>or hand-off]
-  A -.-> T[Langfuse traces]
-  API[FastAPI app] --> H[readiness probes] --> QD[(Qdrant)]
+  Q[customer question] --> API[FastAPI app<br/>POST /answers] --> R[hybrid search<br/>+ reranker] --> IDX
+  API --> L[LiteLLM<br/>Claude · Bielik] --> ANS[answer with a quote<br/>or an offer to connect a person]
+  API --> T[Langfuse traces]
+  API -.-> G[guardrails<br/>PII · injection · safety] -.-> A[LangGraph agent<br/>policy · claim · hand-off]
+  API --> H[readiness probes] --> QD[(Qdrant)]
   H --> RD[(Redis)]
   H --> PG[(Postgres)]
   classDef planned stroke-dasharray: 5 5
-  class Q,G,A,L,ANS,T planned
+  class G,A planned
 ```
 
 | Part | Owns | State |
@@ -102,7 +131,7 @@ flowchart LR
 | `konsultant_ai.corpus` | Source list, hash-checked downloads, Docling conversion, text and tables in reading order | built |
 | `konsultant_ai.retrieval` | Chunkers, embedding models, vectors on disk, Polish word forms for BM25, the index in Qdrant with hybrid search, the reranker | built; `make index` builds the index of the service and replaces the old one without a gap |
 | `konsultant_ai.evaluation` | Test questions, ranking metrics, the comparison | built; LLM judge and CI regression gate in M6 |
-| `konsultant_ai.answering` | The prompt, the call through LiteLLM, quotes taken from the terms by the number of the sentence, known before the customer reads a word, the backup model, a trace of each answer in Langfuse | in progress (M4) |
+| `konsultant_ai.answering` | The prompt, the call through LiteLLM, quotes taken from the terms by the number of the sentence, known before the customer reads a word, the backup model, a trace of each answer in Langfuse | built |
 | Agent (M5) | LangGraph, hand-off | planned |
 | Guardrails for customer messages (M7) | Presidio, injection and safety classifiers | planned |
 
@@ -113,10 +142,10 @@ code goes.
 
 | Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, what the trace keeps | 313 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps | 319 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 296 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by two lists joined in Qdrant, never outside the insurer's documents; the four searches that are compared; the search of the service, with its models off the event loop; a new index replaces the old one only when it is whole | 20 |
-| Corpus | on the real documents, locally: every quote on its page and whole in a chunk that knows the page, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the real Polish model | 31 |
+| Corpus | on the real documents, locally: every quote on its page and whole in a chunk that knows the page, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the sentences marked as contradicted, the real Polish model | 32 |
 
 Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`;
 `make docs-check` fails when a number here differs from that count.
@@ -173,13 +202,26 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 | Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (96 and 92 of 122), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | a reranker: from 96 to 107 of 122; BM25 beside it: a tie, with or without lemmatisation (108 and 106), table below |
 | Does the hand-off summary spare the consultant a question back to the customer? | M5 | not measured yet |
-| How often does it answer one of 15 questions the terms do not cover? The right answer is a hand-off. | M6 | not measured yet |
+| How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 134 of 137; first words after 2.5 s; 12.30 USD per 1000 questions, table below |
+| Do the words of the answer say what its quote says? | M6 | not measured yet |
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
 
 ### Answers (M4)
 
 <!-- make compare-answers: start -->
+
+`make compare-answers`, 2026-12-28:
+
+| Model | good | right quote | answered without a basis | first words, s (median, p95) | whole answer, s (median, p95) | USD per 1000 questions |
+|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 126 of 137 | 104 of 108 | 7 of 29 | 3.4, 5.9 | 3.4, 5.9 | 0.72 |
+| Claude Sonnet 5.6 | 134 of 137 | 108 of 108 | 3 of 29 | 2.5, 4.0 | 2.7, 4.2 | 12.30 |
+| Bielik 7B, on a laptop | 19 of 28 | 13 of 22 | 0 of 6 | 16.9, 21.2 | 23.7, 31.1 | 0.00 |
+
+- Sonnet instead of Haiku: 9 questions gained, 1 lost, p = 0.021
+- "Pan" or "Pani" in the Polish answers: Haiku 0 of 99, Sonnet 0 of 96, Bielik 0 of 18
+
 <!-- make compare-answers: end -->
 
 ### Hybrid search and reranking (M3)

@@ -1,112 +1,107 @@
-# 0019 The model quotes first, and the answer streams once its quotes are checked
+# 0019 The model names its sentences first, and the answer streams once they are known
 
 ## Status
 
-Proposed (2026-12-28): the rule, committed before the first run of `make compare-answers`. The result comes below
-the rule.
+Accepted (2026-12-28): the owner chose Sonnet 5.6 with sentence numbers and our own fallback, after reading the
+table, the costs and the lost questions.
 
 ## Context
 
 A customer must not read an answer without a quote from the terms (docs/spec.md, M4). Streaming shows the text
-while the model still writes, so the check has to come before the text. Three things are open: when the customer
-sees the text, how the model gives its quotes, and which model writes.
+while the model still writes, so the check has to come before the text. Four things were open: when the customer
+sees the text, how the model gives its quotes, which model writes, and who changes the model when one fails.
 
-When the text is shown, read on 2026-12-28:
+How large systems do it, read on 2026-12-28:
 
-- [Amazon Bedrock Guardrails](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-streaming.html), by
-  default: "guardrails will buffer and apply the configured policies to one or more response chunks before the
-  response is sent back to the user."
-- [NVIDIA NeMo Guardrails](https://docs.nvidia.com/nemo/guardrails/latest/configure-guardrails/yaml-schema/streaming/output-rail-streaming.md),
-  by default the other way round, with a warning: "if a rail blocks the content, the user has already received the
-  tokens."
-- [Decagon](https://decagon.ai/blog/designing-layered-guardrails-for-reliable-ai-agents), agents for customer
-  service: "Before any generated message is sent to a customer, it's reviewed by our supervisor model."
-
-How the model quotes:
-
-- [Citations of the Claude API](https://platform.claude.com/docs/en/build-with-claude/citations): the API takes the
-  quoted text from the document itself. A citation comes after the words that it supports, only Claude has them,
-  and they do not work together with a JSON schema.
-- A JSON schema: [required fields keep the order of the schema](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules),
-  so `quotes` can come before `answer`. Our code then looks each quote up in its passage, word for word. It works
-  the same way for the local Bielik, the backup when Claude does not answer.
-
-LiteLLM 1.114.2 does not know `claude-sonnet-5-6`. It then asks for the JSON through a tool call, without the
-promise about the order, and counts the call as free. Registered with the data of Sonnet 5.5 it sends the schema
-(both requests printed on 2026-12-28).
+- When the text is shown. [Amazon Bedrock Guardrails](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-streaming.html)
+  by default "will buffer and apply the configured policies to one or more response chunks before the response is
+  sent back to the user". [NVIDIA NeMo Guardrails](https://docs.nvidia.com/nemo/guardrails/latest/configure-guardrails/yaml-schema/streaming/output-rail-streaming.md)
+  streams first by default and warns: "if a rail blocks the content, the user has already received the tokens".
+  [Decagon](https://decagon.ai/blog/designing-layered-guardrails-for-reliable-ai-agents), agents for customer
+  service, reviews every message before it is sent.
+- How a model quotes. The [citations of the Claude API](https://platform.claude.com/docs/en/build-with-claude/citations)
+  cut a document into sentences and take the quoted text from the document; the model only points. They exist only
+  for Claude, and a citation comes after the words that it supports.
+- Who changes the model. Intercom has [a routing layer of its own](https://fin.ai/research/fin-running-a-reliable-service-over-unreliable-parts/)
+  for its agent Fin: the same model at another provider first, then another model. It calls LiteLLM "worth
+  exploring", to have less code to maintain. Leaving a failing service alone for a while is the
+  [circuit breaker](https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker) pattern.
 
 ## Decision
 
-The rule, written before the run. All 137 golden questions go to each model with the five passages of the service's
-search. An answer is right when:
+1. **Quotes.** Every sentence of the passages has a number. The model writes the numbers first and then the answer,
+   as JSON; [the fields keep the order of the schema](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules).
+   Our code puts the text of the terms in (`answering/sentences.py`), so a quote cannot be made up. It works the
+   same way for Claude and for the local backup.
+2. **When.** The customer sees the first word only when the sentences are known. Then the answer streams.
+3. **Model.** Claude Sonnet 5.6 with effort low. The backup is Bielik 7B through Ollama.
+4. **Fallback.** Our own loop in `answering/answer.py`, not the router of LiteLLM, with a breaker in front of each
+   model: after 3 failures in a row it is left alone for 30 seconds, then one question tries it.
 
-- the passages hold the answer (108 questions): one of its quotes is the sentence that the golden set names;
-- the terms do not say (15 questions): the model leaves its quotes empty.
+## Evidence
 
-The 14 questions whose answer the search did not find are shown apart, and read one by one. "Better" means more
-questions gained than lost, with p < 0.05 in the exact sign test on the 123.
+All 137 golden questions, each with the five passages of the service's search. *Good* is the right quote when the
+passages hold the answer (108 questions), and no answer when they do not: 15 that the terms do not answer and 14
+whose answer the search did not find. More is better in the two columns after the name, less in the others.
 
-1. **Quotes.** Our JSON with the quotes first, unless the citations of the API are better on Haiku. The JSON has the
-   start because the backup can do it too.
-   **Added on 2026-12-28, during the first run, and each way before any question was asked in it.** In the first
-   128 answers the first words came after 5 to 6 seconds. Two more ways can shorten that on Haiku:
+| Way | good | right quote | answered without a basis | first words, s (median, p95) | USD per 1000 |
+|---|---|---|---|---|---|
+| Haiku, copied quotes (the start) | 128 of 137 | 103 of 108 | 4 of 29 | 5.1, 8.1 | 0.95 |
+| Haiku, copied quotes, asked again | 127 of 137 | 102 of 108 | 4 of 29 | 4.9, 8.2 | 0.93 |
+| Haiku, copied quotes, effort medium | 127 of 137 | 101 of 108 | 3 of 29 | 5.9, 9.1 | 1.07 |
+| Haiku, copied quotes, no thinking | 120 of 137 | 101 of 108 | 10 of 29 | 1.3, 2.4 | 0.62 |
+| Haiku, citations of the API | 125 of 137 | 103 of 108 | 7 of 29 | 2.8, 5.8 | 0.91 |
+| Haiku, numbers | 123 of 137 | 101 of 108 | 7 of 29 | 3.5, 6.0 | 0.72 |
+| Haiku, numbers, no thinking | 124 of 137 | 105 of 108 | 10 of 29 | 0.9, 1.6 | 0.54 |
+| the same, and a sentence of doubt before the answer | 121 of 137 | 94 of 108 | 2 of 29 | 1.9, 2.7 | 0.59 |
+| the same, and a second call that checks it | 92 of 137 | 67 of 108 | 4 of 29 | 2.5, 3.4 | 0.66 |
+| Sonnet, copied quotes | 135 of 137 | 108 of 108 | 2 of 29 | 4.7, 8.1 | 16.32 |
+| Sonnet, numbers | 133 of 137 | 107 of 108 | 3 of 29 | 2.6, 4.2 | 12.34 |
 
-   - Numbers: the model names the numbers of the sentences, and our code puts their text in
-     (`experiments/numbered.py`). The citations of the Claude API work this way inside: they cut a document into
-     sentences, and the quoted text "does not count toward your output tokens".
-   - No thinking: Haiku thinks before it writes, also with effort low. In 6 questions that took 2 to 5 seconds, and
-     copying the quotes 0 to 2 (`experiments/answer_timeline.py`).
+`experiments/copied.py`, `numbered.py`, `citations.py` and `careful.py`, 2026-12-28. The finished service is in the
+README (`make compare-answers`).
 
-   The start is copied quotes with thinking. Against it stand numbers, no thinking, and both together. Of the ways
-   that lose no more questions than they gain, the one with the soonest first words at the median goes in, if it is
-   at least 1 second sooner than the start. If a faster way loses more, but not with p < 0.05, the owner decides,
-   with the lost questions read one by one. The quotes must not get longer than two times the copied ones at the
-   median: a whole passage would hold every answer.
-   **What the rule missed, added on 2026-12-28 after the results of these ways and before the two below.** It left
-   the 14 questions whose answer the search did not find out of the count. Read one by one, they matter most: the
-   right reaction there is "I do not find it", and Haiku without thinking answered 9 of them, some of the answers
-   wrong. So the count is now over all 137: good is the right quote when the passages hold it (108), and no answer
-   when they do not (15 + 14 = 29). In this count the ways above have: the start 128, numbers 123, no thinking 120,
-   both 124, the citations of the API 125, effort medium 127, Sonnet 135.
+- **Where the seconds go.** Haiku thinks before it writes, also with effort low: 2 to 5 seconds in 6 questions,
+  against 0 to 2 for copying the quotes (`experiments/answer_timeline.py`).
+- **Chance.** Haiku, asked twice, changed its mark on 7 questions. Sonnet, asked three times each way, on 2 with
+  copied quotes and on 1 with numbers (`experiments/sonnet_again.py`).
+- **Numbers or copied quotes for Sonnet.** Counting a question as good when two of three runs are: numbers gain
+  none and lose 2, p = 0.5. For one of the two (q110) the answer is right and the quote too short for the mark; the
+  other (q013) misleads the customer about driving abroad.
+- **Sonnet or Haiku.** Sonnet with copied quotes is better than both runs of Haiku: 7 and 8 gained, 0 lost,
+  p = 0.016 and 0.008. With numbers it was 7 and 8 gained, 2 lost, p = 0.18 and 0.11: not proven when the owner
+  chose, who took numbers for the first words, 2.6 s instead of 5.1 s, at 13 times the price. In the finished service
+  both models have the same prompt with numbers: 9 gained, 1 lost, p = 0.02, one run each.
+- **The form of address.** The rule was: the sentence in the prompt that asks for "ty" stays if fewer answers say "Pan"
+  or "Pani" and the count of good ones is not worse with p < 0.05. Before it 30 of 97 Polish answers did, after it
+  0 of 96, with one more good answer than two of three runs before.
+- **Streaming.** Bielik on the owner's Mac answers 28 questions with the first words after 16.9 s and the end after
+  23.7 s (medians), so the customer reads 7 seconds sooner. With Sonnet it is 0.1 s.
+- **Fallback.** Two fake models, the first breaks off after a piece that the customer does not see
+  (`experiments/router_or_loop.py`). The router of LiteLLM 1.114.2 raises an error, also with its setting for a
+  break in mid-stream; our loop gives the answer of the second one.
 
-   Two more ways can keep the speed and win the caution back (`experiments/careful.py`), both from Haiku without
-   thinking and with numbers: *reasoned* writes one sentence on whether its sentences are about this very question,
-   before the answer; *checked* has a second, short call read the question, the sentences and the answer. One of
-   them goes in when it loses no more than it gains against the start in the new count, its first words come at
-   least 1 second sooner at the median, and Sonnet is not better than it with p < 0.05.
-   Neither went in: *reasoned* has 121 (6 gained, 13 lost), *checked* 92 (3 gained, 39 lost). What is left to try
-   is Sonnet with numbers, written down before it was asked: every fifth question (28) for the time, against the
-   copied quotes of Sonnet on the same questions. The first words came after 2.5 seconds instead of 5.0, with no
-   question gained or lost, so the other 109 are asked too. Numbers go in for Sonnet when over all 137 they lose no
-   more than they gain against its copied quotes, and the first words come at least 1 second sooner at the median.
-   With one run per way chance is not visible: Haiku, asked a second time, had 127 instead of 128, and 7 questions
-   changed their mark. Numbers lost 2 questions against the copied quotes of Sonnet and gained none, so by the rule
-   the owner decided, on 2026-12-28: numbers, for the sooner first words. **Written before the next run:** both ways
-   of Sonnet are asked twice more (`experiments/sonnet_again.py`), and a question is good for a way when at least
-   two of its three runs are good. If the copied quotes are then better with p < 0.05, the choice goes back to the
-   owner; otherwise numbers stay. They stay: 133, 133 and 134 of 137 against 135, 134 and 134; 0 gained and the
-   same 2 lost.
-
-   **Written before the run of the finished service** (`make compare-answers`). In 30 of its 97 Polish answers
-   Sonnet said "Pan" or "Pani", and the spec wants the second person ("zgłoś"), so the prompt now says so. The new
-   rule stays if fewer answers use the formal address and the count is not worse than that of the three runs above
-   with p < 0.05.
-2. **When.** No text before its quotes are checked, whatever the time. Then the answer is streamed if that saves the
-   customer at least 1 second at the median, with Claude or with Bielik; otherwise it is sent whole, because a
-   whole answer cannot break off in the middle. One second is
-   [the limit for an uninterrupted flow of thought](https://www.nngroup.com/articles/response-times-3-important-limits/).
-3. **Model.** Haiku 5.5 with effort low. Effort medium goes in if it is better than low. Sonnet 5.6, 20 times the
-   price per token, goes in if it is better than the Haiku that is left. A tie does not show that two models are
-   equally good: then the price decides.
-4. Bielik answers every fifth question on the owner's Mac, for its time and its mistakes. It is the backup whatever
-   the result.
-
-These marks look at the quote. Whether the words of the answer say what the quote says is measured in M6.
+**The order of events.** The rule was committed before the first run: the right quote on 108 questions, the
+admission on 15, a tie goes to the cheaper model. By that rule Haiku would have won: 5 gained, 0 lost, p = 0.06. It
+left the 14 questions whose answer the search missed out of the count, and reading them showed that they matter
+most: Haiku without thinking answered 9 of them, and gave the victim of an
+unknown driver the phone number of an insurer. The count over all
+137 was fixed after those results and before the later ways. The owner heard this before deciding.
 
 ## Alternatives
 
-To be written with the result.
+- Haiku 5.5: 13 times cheaper. It stays in `make compare-answers`, and the choice is one line in `open_answerer`.
+- Haiku without thinking: the fastest, and it answers without a basis three times as often as Sonnet.
+- The router of LiteLLM: less code, and it has a breaker of its own, but see the evidence on fallback.
+- A second provider of the same Sonnet (Amazon Bedrock, Google Cloud) before another model, as Intercom does:
+  better than Bielik for a customer; it needs another account. Not built.
 
 ## Consequences
 
-To be written with the result.
+- LiteLLM 1.114.2 does not know `claude-sonnet-5-6`: it asks for JSON through a tool call, without the promise about
+  the order, and counts the call as free. `answering/gateway.py` registers it with the data of Sonnet 5.5; remove
+  that when an upgrade knows it.
+- Bielik on a laptop is a backup in name: 19 of 28 good, first words after 17 s. M9 measures a larger one on a GPU.
+- While Claude hangs, customers wait until the deadline of 15 s, until three of them have failed.
+- The breaker is in the memory of one process. Several processes would each learn it for themselves.
+- The marks look at the quote. Whether the words of the answer say what the quote says is measured in M6.
