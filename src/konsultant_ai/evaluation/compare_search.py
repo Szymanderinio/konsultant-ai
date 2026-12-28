@@ -88,15 +88,27 @@ class Step:
 # Written before the first run (decision 0017): a comparison picked after seeing the table proves
 # nothing.
 STEPS = (
-    Step("a reranker", Row(MEANING, NO_RERANKER), Row(MEANING, BGE_NAME)),
-    Step("BM25 beside the meaning", Row(MEANING, BGE_NAME), Row(LEMMAS, BGE_NAME)),
+    Step(
+        "the bge reranker after the search by meaning",
+        Row(MEANING, NO_RERANKER),
+        Row(MEANING, BGE_NAME),
+    ),
+    Step(
+        "BM25 beside the meaning, with the bge reranker",
+        Row(MEANING, BGE_NAME),
+        Row(LEMMAS, BGE_NAME),
+    ),
     Step(
         "dictionary forms instead of words as written",
         Row(AS_WRITTEN, BGE_NAME),
         Row(LEMMAS, BGE_NAME),
     ),
     Step("DBSF instead of RRF", Row(LEMMAS, BGE_NAME), Row(LEMMAS_DBSF, BGE_NAME)),
-    Step("Qwen3 instead of bge as the reranker", Row(MEANING, BGE_NAME), Row(MEANING, QWEN3_NAME)),
+    Step(
+        "Qwen3 instead of bge after the search by meaning",
+        Row(MEANING, BGE_NAME),
+        Row(MEANING, QWEN3_NAME),
+    ),
 )
 
 

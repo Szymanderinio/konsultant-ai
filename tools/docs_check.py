@@ -6,7 +6,8 @@
 - a decision record in docs/decisions/ is misnamed, misses a required section or the index;
 - a test count in the README table differs from what pytest collects in that folder;
 - a milestone is `done` in docs/status.md without a link to its audit, or the Status block at the
-  top of the README does not name the last one done.
+  top of the README does not name the last one done;
+- the results at the top of the README differ from the table `make compare-search` wrote.
 Stdlib only.
 """
 
@@ -149,10 +150,39 @@ def milestones(repo: Path) -> list[str]:
     return found
 
 
+COMPARED = re.compile(
+    r"<!-- make compare-search: start -->(.*)<!-- make compare-search: end -->", re.S
+)
+SHORT_ROW = re.compile(r"^\| ([^|]+) \| ([^|]+) \| (\d+ of \d+) \|$", re.MULTILINE)
+SHORT_TIMES = re.compile(
+    r"finish\s+within\s+([\d.]+)\s+s,\s+and\s+without\s+it\s+within\s+([\d.]+)\s+s"
+)
+
+
+def short_results(repo: Path) -> list[str]:
+    """The results at the top of the README are copied by hand from the generated table below."""
+    readme = repo / "README.md"
+    text = readme.read_text(encoding="utf-8") if readme.exists() else ""
+    table = COMPARED.search(text)
+    lines = table.group(1).splitlines() if table else []
+    said: list[str] = []
+    for short in SHORT_ROW.finditer(text):
+        search, reranker, hits = (short[n] for n in range(1, 4))
+        start = f"| {search} | {reranker} |"
+        if not any(line.startswith(start) and f"({hits})" in line for line in lines):
+            said.append(f"{hits} for {search} with {reranker}")
+    for times in SHORT_TIMES.finditer(text):
+        ends = [f"| {seconds} |" for seconds in (times[1], times[2])]
+        if not all(any(line.endswith(end) for line in lines) for end in ends):
+            said.append(f"{times[1]} s and {times[2]} s")
+    return [f"README.md: the top says {what}; make compare-search does not" for what in said]
+
+
 def main(repo: Path | None = None) -> int:
     repo = repo or Path.cwd()
     found = broken_links(repo, tracked_markdown(repo))
     found += claude_md_budget(repo) + decision_records(repo) + test_counts(repo) + milestones(repo)
+    found += short_results(repo)
     for problem in found:
         print(f"docs: {problem}", file=sys.stderr)
     return 1 if found else 0

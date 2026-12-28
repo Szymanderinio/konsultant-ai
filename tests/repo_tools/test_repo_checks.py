@@ -235,3 +235,36 @@ def test_a_repository_with_nothing_done_needs_no_status_line(repo: Path) -> None
     commit(repo, "README.md", "# T\n")
 
     assert docs_check.milestones(repo) == []
+
+
+@pytest.mark.parametrize(
+    ("top", "wrong"),
+    [
+        ("| words | none | 87 of 122 |", False),
+        ("| words | none | 86 of 122 |", True),
+        ("| words | bge | 87 of 122 |", True),  # a row that nothing measured
+        ("They finish within 1.93 s, and without it\nwithin 0.10 s.", False),
+        ("They finish within 1.93 s, and without it\nwithin 0.11 s.", True),
+        ("They finish within 1.85 s, and without it\nwithin 0.10 s.", True),
+    ],
+)
+def test_the_top_of_the_readme_says_what_was_measured(repo: Path, top: str, wrong: bool) -> None:
+    measured = [
+        "<!-- make compare-search: start -->",
+        "| words | none | 0.71 (87 of 122) | 0.50 | 111 of 122 | 0.10 |",
+        "| words | qwen | 0.89 (108 of 122) | 0.77 | 111 of 122 | 1.93 |",
+        "<!-- make compare-search: end -->",
+    ]
+    commit(repo, "README.md", "\n".join(["# x", top, "", *measured, ""]))
+
+    found = docs_check.short_results(repo)
+
+    assert [("make compare-search does not" in problem) for problem in found] == [True] * wrong
+
+
+def test_the_readme_has_its_results_at_the_top_and_the_check_reads_them() -> None:
+    root = Path(__file__).resolve().parents[2]
+    text = (root / "README.md").read_text(encoding="utf-8")
+    assert len(docs_check.SHORT_ROW.findall(text)) == 4
+    assert len(docs_check.SHORT_TIMES.findall(text)) == 1
+    assert docs_check.short_results(root) == []

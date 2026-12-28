@@ -161,8 +161,14 @@ def test_the_steps_are_those_of_decision_0017() -> None:
     bge, qwen = "bge-reranker-v2-m3", "Qwen3-Reranker-0.6B"
     sides = [(step.name, step.simpler, step.other) for step in module.STEPS]
     assert [(name, a.search, a.reranker, b.search, b.reranker) for name, a, b in sides] == [
-        ("a reranker", "by meaning", "none", "by meaning", bge),
-        ("BM25 beside the meaning", "by meaning", bge, "+ BM25, dictionary forms", bge),
+        ("the bge reranker after the search by meaning", "by meaning", "none", "by meaning", bge),
+        (
+            "BM25 beside the meaning, with the bge reranker",
+            "by meaning",
+            bge,
+            "+ BM25, dictionary forms",
+            bge,
+        ),
         (
             "dictionary forms instead of words as written",
             "+ BM25, words as written", bge, "+ BM25, dictionary forms", bge,
@@ -171,7 +177,7 @@ def test_the_steps_are_those_of_decision_0017() -> None:
             "DBSF instead of RRF",
             "+ BM25, dictionary forms", bge, "+ BM25, dictionary forms, DBSF", bge,
         ),
-        ("Qwen3 instead of bge as the reranker", "by meaning", bge, "by meaning", qwen),
+        ("Qwen3 instead of bge after the search by meaning", "by meaning", bge, "by meaning", qwen),
     ]  # fmt: skip
 
 
