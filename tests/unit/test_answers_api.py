@@ -19,7 +19,7 @@ from konsultant_ai.retrieval.chunking import Chunk
 from tests.fakes import NO_TRACES
 
 PASSAGE = Chunk("pzu", "Masz 7 dni na zgłoszenie szkody.", "Max", ((0, 3),))
-GOOD = json.dumps({"quotes": [{"passage": 1, "text": PASSAGE.text}], "answer": "Masz 7 dni."})
+GOOD = json.dumps({"sentences": [1], "answer": "Masz 7 dni."})
 
 
 def source(name: str, publisher: str, scope: str) -> Source:
@@ -52,6 +52,7 @@ class Search:
 class Writes:
     text: str
     name: str = "test/model"
+    first_words_s: float = 1
 
     async def reply(self, messages: Sequence[Message], call: Call) -> AsyncGenerator[str]:
         assert messages
@@ -99,17 +100,10 @@ async def test_the_answer_comes_with_the_title_and_the_page_to_show_under_it() -
 async def test_without_an_answer_it_asks_whether_to_connect_a_consultant(
     language: str, words: str
 ) -> None:
-    client = client_for('{"quotes":[],"answer":""}')
+    client = client_for('{"sentences":[],"answer":""}')
     [(name, data)] = await ask(client, insurer="PZU", language=language)
     assert name == "no_answer"
     assert words in str(data)
-
-
-async def test_a_made_up_quote_sounds_like_no_answer_to_the_customer() -> None:
-    false = json.dumps({"quotes": [{"passage": 1, "text": "Masz 14 dni."}], "answer": "Masz 14."})
-    assert await ask(client_for(false), insurer="PZU") == await ask(
-        client_for('{"quotes":[],"answer":""}'), insurer="PZU"
-    )
 
 
 async def test_a_failure_of_every_model_is_an_event_of_its_own() -> None:

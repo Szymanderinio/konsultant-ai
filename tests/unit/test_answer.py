@@ -1,4 +1,4 @@
-"""One question with models that answer, hang, break off or make a quote up."""
+"""One question with models that answer, hang, break off or point at nothing."""
 
 import asyncio
 import json
@@ -11,6 +11,7 @@ from langfuse import Langfuse
 
 from konsultant_ai.answering import answer as answering
 from konsultant_ai.answering.answer import Answerer, Done, Event, Failed, NoAnswer, Text
+from konsultant_ai.answering.breaker import FAILURES
 from konsultant_ai.answering.gateway import Call
 from konsultant_ai.answering.prompt import Message
 from konsultant_ai.answering.reply import Citation
@@ -29,9 +30,8 @@ STATUTE = Source(
     sha256="0" * 64,
     pages=9,
 )
-QUOTE = json.dumps(PASSAGE.text, ensure_ascii=False)
-GOOD = [f'{{"quotes":[{{"passage":1,"text":{QUOTE}}}],', '"answer":"Masz ', '7 dni."}']
-FALSE = ['{"quotes":[{"passage":1,"text":"Masz 14 dni."}],', '"answer":"Masz ', '14 dni."}']
+GOOD = ['{"sentences":[1],', '"answer":"Masz ', '7 dni."}']
+NO_SUCH = ['{"sentences":[1,17],', '"answer":"Masz ', '14 dni."}']
 
 
 class Search:
@@ -44,6 +44,7 @@ class Model:
     """Writes the pieces, then ends, hangs or fails."""
 
     name: str = "test/model"
+    first_words_s: float = 0.05
 
     def __init__(self, pieces: list[str], hangs: bool = False, fails: bool = False) -> None:
         self.pieces: list[str] = pieces
@@ -69,7 +70,6 @@ class Model:
 
 @pytest.fixture(autouse=True)
 def short_deadlines(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(answering, "FIRST_WORDS_S", 0.05)
     monkeypatch.setattr(answering, "PAUSE_S", 0.05)
 
 
@@ -90,9 +90,10 @@ async def test_the_answer_streams_and_ends_with_its_citations() -> None:
     [
         Model([], fails=True),
         Model([], hangs=True),
-        Model(GOOD[:1], fails=True),  # broke off inside its quotes: the customer saw nothing yet
+        Model(GOOD[:1], fails=True),  # broke off after its sentences: the customer saw nothing yet
         Model(GOOD[:1], hangs=True),
         Model(["Masz 7 dni."]),  # not the shape that was asked for
+        Model(NO_SUCH),
     ],
 )
 async def test_the_backup_answers_when_the_first_model_shows_nothing(first: Model) -> None:
@@ -129,18 +130,27 @@ async def test_when_the_search_hangs_the_customer_hears_it(monkeypatch: pytest.M
     assert model.asked == 0
 
 
-@pytest.mark.parametrize(
-    ("pieces", "reason"),
-    [(FALSE, "false_quote"), (['{"quotes":[],"answer":""}'], "not_in_terms")],
-)
-async def test_without_a_quote_there_is_no_answer_and_no_second_opinion(
-    pieces: list[str], reason: str
-) -> None:
+async def test_without_a_sentence_there_is_no_answer_and_no_second_opinion() -> None:
     backup = Model(GOOD)
-    [event] = await events(Model(pieces), backup)
-    assert isinstance(event, NoAnswer)
-    assert event.reason == reason
+    assert await events(Model(['{"sentences":[],"answer":""}']), backup) == [NoAnswer()]
     assert backup.asked == 0
+
+
+async def test_a_model_that_keeps_failing_is_not_asked_for_a_while() -> None:
+    down, backup = Model([], fails=True), Model(GOOD)
+    answerer = Answerer(Search(), [down, backup], [STATUTE], NO_TRACES)
+    for _ in range(FAILURES + 2):
+        given = [event async for event in answerer.answer("Ile mam dni?", "PZU")]
+        assert given[-1] == Done([CITATION])
+    assert (down.asked, backup.asked) == (FAILURES, FAILURES + 2)
+
+
+async def test_a_model_that_finds_no_answer_has_not_failed() -> None:
+    honest = Model(['{"sentences":[],"answer":""}'])
+    answerer = Answerer(Search(), [honest], [STATUTE], NO_TRACES)
+    for _ in range(FAILURES + 1):
+        assert [event async for event in answerer.answer("Ile mam dni?", "PZU")] == [NoAnswer()]
+    assert honest.asked == FAILURES + 1
 
 
 async def test_a_customer_who_leaves_stops_the_model() -> None:

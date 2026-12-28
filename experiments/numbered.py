@@ -1,60 +1,40 @@
 """The model names the numbers of the sentences instead of copying them, measured (decision 0019).
 
-    uv run --group embeddings --group lemmas python experiments/numbered.py
+    uv run --group embeddings --group lemmas python -m experiments.numbered
 
-Copying takes most of the time before the first words: the quotes are longer than the answer. Here
-every sentence of the passages has a number, the model writes numbers, and our code puts the text of
-the terms in their place, the way the citations of the Claude API work inside. The same models,
-effort, passages and marks as in `make compare-answers`; run that first. Spends about 0.10 USD for
-Haiku.
+Every sentence of the passages has a number, the model writes numbers, and our code puts the text
+of the terms in their place, the way the citations of the Claude API work inside. The service works
+like that now (`answering/sentences.py`); here it stands against the copied quotes of the same model
+(`experiments/copied.py`). About 0.10 USD for Haiku, 1.70 USD for Sonnet.
 """
 
 import argparse
 import asyncio
-import re
 from collections.abc import Mapping, Sequence
-from contextlib import aclosing
-from html import escape
-from itertools import pairwise
 from statistics import median
-from time import perf_counter
 from typing import ClassVar, cast
 
-from pydantic import BaseModel, ConfigDict, ValidationError
-from pydantic_core import from_json
+from pydantic import BaseModel, ConfigDict
 
-from konsultant_ai.answering.gateway import Call, reply_pieces
+from experiments.copied import HAIKU, MODELS, run_copied
+from konsultant_ai.answering import prompt
 from konsultant_ai.answering.prompt import Message
-from konsultant_ai.answering.reply import Citation
-from konsultant_ai.config import Settings
+from konsultant_ai.answering.reply import CheckedReply
 from konsultant_ai.evaluation.compare_answers import (
-    DEADLINE_S,
-    HAIKU,
     HEADER,
-    MODELS,
-    Outcome,
     Question,
     Record,
     answers,
+    ask_model,
     kept,
     load_questions,
     records_file,
-    run_model,
     settings_of,
     step_line,
     table_row,
 )
-from konsultant_ai.retrieval.chunking import Chunk
 
-LONGEST = 40  # words; a list in the terms can go on for 250 words with commas only
-SHORTEST = 4
-_SHORT_FORMS = r"(?<!\b[Aa]rt)(?<!\bust)(?<!\bpkt)(?<!\bpoz)(?<!\bDz)(?<!\bnp)(?<!\bnr)(?<!\bS)"
-_ITEM = r"(?:\d+[a-z]?[.)]|[a-z]\)|[\u2013-])\s"  # "1. ", "2a) ", "b) ", "- "
-_END = re.compile(rf"{_SHORT_FORMS}\.\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ„(§]|{_ITEM})|;\s+|[:,]\s+(?={_ITEM})")
-_COMMA = re.compile(r",\s+")
-
-
-# The rules of `answering/prompt.py`, with `sentences` in the place of `quotes`.
+# As it was measured: the service has one more rule, on how to address a customer in Polish.
 SYSTEM = """\
 You answer customers of a contact centre for motor insurance. You get passages from the insurance
 terms and the law that apply to this customer, and the customer's question. Every sentence of the
@@ -81,109 +61,27 @@ class Pointed(BaseModel):
     answer: str
 
 
-def spans(text: str) -> list[tuple[int, int]]:
-    """Where each sentence of the passage starts and ends. Together they are the whole passage."""
-    parts: list[tuple[int, int]] = []
-    for start, stop in _joined(text, _cuts(text, _END, 0, len(text)), 0):
-        if len(text[start:stop].split()) > LONGEST:
-            parts += _joined(text, _cuts(text, _COMMA, start, stop), LONGEST)
-        else:
-            parts.append((start, stop))
-    return parts
-
-
-def _cuts(text: str, end: re.Pattern[str], start: int, stop: int) -> list[tuple[int, int]]:
-    ends = [found.end() for found in end.finditer(text, start, stop)]
-    return [(a, b) for a, b in pairwise([start, *ends, stop]) if a < b]
-
-
-def _joined(text: str, parts: list[tuple[int, int]], room: int) -> list[tuple[int, int]]:
-    """Neighbours together while they fit in `room` words; a very short part never stays alone."""
-    joined: list[tuple[int, int]] = []
-    for part in parts:
-        if joined:
-            start, stop = joined[-1]
-            short = len(text[start:stop].split()) < SHORTEST
-            if short or len(text[start : part[1]].split()) <= room:
-                joined[-1] = (start, part[1])
-                continue
-        joined.append(part)
-    return joined
-
-
-def numbered(passages: Sequence[Chunk]) -> dict[int, tuple[Chunk, int, int]]:
-    places = [(passage, *span) for passage in passages for span in spans(passage.text)]
-    return dict(enumerate(places, start=1))
-
-
 def messages(question: Question, titles: Mapping[str, str]) -> list[Message]:
-    shown: list[str] = []
-    places = numbered(question.passages)
-    for passage in question.passages:
-        variant = f' variant="{escape(passage.variant)}"' if passage.variant else ""
-        shown.append(f'<passage document="{escape(titles[passage.document])}"{variant}>')
-        shown += [f"[{n}] {p.text[a:b].strip()}" for n, (p, a, b) in places.items() if p is passage]
-        shown.append("</passage>")
-    listed = "\n".join(shown)
-    content = f"<passages>\n{listed}\n</passages>\n\n<question>{question.item.question}</question>"
-    return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}]
+    _, user = prompt.messages(question.item.question, question.passages, titles)
+    return [{"role": "system", "content": SYSTEM}, user]
 
 
-def cited(numbers: Sequence[int], passages: Sequence[Chunk]) -> list[Citation] | None:
-    """The text of the sentences, neighbours as one quote; None when a number does not exist."""
-    places = numbered(passages)
-    if any(number not in places for number in numbers):
-        return None
-    runs: list[tuple[Chunk, int, int]] = []
-    for number in sorted(set(numbers)):
-        passage, start, end = places[number]
-        first = start
-        if runs and runs[-1][0] is passage and runs[-1][2] == start:
-            first = runs.pop()[1]
-        runs.append((passage, first, end))
-    return [
-        Citation(p.document, p.variant, p.page_at(start), p.text[start:end].strip())
-        for p, start, end in runs
-    ]
+async def run_numbered(
+    name: str, questions: Sequence[Question], titles: Mapping[str, str], way: str = "numbered"
+) -> list[Record]:
+    model = MODELS[name]
 
+    def identity(question: Question) -> object:
+        shown = messages(question, titles)
+        return [*settings_of(model), Pointed.model_json_schema(), shown]
 
-async def ask(name: str, question: Question, titles: Mapping[str, str], request: str) -> Record:
-    call, raw, checked_s, start = Call(), "", None, perf_counter()
-    model, key = MODELS[name], Settings().anthropic_api_key
-    pieces = reply_pieces(model, messages(question, titles), key, call, Pointed)
-    async with asyncio.timeout(DEADLINE_S), aclosing(pieces) as stream:
-        async for piece in stream:
-            raw += piece
-            read = cast(dict[str, object], from_json(raw, allow_partial="trailing-strings"))
-            if checked_s is None and read.get("answer"):
-                checked_s = perf_counter() - start
-    whole_s = perf_counter() - start
-    outcome: Outcome = "broken"
-    citations: list[Citation] | None = None
-    answer = ""
-    try:
-        reply = Pointed.model_validate_json(raw)
-    except ValidationError:
-        pass
-    else:
-        answer, citations = reply.answer, cited(reply.sentences, question.passages)
-        if not reply.sentences:
-            outcome = "not_in_terms"
-        elif citations is None:
-            outcome = "false_quote"
-        elif answer.strip():
-            outcome = "answered"
-    return Record(
-        id=question.item.id,
-        request=request,
-        outcome=outcome,
-        citations=citations or [],
-        answer=answer,
-        checked_s=checked_s,
-        whole_s=whole_s,
-        usd=call.usd,
-        raw=raw,
-    )
+    async def pay(question: Question, request: str) -> Record:
+        checked = CheckedReply(question.passages)
+        return await ask_model(
+            model, question, messages(question, titles), checked, request, Pointed
+        )
+
+    return await answers(name, questions, kept(records_file(model, way), identity, pay))
 
 
 def quoted_words(records: Sequence[Record]) -> float:
@@ -193,18 +91,8 @@ def quoted_words(records: Sequence[Record]) -> float:
 
 async def main(name: str) -> None:
     questions, titles = await load_questions()
-    model = MODELS[name]
-
-    def sent(question: Question) -> object:
-        shown = messages(question, titles)
-        return [*settings_of(model), Pointed.model_json_schema(), shown]
-
-    async def ask_kept(question: Question, request: str) -> Record:
-        return await ask(name, question, titles, request)
-
-    file = records_file(model, "numbered")
-    pointed = await answers("numbers", questions, kept(file, sent, ask_kept))
-    copied = await run_model(name, questions, titles)
+    pointed = await run_numbered(name, questions, titles)
+    copied = await run_copied(name, questions, titles)
     print(*HEADER, sep="\n")
     print(table_row(f"{name}: copied quotes", questions, copied))
     print(table_row(f"{name}: numbers of sentences", questions, pointed))

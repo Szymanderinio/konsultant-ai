@@ -102,7 +102,7 @@ flowchart LR
 | `konsultant_ai.corpus` | Source list, hash-checked downloads, Docling conversion, text and tables in reading order | built |
 | `konsultant_ai.retrieval` | Chunkers, embedding models, vectors on disk, Polish word forms for BM25, the index in Qdrant with hybrid search, the reranker | built; `make index` builds the index of the service and replaces the old one without a gap |
 | `konsultant_ai.evaluation` | Test questions, ranking metrics, the comparison | built; LLM judge and CI regression gate in M6 |
-| `konsultant_ai.answering` | The prompt, the call through LiteLLM, the check of every quote before the customer reads a word, the backup model, a trace of each answer in Langfuse | in progress (M4) |
+| `konsultant_ai.answering` | The prompt, the call through LiteLLM, quotes taken from the terms by the number of the sentence, known before the customer reads a word, the backup model, a trace of each answer in Langfuse | in progress (M4) |
 | Agent (M5) | LangGraph, hand-off | planned |
 | Guardrails for customer messages (M7) | Presidio, injection and safety classifiers | planned |
 
@@ -113,7 +113,7 @@ code goes.
 
 | Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, the check of the quotes in a streamed reply, the marks of the answers, `POST /answers`: a backup model, deadlines, a customer who leaves, the sentence without an answer, what the trace keeps | 299 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, what the trace keeps | 313 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 296 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by two lists joined in Qdrant, never outside the insurer's documents; the four searches that are compared; the search of the service, with its models off the event loop; a new index replaces the old one only when it is whole | 20 |
 | Corpus | on the real documents, locally: every quote on its page and whole in a chunk that knows the page, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the real Polish model | 31 |
@@ -176,6 +176,11 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 | How often does it answer one of 15 questions the terms do not cover? The right answer is a hand-off. | M6 | not measured yet |
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
+
+### Answers (M4)
+
+<!-- make compare-answers: start -->
+<!-- make compare-answers: end -->
 
 ### Hybrid search and reranking (M3)
 

@@ -21,16 +21,16 @@ from typing import ClassVar
 
 from pydantic import BaseModel, ConfigDict
 
+from experiments.copied import HAIKU_DIRECT, MODELS
 from experiments.numbered import SYSTEM as POINTING
-from experiments.numbered import Pointed, cited
+from experiments.numbered import Pointed
 from experiments.numbered import messages as pointing
 from konsultant_ai.answering.gateway import Call, reply_pieces
 from konsultant_ai.answering.prompt import Message
+from konsultant_ai.answering.reply import cited
 from konsultant_ai.config import Settings
 from konsultant_ai.evaluation.compare_answers import (
-    HAIKU_DIRECT,
     HEADER,
-    MODELS,
     Question,
     Record,
     answers,

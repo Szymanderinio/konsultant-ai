@@ -60,7 +60,7 @@ src/konsultant_ai/
   health/     dependency probes and the readiness runner
   corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`), text and tables
   retrieval/  chunkers, embedding models, vectors (M2); words for BM25, hybrid search, reranker (M3); `terms.py`, the search of the service (M4)
-  answering/  the prompt, the call through LiteLLM, the check of the quotes while the reply streams (M4)
+  answering/  numbered sentences, the prompt, the call through LiteLLM, the check of the streamed reply, the breaker (M4)
   evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the judge (M6)
   config.py   Settings from the environment and `.env` (read when present in the working dir)
 tests/

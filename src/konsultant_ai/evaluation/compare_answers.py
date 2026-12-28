@@ -1,11 +1,12 @@
-"""Compare the answering models on the golden set (decision 0019).
+"""Compare the answering models on the golden set, and write the third table to the README.
 
-    uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_answers
+    make compare-answers            # the README table
+    make compare-answers FIRST=5    # a quick look, only printed
 
-Every question goes to every model with the five passages that the service's search finds, one
-question at a time per model, so that the times are those of one customer. Needs `make index` and
-the Claude key. Every paid answer is kept in `data/cache/answers/`, and a second run asks only what
-has changed.
+Every question goes to every model the way the service asks it: the five passages of its search, its
+prompt, its check of the reply (decision 0019). The local backup is slow, so it gets every fifth
+question. Needs `make index`, the Claude key and Ollama. Every answer is kept in
+`data/cache/answers/`, and a second run asks only what has changed.
 """
 
 import argparse
@@ -16,28 +17,30 @@ import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass
+from datetime import date
 from difflib import SequenceMatcher
 from pathlib import Path
 from statistics import median
 from time import perf_counter
-from typing import ClassVar, Literal, cast
+from typing import ClassVar, Literal, Protocol, cast
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 from qdrant_client import AsyncQdrantClient
 
-from konsultant_ai.answering.gateway import AnswerModel, Call, reply_pieces
-from konsultant_ai.answering.prompt import messages
-from konsultant_ai.answering.reply import (
-    CheckedReply,
-    Citation,
-    NoAnswerError,
-    Reason,
-    Reply,
+from konsultant_ai.answering.gateway import (
+    BIELIK,
+    HAIKU,
+    SONNET,
+    AnswerModel,
+    Call,
+    reply_pieces,
 )
+from konsultant_ai.answering.prompt import Message, messages
+from konsultant_ai.answering.reply import CheckedReply, Citation, NoAnswerError, Reply
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import ROOT, SOURCES
 from konsultant_ai.corpus.sources import Source, load_sources
-from konsultant_ai.evaluation.compare import holds_answer
+from konsultant_ai.evaluation.compare import README, holds_answer, put_table
 from konsultant_ai.evaluation.compare_search import p95
 from konsultant_ai.evaluation.golden import (
     GOLDEN,
@@ -57,24 +60,15 @@ PASSAGES = ROOT / "data" / "cache" / "passages.json"
 RECORDS = ROOT / "data" / "cache" / "answers"
 DEADLINE_S = 60
 
-HAIKU = "claude-haiku-5-5, effort low"
-HAIKU_DIRECT = "claude-haiku-5-5, effort low, no thinking"
-HAIKU_MEDIUM = "claude-haiku-5-5, effort medium"
-SONNET = "claude-sonnet-5-6, effort low"
-MODELS = {
-    HAIKU: AnswerModel("anthropic/claude-haiku-5-5", "low"),
-    HAIKU_DIRECT: AnswerModel("anthropic/claude-haiku-5-5", "low", thinking=False),
-    HAIKU_MEDIUM: AnswerModel("anthropic/claude-haiku-5-5", "medium"),
-    SONNET: AnswerModel("anthropic/claude-sonnet-5-6", "low"),
-}
-# Written before the first run (decision 0019): the simpler way, then the other one.
-STEPS = (
-    ("Haiku with effort medium instead of low", HAIKU, HAIKU_MEDIUM),
-    ("Sonnet instead of Haiku", HAIKU, SONNET),
-)
+AT_ONCE = 4  # questions to one Claude model; the times are the same as one by one (decision 0019)
+CLAUDE = {"Claude Haiku 5.5": HAIKU, "Claude Sonnet 5.6": SONNET}
+BACKUP = "Bielik 7B, on a laptop"
+EVERY = 5  # the backup answers every fifth question
+START, END = "<!-- make compare-answers: start -->", "<!-- make compare-answers: end -->"
 
 type Kind = Literal["answerable", "unanswerable", "not found"]
-type Outcome = Reason | Literal["answered"]
+# "false_quote" is only in the kept answers of `experiments/copied.py`.
+type Outcome = Literal["answered", "not_in_terms", "broken", "false_quote"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,10 +104,11 @@ def kind_of(question: Question) -> Kind:
     return "answerable" if held else "not found"
 
 
-def is_right(question: Question, record: Record) -> bool:
-    """The right sentence quoted, or the admission that the terms do not say."""
-    if question.item.kind == "unanswerable":
-        return record.outcome == "not_in_terms"
+def is_good(question: Question, record: Record) -> bool:
+    """The right sentence quoted when the passages hold it, no answer when they do not. Where the
+    search did not find the answer, "I do not find it" is the only right thing to say."""
+    if kind_of(question) != "answerable":
+        return record.outcome != "answered"
     return any(_same_place(question.item, citation) for citation in record.citations)
 
 
@@ -128,19 +123,32 @@ def _same_place(item: GoldenItem, citation: Citation) -> bool:
     return 2 * run >= min(len(ours), len(theirs))
 
 
+class Checked(Protocol):
+    citations: list[Citation]
+    answer: str
+
+    def add(self, piece: str) -> str: ...
+
+    def end(self) -> None: ...
+
+
 async def ask_model(
-    model: AnswerModel, question: Question, titles: Mapping[str, str], request: str
+    model: AnswerModel,
+    question: Question,
+    sent: Sequence[Message],
+    checked: Checked,
+    request: str,
+    shape: type[BaseModel] = Reply,
 ) -> Record:
     """The reply is read to its end even when a check fails: the price comes last."""
-    checked, call = CheckedReply(question.passages), Call()
+    call = Call()
     outcome: Outcome = "answered"
     checked_s: float | None = None
     raw, start = "", perf_counter()
-    sent = messages(question.item.question, question.passages, titles)
-    key = Settings().anthropic_api_key
+    key = None if model.api_base else Settings().anthropic_api_key
     async with (
         asyncio.timeout(DEADLINE_S),
-        aclosing(reply_pieces(model, sent, key, call)) as pieces,
+        aclosing(reply_pieces(model, sent, key, call, shape)) as pieces,
     ):
         async for piece in pieces:
             raw += piece
@@ -179,8 +187,9 @@ def settings_of(model: AnswerModel) -> list[object]:
     return [model.name, model.effort, *([] if model.thinking else ["no thinking"])]
 
 
-def records_file(model: AnswerModel, way: str = "") -> Path:
-    parts = [model.name.split("/")[-1], model.effort, "" if model.thinking else "direct", way]
+def records_file(model: AnswerModel, way: str) -> Path:
+    name = model.name.split("/")[-1].split(":")[0]
+    parts = [name, model.effort, "" if model.thinking else "direct", way]
     return RECORDS / f"{'-'.join(part for part in parts if part)}.jsonl"
 
 
@@ -242,7 +251,7 @@ async def find_passages(items: list[GoldenItem], sources: list[Source]) -> list[
 
 
 COLUMNS = [
-    "Model", "right quote", "said that the terms do not say", "made-up quote",
+    "Model", "good", "right quote", "answered without a basis",
     "first words, s (median, p95)", "whole answer, s (median, p95)", "USD per 1000 questions",
 ]  # fmt: skip
 HEADER = (f"| {' | '.join(COLUMNS)} |", "|" + "---|" * len(COLUMNS))
@@ -250,10 +259,8 @@ HEADER = (f"| {' | '.join(COLUMNS)} |", "|" + "---|" * len(COLUMNS))
 
 def table_row(name: str, questions: Sequence[Question], records: Sequence[Record]) -> str:
     pairs = list(zip(questions, records, strict=True))
-
-    def right(kind: Kind) -> str:
-        of_kind = [is_right(q, r) for q, r in pairs if kind_of(q) == kind]
-        return f"{sum(of_kind)} of {len(of_kind)}"
+    held = [is_good(q, r) for q, r in pairs if kind_of(q) == "answerable"]
+    others = [is_good(q, r) for q, r in pairs if kind_of(q) != "answerable"]
 
     def seconds(values: list[float]) -> str:
         return f"{median(values):.1f}, {p95(values):.1f}" if values else "none"
@@ -261,9 +268,9 @@ def table_row(name: str, questions: Sequence[Question], records: Sequence[Record
     answered = [r for r in records if r.outcome == "answered"]
     cells = [
         name,
-        right("answerable"),
-        right("unanswerable"),
-        f"{sum(r.outcome == 'false_quote' for r in records)} of {len(records)}",
+        f"{sum(held) + sum(others)} of {len(records)}",
+        f"{sum(held)} of {len(held)}",
+        f"{others.count(False)} of {len(others)}",
         seconds([r.checked_s for r in answered if r.checked_s is not None]),
         seconds([r.whole_s for r in answered]),
         f"{1000 * sum(r.usd for r in records) / len(records):.2f}",
@@ -274,16 +281,14 @@ def table_row(name: str, questions: Sequence[Question], records: Sequence[Record
 def step_line(
     name: str, questions: Sequence[Question], simpler: Sequence[Record], other: Sequence[Record]
 ) -> str:
-    """Questions that are right on one side only. Those whose answer the search did not find are
-    left out: there both an answer from another place and the admission can be right."""
+    """Questions that are good on one side only."""
     pairs = [
-        (is_right(q, before), is_right(q, after))
+        (is_good(q, before), is_good(q, after))
         for q, before, after in zip(questions, simpler, other, strict=True)
-        if kind_of(q) != "not found"
     ]
     gained = sum(after and not before for before, after in pairs)
     lost = sum(before and not after for before, after in pairs)
-    return f"- {name}: {gained} gained, {lost} lost, p = {sign_test(gained, lost):.3f}"
+    return f"- {name}: {gained} questions gained, {lost} lost, p = {sign_test(gained, lost):.3f}"
 
 
 async def load_questions(first: int | None = None) -> tuple[list[Question], dict[str, str]]:
@@ -293,33 +298,60 @@ async def load_questions(first: int | None = None) -> tuple[list[Question], dict
 
 
 async def run_model(
-    name: str, questions: list[Question], titles: Mapping[str, str]
+    model: AnswerModel, questions: Sequence[Question], titles: Mapping[str, str], at_once: int = 1
 ) -> list[Record]:
-    model = MODELS[name]
+    """The model asked as the service asks it; the records in the order of the questions."""
 
-    def sent(question: Question) -> object:
-        shown = messages(question.item.question, question.passages, titles)
-        return [*settings_of(model), Reply.model_json_schema(), shown]
+    def sent(question: Question) -> list[Message]:
+        return messages(question.item.question, question.passages, titles)
 
-    async def ask(question: Question, request: str) -> Record:
-        return await ask_model(model, question, titles, request)
+    def identity(question: Question) -> object:
+        return [*settings_of(model), Reply.model_json_schema(), sent(question)]
 
-    return await answers(name, questions, kept(records_file(model), sent, ask))
+    async def pay(question: Question, request: str) -> Record:
+        checked = CheckedReply(question.passages)
+        return await ask_model(model, question, sent(question), checked, request)
+
+    ask = kept(records_file(model, "service"), identity, pay)
+    name = model.name.split("/")[-1]
+    parts = [answers(name, questions[start::at_once], ask) for start in range(at_once)]
+    given = {record.id: record for part in await asyncio.gather(*parts) for record in part}
+    return [given[question.item.id] for question in questions]
 
 
 async def measure(first: int | None) -> str:
     questions, titles = await load_questions(first)
-    of_models = await asyncio.gather(*(run_model(name, questions, titles) for name in MODELS))
-    records = dict(zip(MODELS, of_models, strict=True))
-    lines = [table_row(name, questions, of_model) for name, of_model in records.items()]
-    steps = [step_line(name, questions, records[a], records[b]) for name, a, b in STEPS]
-    return "\n".join([*HEADER, *lines, "", *steps])
+    few = questions[::EVERY]
+    backup, *of_claude = await asyncio.gather(
+        run_model(BIELIK, few, titles),
+        *(run_model(model, questions, titles, AT_ONCE) for model in CLAUDE.values()),
+    )
+    rows = [
+        table_row(name, questions, records) for name, records in zip(CLAUDE, of_claude, strict=True)
+    ]
+    haiku, sonnet = of_claude
+    return "\n".join(
+        [
+            f"`make compare-answers`, {date.today().isoformat()}:",
+            "",
+            *HEADER,
+            *rows,
+            table_row(BACKUP, few, backup),
+            "",
+            step_line("Sonnet instead of Haiku", questions, haiku, sonnet),
+        ]
+    )
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Compare the answering models.")
-    parser.add_argument("--first", type=int, help="only this many questions")
-    print(asyncio.run(measure(cast(int | None, parser.parse_args(argv).first))))
+    parser.add_argument("--first", type=int, help="only this many questions, and only print")
+    first = cast(int | None, parser.parse_args(argv).first)
+    table = asyncio.run(measure(first))
+    print(table)
+    if first is None:
+        readme = README.read_text(encoding="utf-8")
+        README.write_text(put_table(readme, table, START, END), encoding="utf-8")
     return 0
 
 

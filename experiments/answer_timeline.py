@@ -1,9 +1,9 @@
 """Where the seconds of one answer go: thinking, copied quotes, the answer (decision 0019).
 
-    uv run --group embeddings --group lemmas python experiments/answer_timeline.py
+    uv run --group embeddings --group lemmas python -m experiments.answer_timeline
 
 Six golden questions to Haiku with effort low, each with thinking and without it. Needs the
-passages that `make compare-answers` keeps. Spends less than 0.02 USD.
+index that `make index` builds. Spends less than 0.02 USD.
 """
 
 import asyncio
@@ -13,8 +13,7 @@ from time import perf_counter
 from anthropic import AsyncAnthropic
 from anthropic.types import ThinkingConfigParam
 
-from konsultant_ai.answering.prompt import messages
-from konsultant_ai.answering.reply import Reply
+from experiments.copied import Reply, messages
 from konsultant_ai.config import Settings
 from konsultant_ai.evaluation.compare_answers import Question, load_questions
 

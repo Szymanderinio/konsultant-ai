@@ -56,7 +56,7 @@ compare:  ## compare embedding models and chunkers (needs `make corpus`), write 
 compare-search: up lemma-model  ## compare searches and rerankers (needs `make corpus`), write the README table
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_search $(if $(FIRST),--first $(FIRST)) $(if $(SHORT),--short)
 
-compare-answers: up lemma-model  ## compare the answering models (needs `make index` and a Claude key; costs about 2 USD)
+compare-answers: up lemma-model  ## compare the answering models (needs `make index`, a Claude key and Ollama; costs about 2 USD), write the README table
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_answers $(if $(FIRST),--first $(FIRST))
 
 readme-media: up lemma-model  ## recapture the README images from the running system

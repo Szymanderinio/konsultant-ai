@@ -84,7 +84,13 @@ questions gained than lost, with p < 0.05 in the exact sign test on the 123.
    the owner decided, on 2026-12-28: numbers, for the sooner first words. **Written before the next run:** both ways
    of Sonnet are asked twice more (`experiments/sonnet_again.py`), and a question is good for a way when at least
    two of its three runs are good. If the copied quotes are then better with p < 0.05, the choice goes back to the
-   owner; otherwise numbers stay.
+   owner; otherwise numbers stay. They stay: 133, 133 and 134 of 137 against 135, 134 and 134; 0 gained and the
+   same 2 lost.
+
+   **Written before the run of the finished service** (`make compare-answers`). In 30 of its 97 Polish answers
+   Sonnet said "Pan" or "Pani", and the spec wants the second person ("zgłoś"), so the prompt now says so. The new
+   rule stays if fewer answers use the formal address and the count is not worse than that of the three runs above
+   with p < 0.05.
 2. **When.** No text before its quotes are checked, whatever the time. Then the answer is streamed if that saves the
    customer at least 1 second at the median, with Claude or with Bielik; otherwise it is sent whole, because a
    whole answer cannot break off in the middle. One second is

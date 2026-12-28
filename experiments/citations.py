@@ -1,10 +1,10 @@
 """The citations of the Claude API against quotes in our own JSON, measured (decision 0019).
 
-    uv run --group embeddings --group lemmas python experiments/citations.py
+    uv run --group embeddings --group lemmas python -m experiments.citations
 
 With citations the API finds the quoted text itself, and each quote comes after the words that it
-supports. Only Claude has them. The same model, effort, passages and marks as in `make
-compare-answers`; run that first. Spends about 0.10 USD.
+supports. Only Claude has them. The same model, effort, passages and marks as in
+`experiments/copied.py`; run that first. Spends about 0.10 USD.
 """
 
 import asyncio
@@ -15,10 +15,10 @@ from time import perf_counter
 from anthropic import AsyncAnthropic
 from anthropic.types import CitationCharLocation, DocumentBlockParam, TextBlockParam
 
+from experiments.copied import HAIKU, run_copied
 from konsultant_ai.answering.reply import Citation
 from konsultant_ai.config import Settings
 from konsultant_ai.evaluation.compare_answers import (
-    HAIKU,
     HEADER,
     RECORDS,
     Outcome,
@@ -27,7 +27,6 @@ from konsultant_ai.evaluation.compare_answers import (
     answers,
     kept,
     load_questions,
-    run_model,
     step_line,
     table_row,
 )
@@ -35,7 +34,7 @@ from konsultant_ai.evaluation.compare_answers import (
 MODEL = "claude-haiku-5-5"
 USD_IN, USD_OUT = 0.10e-6, 0.50e-6  # per token; platform.claude.com pricing, 2026-12-28
 NOT_IN_TERMS = "NOT_IN_TERMS"
-# The rules of `answering/prompt.py`, with citations in the place of `quotes`.
+# The rules of `experiments/copied.py`, with citations in the place of `quotes`.
 SYSTEM = f"""\
 You answer customers of a contact centre for motor insurance. You get passages from the insurance
 terms and the law that apply to this customer, and the customer's question.
@@ -100,7 +99,7 @@ async def ask(
         if block.type == "text":
             blocks.append((block.text, len(block.citations or [])))
     answer = "".join(text for text, _ in blocks)
-    outcome: Outcome = "answered" if citations else "false_quote"
+    outcome: Outcome = "answered" if citations else "broken"
     if answer.strip() == NOT_IN_TERMS:
         outcome = "not_in_terms"
     return Record(
@@ -129,7 +128,7 @@ async def main() -> None:
 
         file = RECORDS / "haiku-citations.jsonl"
         cited = await answers("citations", questions, kept(file, sent, ask_kept))
-    quoted = await run_model(HAIKU, questions, titles)
+    quoted = await run_copied(HAIKU, questions, titles)
     print(*HEADER, sep="\n")
     print(table_row("quotes in our JSON", questions, quoted))
     print(table_row("citations of the API", questions, cited))

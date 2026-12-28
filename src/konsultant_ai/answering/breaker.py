@@ -1,0 +1,36 @@
+"""Leaves a failing model alone for a while, so that customers do not wait for it one by one.
+
+The circuit breaker pattern: https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker
+The router of LiteLLM has one too, but it gives up a stream after its first piece (decision 0019).
+"""
+
+import time
+from collections.abc import Callable
+
+# The example of LiteLLM: https://docs.litellm.ai/docs/proxy/reliability
+FAILURES = 3  # one after another
+ASIDE_S = 30
+
+
+class Breaker:
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock: Callable[[], float] = clock
+        self._failures: int = 0
+        self._aside_until: float = 0.0
+
+    def lets_through(self) -> bool:
+        """After the pause one question tries the model, and the others keep passing it by until
+        that one ends well. A trial without a result makes room for the next one after a pause."""
+        if self._failures < FAILURES:
+            return True
+        if self._clock() < self._aside_until:
+            return False
+        self._aside_until = self._clock() + ASIDE_S
+        return True
+
+    def failed(self) -> None:
+        self._failures += 1
+        self._aside_until = self._clock() + ASIDE_S
+
+    def worked(self) -> None:
+        self._failures = 0

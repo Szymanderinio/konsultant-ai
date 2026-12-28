@@ -1,33 +1,16 @@
-"""Sonnet with copied quotes and with numbers of sentences, each asked twice more (decision 0019).
+"""Sonnet with copied quotes and with numbers of sentences, three runs of each (decision 0019).
 
     uv run --group embeddings --group lemmas python -m experiments.sonnet_again
 
 One run does not show what is chance: Haiku, asked twice, changed its mark on 7 of 137 questions.
-The first runs are those of `make compare-answers` and `experiments/numbered.py`. About 8 USD.
+The first runs are those of `experiments/copied.py` and `experiments/numbered.py`. About 8 USD.
 """
 
 import asyncio
-from collections.abc import Sequence
 
-from experiments.numbered import Pointed, ask
-from experiments.numbered import messages as numbered_messages
-from konsultant_ai.answering.prompt import messages
-from konsultant_ai.answering.reply import Reply
-from konsultant_ai.evaluation.compare_answers import (
-    MODELS,
-    SONNET,
-    Question,
-    Record,
-    answers,
-    ask_model,
-    is_right,
-    kept,
-    kind_of,
-    known_records,
-    load_questions,
-    records_file,
-    settings_of,
-)
+from experiments.copied import SONNET, run_copied
+from experiments.numbered import run_numbered
+from konsultant_ai.evaluation.compare_answers import Question, Record, is_good, load_questions
 from konsultant_ai.evaluation.metrics import sign_test
 
 RUNS = 3
@@ -35,38 +18,13 @@ AT_ONCE = 4  # questions of one run
 WAYS = ("copied", "numbers")
 
 
-def is_good(question: Question, record: Record) -> bool:
-    """The right quote when the passages hold the answer, no answer when they do not."""
-    if kind_of(question) == "answerable":
-        return is_right(question, record)
-    return record.outcome != "answered"
-
-
 async def run(
-    way: str, number: int, questions: Sequence[Question], titles: dict[str, str]
+    way: str, number: int, questions: list[Question], titles: dict[str, str]
 ) -> dict[str, Record]:
-    model = MODELS[SONNET]
-
-    def sent(question: Question) -> object:
-        if way == "numbers":
-            shape, shown = Pointed.model_json_schema(), numbered_messages(question, titles)
-        else:
-            shape = Reply.model_json_schema()
-            shown = messages(question.item.question, question.passages, titles)
-        return [*settings_of(model), shape, shown]
-
-    async def pay(question: Question, request: str) -> Record:
-        if way == "numbers":
-            return await ask(SONNET, question, titles, request)
-        return await ask_model(model, question, titles, request)
-
     first = "numbered" if way == "numbers" else ""
-    file = records_file(model, first if number == 1 else f"{way}-run-{number}")
-    if number == 1:
-        return {record.id: record for record in known_records(file).values()}
-    ask_kept = kept(file, sent, pay)
-    name = f"{way}, run {number}"
-    parts = [answers(name, questions[start::AT_ONCE], ask_kept) for start in range(AT_ONCE)]
+    file = first if number == 1 else f"{way}-run-{number}"
+    ask = run_numbered if way == "numbers" else run_copied
+    parts = [ask(SONNET, questions[start::AT_ONCE], titles, file) for start in range(AT_ONCE)]
     return {record.id: record for part in await asyncio.gather(*parts) for record in part}
 
 

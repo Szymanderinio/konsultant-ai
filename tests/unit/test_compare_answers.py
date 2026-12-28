@@ -9,7 +9,7 @@ from konsultant_ai.evaluation.compare_answers import (
     Outcome,
     Question,
     Record,
-    is_right,
+    is_good,
     kind_of,
     known_records,
     step_line,
@@ -72,38 +72,49 @@ def test_a_question_is_told_apart_by_what_its_passages_hold() -> None:
 
 
 @pytest.mark.parametrize(
-    ("question", "given", "right"),
+    ("question", "given", "good"),
     [
         (FOUND, record(), True),
         (FOUND, record(quote="na zgłoszenie szkody od dnia zdarzenia."), True),  # a part of it
         (FOUND, record(quote="Składka jest płatna z góry."), False),  # true, but another sentence
         (FOUND, record(document="ac"), False),
         (FOUND, record("not_in_terms"), False),
-        (FOUND, record("false_quote"), False),
+        (FOUND, record("broken"), False),
         (NOT_THERE, record("not_in_terms"), True),
-        (NOT_THERE, record("false_quote"), False),
+        (NOT_THERE, record("broken"), True),  # the customer reads no answer
         (NOT_THERE, record(), False),
+        (MISSED, record("not_in_terms"), True),
+        (MISSED, record(quote="Składka jest płatna z góry."), False),
     ],
 )
-def test_right_is_the_right_quote_or_the_admission(
-    question: Question, given: Record, right: bool
+def test_good_is_the_right_quote_or_no_answer_when_the_passages_do_not_hold_it(
+    question: Question, given: Record, good: bool
 ) -> None:
-    assert is_right(question, given) is right
+    assert is_good(question, given) is good
 
 
-def test_the_row_counts_each_kind_of_question_apart() -> None:
-    questions = [FOUND, NOT_THERE, MISSED]
-    records = [record(whole_s=2.0), record("not_in_terms", checked_s=None), record("false_quote")]
+def test_the_row_counts_quotes_and_answers_without_a_basis_apart() -> None:
+    questions = [FOUND, FOUND, NOT_THERE, MISSED, NOT_THERE, NOT_THERE]
+    records = [
+        record(whole_s=2.0),
+        record("not_in_terms", checked_s=None),
+        record("not_in_terms", checked_s=None),
+        record(checked_s=3.0, whole_s=4.0),
+        record(checked_s=3.0, whole_s=4.0),
+        record("broken", checked_s=9.0, whole_s=9.0),
+    ]
     assert table_row("haiku", questions, records) == (
-        "| haiku | 1 of 1 | 1 of 1 | 1 of 3 | 1.0, 1.0 | 2.0, 2.0 | 1.00 |"
+        "| haiku | 3 of 6 | 1 of 2 | 2 of 4 | 3.0, 3.0 | 4.0, 4.0 | 1.00 |"
     )
 
 
-def test_a_step_leaves_out_the_questions_whose_answer_the_search_did_not_find() -> None:
-    questions = [FOUND, NOT_THERE, MISSED]
-    simpler = [record("not_in_terms"), record("not_in_terms"), record("false_quote")]
-    other = [record(), record(), record()]
-    assert step_line("a", questions, simpler, other) == "- a: 1 gained, 1 lost, p = 1.000"
+def test_a_step_counts_the_questions_that_are_good_on_one_side_only() -> None:
+    questions = [FOUND, FOUND, NOT_THERE, MISSED, FOUND]
+    simpler = [record("not_in_terms"), record(), record(), record("not_in_terms"), record("broken")]
+    other = [record(), record(), record("not_in_terms"), record(), record()]
+    assert step_line("a", questions, simpler, other) == (
+        "- a: 3 questions gained, 1 lost, p = 0.625"
+    )
 
 
 def test_a_paid_answer_is_used_again_only_for_the_same_request(tmp_path: Path) -> None:

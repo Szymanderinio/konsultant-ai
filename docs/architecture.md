@@ -11,10 +11,10 @@ The diagram of the target system, with what is built and what is planned, is in 
 |---|---|---|
 | `konsultant_ai.api` | The app factory, lifespan (clients open and close), routes, status codes | What "healthy" means |
 | `konsultant_ai.health` | The probes and the readiness runner: concurrency, deadlines, the report | HTTP |
-| `konsultant_ai.answering` | One answer from the search to the last word: the prompt, the call through LiteLLM, the check of the quotes in the stream, the backup model, deadlines, the trace in Langfuse (M4) | HTTP, the fixed sentences of the endpoint: that is `api` |
+| `konsultant_ai.answering` | One answer from the search to the last word: the prompt, the call through LiteLLM, the sentences with numbers, the check of the reply in the stream, the backup model and the breaker in front of each, deadlines, the trace in Langfuse (M4) | HTTP, the fixed sentences of the endpoint: that is `api` |
 | `konsultant_ai.retrieval` | The three chunkers, the embedding models, vectors on disk, search by similarity (M2); the words of a text for BM25, the index in Qdrant, hybrid search and the reranker (M3); `TermsSearch`, the search the service calls, and `make index` (M4) | Whether the results are good: that is `evaluation` |
 | `konsultant_ai.corpus` | The source list, hash-checked downloads, Docling conversion in a subprocess, text per page; headings, paragraphs and table rows in reading order | Chunking and search |
-| `konsultant_ai.evaluation` | The golden set (M1), ranking metrics and the comparison tables (M2, M3), the judge (from M6) | How the search works |
+| `konsultant_ai.evaluation` | The golden set (M1), ranking metrics and the comparison tables (M2, M3, M4), the judge (from M6) | How the search works |
 | `konsultant_ai.config` | Every setting and its default; secrets as `SecretStr`; reads `.env` when present | Where the deployment puts its secrets |
 
 ## Layer rules
@@ -59,5 +59,5 @@ The diagram of the target system, with what is built and what is planned, is in 
   (sentence-transformers, torch) and `lemmas` (spaCy). `make dev` starts with both. CI has neither: a test that
   starts the app gives it `no_answerer` from `tests/fakes.py`.
 - An answering model: an `AnswerModel` in `answering/gateway.py`, its place in the order of `open_answerer`
-  (`api/answers.py`), and a row in `MODELS` of `evaluation/compare_answers.py`.
+  (`api/answers.py`), and a row in `CLAUDE` of `evaluation/compare_answers.py`.
 - A sentence that the customer reads and no model writes: `api/answers.py`, in Polish and in English.

@@ -1,8 +1,8 @@
 """One question, from the search to the last word of the answer.
 
 A model can be replaced as long as the customer has seen nothing. The first words come after the
-quotes, so that is later than the first piece of the reply: a fallback inside LiteLLM would end
-there (decision 0019).
+numbers of the sentences, so that is later than the first piece of the reply, and the fallback of
+LiteLLM ends there (decision 0019).
 """
 
 import asyncio
@@ -11,10 +11,11 @@ from collections.abc import AsyncGenerator, Generator, Mapping, Sequence
 from contextlib import aclosing, contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
-from typing import Literal, Protocol
+from typing import Protocol
 
 from langfuse import Langfuse, LangfuseGeneration, LangfuseRetriever, LangfuseSpan
 
+from konsultant_ai.answering.breaker import Breaker
 from konsultant_ai.answering.gateway import Call
 from konsultant_ai.answering.prompt import Message, messages
 from konsultant_ai.answering.reply import CheckedReply, Citation, NoAnswerError
@@ -24,7 +25,6 @@ from konsultant_ai.retrieval.chunking import Chunk
 log = logging.getLogger(__name__)
 
 SEARCH_S = 10
-FIRST_WORDS_S = 20
 PAUSE_S = 10  # between two pieces, once the customer reads
 
 
@@ -35,6 +35,9 @@ class Search(Protocol):
 class Model(Protocol):
     @property
     def name(self) -> str: ...
+
+    @property
+    def first_words_s(self) -> float: ...
 
     def reply(self, messages: Sequence[Message], call: Call) -> AsyncGenerator[str]: ...
 
@@ -51,7 +54,7 @@ class Done:
 
 @dataclass(frozen=True, slots=True)
 class NoAnswer:
-    reason: Literal["not_in_terms", "false_quote"]
+    """The passages do not say."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,32 +69,36 @@ async def answer(
     question: str,
     documents: set[str],
     search: Search,
-    models: Sequence[Model],
+    models: Sequence[tuple[Model, Breaker]],
     titles: Mapping[str, str],
     trace: LangfuseSpan,
 ) -> AsyncGenerator[Event]:
     """The models in the order in which they are asked: the next one only when the one before it
-    failed and showed nothing."""
+    failed and showed nothing, or keeps failing and is left alone for a while."""
     try:
         passages = await _found(question, documents, search, trace)
     except Exception:  # Qdrant or a model of the search: the customer hears it either way
         yield Failed(after_words=False)
         return
     sent = messages(question, passages, titles)
-    for model in models:
+    for model, breaker in models:
+        if not breaker.lets_through():
+            continue
         checked = CheckedReply(passages)
         try:
             async with aclosing(_words(model, sent, checked, trace)) as words:
                 async for text in words:
                     yield Text(text)
+            breaker.worked()
             yield Done(checked.citations)
             return
         except NoAnswerError as error:
-            if error.reason != "broken":
-                yield NoAnswer(error.reason)
+            breaker.worked()  # the provider is there, whatever the model wrote
+            if error.reason == "not_in_terms":
+                yield NoAnswer()
                 return
-        except Exception:  # noqa: S110  # whatever broke is in the log and in the trace
-            pass
+        except Exception:  # whatever broke is in the log and in the trace
+            breaker.failed()
         if checked.answer:
             yield Failed(after_words=True)
             return
@@ -108,7 +115,7 @@ class Answerer:
         self.titles: dict[str, str] = {source.id: source.title for source in sources}
         self.insurers: set[str] = insurers(sources)
         self._search: Search = search
-        self._models: Sequence[Model] = models
+        self._models: list[tuple[Model, Breaker]] = [(model, Breaker()) for model in models]
         self._sources: list[Source] = sources
         self._traces: Langfuse = traces
 
@@ -127,8 +134,8 @@ class Answerer:
                             words += text
                         case Done(citations):
                             ending = "answered"
-                        case NoAnswer(reason):
-                            ending = reason
+                        case NoAnswer():
+                            ending = "not_in_terms"
                         case Failed():
                             ending = "failed"
                     yield event
@@ -158,7 +165,7 @@ async def _words(
         name="reply", as_type="generation", model=model.name, input=list(sent)
     )
     loop = asyncio.get_running_loop()
-    deadline = loop.time() + FIRST_WORDS_S
+    deadline = loop.time() + model.first_words_s
     pieces = model.reply(sent, call)
     with _recorded(step, model.name):
         try:

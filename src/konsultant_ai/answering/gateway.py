@@ -12,7 +12,7 @@ from konsultant_ai.answering.prompt import Message
 from konsultant_ai.answering.reply import Reply
 
 # LiteLLM 1.114.2 does not know Sonnet 5.6. Without this line it asks for the reply through a tool,
-# which does not promise that the quotes come first, and it counts the call as free.
+# which does not promise that the sentences come first, and it counts the call as free.
 litellm.register_model(
     {"claude-sonnet-5-6": dict(cast(dict[str, object], litellm.model_cost["claude-sonnet-5-5"]))}
 )
@@ -21,6 +21,7 @@ litellm.register_model(
 @dataclass(frozen=True, slots=True)
 class AnswerModel:
     name: str  # as LiteLLM writes it: provider/model
+    first_words_s: float  # the deadline: longer than the slowest answer measured (decision 0019)
     effort: Literal["low", "medium"] | None = None
     thinking: bool = True  # False turns off what Haiku does by itself; Sonnet 5.6 refuses that
     api_base: str | None = None
@@ -28,9 +29,11 @@ class AnswerModel:
     max_tokens: int = 16_000  # the thinking counts too
 
 
-HAIKU = AnswerModel("anthropic/claude-haiku-5-5", "low")
+HAIKU = AnswerModel("anthropic/claude-haiku-5-5", 15, "low")
+SONNET = AnswerModel("anthropic/claude-sonnet-5-6", 15, "low")
 BIELIK = AnswerModel(
     "ollama_chat/SpeakLeash/bielik-minitron-7B-v3.0-instruct:Q4_K_M",
+    first_words_s=45,
     api_base="http://127.0.0.1:11434",
     context=16_384,
     max_tokens=600,  # it can write numbers of sentences without an end
@@ -91,6 +94,10 @@ class GatewayModel:
     @property
     def name(self) -> str:
         return self.model.name
+
+    @property
+    def first_words_s(self) -> float:
+        return self.model.first_words_s
 
     def reply(self, messages: Sequence[Message], call: Call) -> AsyncGenerator[str]:
         return reply_pieces(self.model, messages, self.key, call)
