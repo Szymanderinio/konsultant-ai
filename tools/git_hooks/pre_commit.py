@@ -31,7 +31,10 @@ SECRET_TEXT = {
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+    """The output as text; bytes that are not (the diff of a picture) become a question mark."""
+    return subprocess.run(
+        ["git", *args], capture_output=True, encoding="utf-8", errors="replace", check=True
+    ).stdout
 
 
 def path_problems(paths: list[str], sizes: dict[str, int]) -> list[str]:
@@ -82,7 +85,7 @@ def lint_problems(paths: list[str]) -> list[str]:
     if not RUFF.exists():
         return []
     found: list[str] = []
-    for path in (path for path in paths if path.endswith(".py")):
+    for path in (p for p in paths if p.endswith(".py") and not Path(p).is_symlink()):
         code = git("show", f":{path}")
         for command in (["check", "--quiet", "--output-format=concise"], ["format", "--check"]):
             result = subprocess.run(
