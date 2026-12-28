@@ -20,6 +20,8 @@ from experiments.copied import HAIKU, MODELS, run_copied
 from konsultant_ai.answering import prompt
 from konsultant_ai.answering.prompt import Message
 from konsultant_ai.answering.reply import CheckedReply
+from konsultant_ai.corpus.build import SOURCES
+from konsultant_ai.corpus.sources import load_sources
 from konsultant_ai.evaluation.compare_answers import (
     HEADER,
     Question,
@@ -70,13 +72,14 @@ async def run_numbered(
     name: str, questions: Sequence[Question], titles: Mapping[str, str], way: str = "numbered"
 ) -> list[Record]:
     model = MODELS[name]
+    sources = {source.id: source for source in load_sources(SOURCES)}
 
     def identity(question: Question) -> object:
         shown = messages(question, titles)
         return [*settings_of(model), Pointed.model_json_schema(), shown]
 
     async def pay(question: Question, request: str) -> Record:
-        checked = CheckedReply(question.passages)
+        checked = CheckedReply(question.passages, sources)
         return await ask_model(
             model, question, messages(question, titles), checked, request, Pointed
         )
@@ -90,7 +93,8 @@ def quoted_words(records: Sequence[Record]) -> float:
 
 
 async def main(name: str) -> None:
-    questions, titles = await load_questions()
+    questions, sources = await load_questions()
+    titles = {source.id: source.title for source in sources}
     pointed = await run_numbered(name, questions, titles)
     copied = await run_copied(name, questions, titles)
     print(*HEADER, sep="\n")

@@ -44,10 +44,12 @@ def test_every_quote_has_its_page_in_the_index() -> None:
 
 
 def test_every_quote_that_can_be_given_is_one_piece_of_its_document() -> None:
-    documents = load_benchmark().documents
+    benchmark = load_benchmark()
+    documents = benchmark.documents
+    sources = {s.id: s.model_copy(update={"disputed": ()}) for s in benchmark.sources}
     whole = {name: " ".join(block.text for block in blocks) for name, blocks in documents.items()}
     chunks = chunks_to_index(documents, token_counter())
-    quotes = [quote for c in chunks for n in numbered([c]) for quote in cited([n], [c]) or []]
+    quotes = [quote for c in chunks for n in numbered([c]) for quote in cited([n], [c], sources)]
 
     assert len(quotes) > len(chunks)
     assert [quote.text for quote in quotes if quote.text not in whole[quote.document]] == []

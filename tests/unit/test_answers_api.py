@@ -1,9 +1,12 @@
 """`POST /answers`: what a chat window gets over SSE."""
 
+import asyncio
+import gc
 import json
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, MutableMapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from typing import override
 
 import httpx
 import pytest
@@ -11,7 +14,7 @@ import pytest
 from konsultant_ai.answering.answer import Answerer
 from konsultant_ai.answering.gateway import Call
 from konsultant_ai.answering.prompt import Message
-from konsultant_ai.api.answers import get_answerer
+from konsultant_ai.api.answers import get_answerer, open_traces
 from konsultant_ai.api.app import create_app
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.sources import Disputed, Source
@@ -123,6 +126,60 @@ async def test_a_failure_of_every_model_is_an_event_of_its_own() -> None:
     assert "konsultantem" in str(data)
 
 
+async def test_an_answer_that_breaks_off_is_taken_back() -> None:
+    [first, (name, data)] = await ask(
+        client_for('{"sentences":[1],"answer":"Masz 7'), insurer="PZU"
+    )
+    assert first == ("text", {"text": "Masz 7"})
+    assert name == "failed"
+    assert "nie kieruj się tym, co widać wyżej" in str(data)
+
+
+async def test_a_customer_who_leaves_while_the_words_wait_stops_the_model() -> None:
+    """The connection takes nothing more, so the next words wait in `send` when the news comes."""
+    stopped, stuck = asyncio.Event(), asyncio.Event()
+
+    class Talks(Writes):
+        @override
+        async def reply(self, messages: Sequence[Message], call: Call) -> AsyncGenerator[str]:
+            try:
+                yield '{"sentences":[1],"answer":"Masz'
+                while True:
+                    yield " 7"
+            finally:
+                stopped.set()
+
+    app = create_app(Settings())
+    answerer = Answerer(Search(), [Talks("")], SOURCES, NO_TRACES)
+    app.dependency_overrides[get_answerer] = lambda: answerer
+    body = json.dumps({"question": "Ile mam dni?", "insurer": "PZU"}).encode()
+    news: list[MutableMapping[str, object]] = [
+        {"type": "http.request", "body": body, "more_body": False}
+    ]
+
+    async def receive() -> MutableMapping[str, object]:
+        if news:
+            return news.pop()
+        _ = await stuck.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: MutableMapping[str, object]) -> None:
+        if message["type"] == "http.response.body":
+            stuck.set()
+            _ = await asyncio.Event().wait()
+
+    scope = {
+        "type": "http", "method": "POST", "path": "/answers", "query_string": b"",
+        "headers": [(b"content-type", b"application/json")],
+    }  # fmt: skip
+    gc.disable()  # the collector would close the stream some time later
+    try:
+        await asyncio.wait_for(app(scope, receive, send), 5)
+        assert stopped.is_set()
+    finally:
+        gc.enable()
+
+
 @pytest.mark.parametrize(
     "body",
     [
@@ -137,6 +194,21 @@ async def test_a_request_that_cannot_be_answered_is_refused_before_the_stream(
 ) -> None:
     async with client_for(GOOD) as client:
         assert (await client.post("/answers", json=body)).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("public", "secret", "records"), [("a", "b", True), ("a", None, False), (None, "b", False)]
+)
+def test_traces_are_recorded_only_with_both_keys(
+    public: str | None, secret: str | None, records: bool
+) -> None:
+    keys = {"langfuse_public_key": public, "langfuse_secret_key": secret}
+    traces = open_traces(Settings.model_validate({k: v for k, v in keys.items() if v}))
+    try:
+        step = traces.start_observation(name="answer", as_type="span")
+        assert (step.trace_id != "0" * 32) is records
+    finally:
+        traces.shutdown()
 
 
 async def test_the_lifespan_opens_the_answerer_and_closes_it() -> None:

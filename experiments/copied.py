@@ -177,7 +177,8 @@ async def run_copied(
 
 
 async def main() -> None:
-    questions, titles = await load_questions()
+    questions, sources = await load_questions()
+    titles = {source.id: source.title for source in sources}
     done = await asyncio.gather(*(run_copied(name, questions, titles) for name in MODELS))
     again = await run_copied(HAIKU, questions, titles, "again")
     print(*HEADER, sep="\n")

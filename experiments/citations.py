@@ -116,7 +116,8 @@ async def ask(
 
 
 async def main() -> None:
-    questions, titles = await load_questions()
+    questions, sources = await load_questions()
+    titles = {source.id: source.title for source in sources}
     key = Settings().anthropic_api_key
     async with AsyncAnthropic(api_key=key.get_secret_value() if key else None) as client:
 

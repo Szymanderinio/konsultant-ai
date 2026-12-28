@@ -19,7 +19,7 @@ def clock() -> Clock:
 
 @pytest.fixture
 def broken(clock: Clock) -> Breaker:
-    breaker = Breaker(clock)
+    breaker = Breaker(trial_s=15, clock=clock)
     for _ in range(FAILURES):
         assert breaker.lets_through()
         breaker.failed()
@@ -31,7 +31,7 @@ def test_a_model_is_set_aside_after_failures_one_after_another(broken: Breaker) 
 
 
 def test_a_reply_between_the_failures_starts_the_count_again(clock: Clock) -> None:
-    breaker = Breaker(clock)
+    breaker = Breaker(trial_s=15, clock=clock)
     for _ in range(3):
         for _ in range(FAILURES - 1):
             breaker.failed()
@@ -60,6 +60,18 @@ def test_a_trial_that_fails_sets_it_aside_again(clock: Clock, broken: Breaker) -
     assert not broken.lets_through()
     clock.now += 1
     assert broken.lets_through()
+
+
+def test_a_slow_model_gets_one_trial_at_a_time(clock: Clock) -> None:
+    breaker = Breaker(trial_s=45, clock=clock)
+    for _ in range(FAILURES):
+        breaker.failed()
+    clock.now += ASIDE_S
+    assert breaker.lets_through()
+    clock.now += 44  # its first words can still come
+    assert not breaker.lets_through()
+    clock.now += 1
+    assert breaker.lets_through()
 
 
 def test_a_trial_without_a_result_does_not_block_the_model(clock: Clock, broken: Breaker) -> None:

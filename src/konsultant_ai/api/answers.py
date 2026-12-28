@@ -62,6 +62,7 @@ def open_traces(settings: Settings) -> Langfuse:
     """Without both keys nothing is recorded or sent. The client sends from a thread of its own."""
     public, secret = settings.langfuse_public_key, settings.langfuse_secret_key
     if not public or not secret:
+        # Not secrets: Langfuse wants some key even when it records nothing.
         return Langfuse(public_key="none", secret_key="none", tracing_enabled=False)  # noqa: S106
     return Langfuse(
         public_key=public.get_secret_value(),
@@ -106,17 +107,27 @@ def checked_request(
     return asked, answerer
 
 
+async def open_events(
+    request: Annotated[tuple[Asked, Answerer], Depends(checked_request)],
+) -> AsyncGenerator[AsyncGenerator[Event]]:
+    """Closed by the dependency: when a customer leaves while words wait to be sent, FastAPI does
+    not close the generator of the endpoint, and the model would write on."""
+    asked, answerer = request
+    async with aclosing(answerer.answer(asked.question, asked.insurer)) as events:
+        yield events
+
+
 def build_answers_router() -> APIRouter:
     router = APIRouter(tags=["answers"])
 
     @router.post("/answers", response_class=EventSourceResponse)
     async def answers(
         request: Annotated[tuple[Asked, Answerer], Depends(checked_request)],
+        events: Annotated[AsyncGenerator[Event], Depends(open_events)],
     ) -> AsyncGenerator[ServerSentEvent]:
         asked, answerer = request
-        async with aclosing(answerer.answer(asked.question, asked.insurer)) as events:
-            async for event in events:
-                yield _shown(event, asked.language, answerer.titles)
+        async for event in events:
+            yield _shown(event, asked.language, answerer.titles)
 
     return router
 

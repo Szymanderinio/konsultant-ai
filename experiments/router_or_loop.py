@@ -106,6 +106,7 @@ async def through_loop() -> str:
         )
         for port in (FIRST, BACKUP)
     ]
+    # Not secrets: Langfuse wants some key even when it records nothing.
     silent = Langfuse(public_key="none", secret_key="none", tracing_enabled=False)  # noqa: S106
     answerer = Answerer(Search(), models, load_sources(SOURCES), silent)
     return ", ".join([type(e).__name__ async for e in answerer.answer("Ile mam dni?", "PZU")])

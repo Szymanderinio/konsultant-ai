@@ -24,6 +24,10 @@ def cut(text: str) -> list[str]:
                 "Reszta jest w tabeli.",
             ],
         ),
+        (
+            "Zdarzenie losowe to np. Powódź albo pożar w poz. Dom. Reszta jest w tabeli.",
+            ["Zdarzenie losowe to np. Powódź albo pożar w poz. Dom.", "Reszta jest w tabeli."],
+        ),
         (  # each item of a list apart
             "Nie odpowiadamy za szkody: 1) powstałe wskutek zassania wody; 2) powstałe na torze.",
             [
@@ -40,6 +44,12 @@ def cut(text: str) -> list[str]:
 )
 def test_a_passage_is_cut_into_sentences_and_items(text: str, sentences: list[str]) -> None:
     assert cut(text) == sentences
+
+
+@pytest.mark.parametrize("form", ["art. 6", "ust. 2", "pkt. 3", "Dz. U"])
+def test_a_short_form_before_a_number_or_a_capital_does_not_end_a_sentence(form: str) -> None:
+    first = f"Ten obowiązek opisuje dalej {form}."
+    assert cut(f"{first} Reszta jest w tabeli.") == [first, "Reszta jest w tabeli."]
 
 
 def test_a_very_long_sentence_is_cut_at_its_commas() -> None:

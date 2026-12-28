@@ -27,10 +27,13 @@ from experiments.numbered import Pointed
 from experiments.numbered import messages as pointing
 from konsultant_ai.answering.gateway import Call, reply_pieces
 from konsultant_ai.answering.prompt import Message
-from konsultant_ai.answering.reply import cited
+from konsultant_ai.answering.reply import Citation, NoAnswerError, cited
 from konsultant_ai.config import Settings
+from konsultant_ai.corpus.build import SOURCES
+from konsultant_ai.corpus.sources import load_sources
 from konsultant_ai.evaluation.compare_answers import (
     HEADER,
+    Outcome,
     Question,
     Record,
     answers,
@@ -111,6 +114,7 @@ async def whole(sent: list[Message], shape: type[BaseModel]) -> tuple[str, float
 
 async def reasoned(questions: list[Question], titles: Mapping[str, str]) -> list[Record]:
     """The words could stream after `enough`; the time here is that of the whole reply."""
+    sources = {source.id: source for source in load_sources(SOURCES)}
 
     def sent(question: Question) -> object:
         shown = reasoning(question, titles)
@@ -119,15 +123,22 @@ async def reasoned(questions: list[Question], titles: Mapping[str, str]) -> list
     async def ask(question: Question, request: str) -> Record:
         raw, seconds, usd = await whole(reasoning(question, titles), Reasoned)
         reply = Reasoned.model_validate_json(raw)
-        citations = cited(reply.sentences, question.passages)
-        says = bool(citations) and reply.enough and bool(reply.answer.strip())
+        outcome: Outcome = "not_in_terms"
+        citations: list[Citation] = []
+        try:
+            quoted = cited(reply.sentences, question.passages, sources)
+        except NoAnswerError as error:
+            outcome = error.reason
+        else:
+            if reply.enough and reply.answer.strip():
+                outcome, citations = "answered", quoted
         return Record(
             id=question.item.id,
             request=request,
-            outcome="answered" if says else "false_quote" if citations is None else "not_in_terms",
-            citations=(citations or []) if says else [],
+            outcome=outcome,
+            citations=citations,
             answer=reply.answer,
-            checked_s=seconds if says else None,
+            checked_s=seconds if citations else None,
             whole_s=seconds,
             usd=usd,
             raw=raw,
@@ -169,7 +180,8 @@ async def checked(questions: list[Question], titles: Mapping[str, str]) -> list[
 
 
 async def main() -> None:
-    questions, titles = await load_questions()
+    questions, sources = await load_questions()
+    titles = {source.id: source.title for source in sources}
     ways = await asyncio.gather(reasoned(questions, titles), checked(questions, titles))
     print(*HEADER, sep="\n")
     for name, records in zip(("reasoned", "checked"), ways, strict=True):

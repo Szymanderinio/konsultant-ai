@@ -11,12 +11,6 @@ from pydantic import BaseModel, SecretStr
 from konsultant_ai.answering.prompt import Message
 from konsultant_ai.answering.reply import Reply
 
-# LiteLLM 1.114.2 does not know Sonnet 5.6. Without this line it asks for the reply through a tool,
-# which does not promise that the sentences come first, and it counts the call as free.
-litellm.register_model(
-    {"claude-sonnet-5-6": dict(cast(dict[str, object], litellm.model_cost["claude-sonnet-5-5"]))}
-)
-
 
 @dataclass(frozen=True, slots=True)
 class AnswerModel:
@@ -37,6 +31,26 @@ BIELIK = AnswerModel(
     api_base="http://127.0.0.1:11434",
     context=16_384,
     max_tokens=600,  # it can write numbers of sentences without an end
+)
+
+
+# What LiteLLM 1.114.2 does not know about our models.
+litellm.register_model(
+    {
+        # Without this it asks for the reply through a tool, which does not promise that the
+        # sentences come first, and it counts the call as free.
+        "claude-sonnet-5-6": dict(cast(dict[str, object], litellm.model_cost["claude-sonnet-5-5"])),
+        # Without this it asks Ollama about the model after a reply, on the event loop: every
+        # customer would wait for that answer.
+        BIELIK.name: {
+            "litellm_provider": "ollama_chat",
+            "mode": "chat",
+            "input_cost_per_token": 0.0,
+            "output_cost_per_token": 0.0,
+            "cache_read_input_token_cost": 0.0,
+            "cache_creation_input_token_cost": 0.0,
+        },
+    }
 )
 
 

@@ -71,7 +71,7 @@ START, END = "<!-- make compare-answers: start -->", "<!-- make compare-answers:
 
 type Kind = Literal["answerable", "unanswerable", "not found"]
 # "false_quote" is only in the kept answers of `experiments/copied.py`.
-type Outcome = Literal["answered", "not_in_terms", "broken", "false_quote"]
+type Outcome = Literal["answered", "not_in_terms", "disputed", "broken", "false_quote"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,8 +111,19 @@ def is_good(question: Question, record: Record) -> bool:
     """The right sentence quoted when the passages hold it, no answer when they do not. Where the
     search did not find the answer, "I do not find it" is the only right thing to say."""
     if kind_of(question) != "answerable":
-        return record.outcome != "answered"
-    return any(_same_place(question.item, citation) for citation in record.citations)
+        return _silent(record)
+    return record.outcome == "answered" and any(
+        _same_place(question.item, citation) for citation in record.citations
+    )
+
+
+def _broke_off(record: Record) -> bool:
+    """The customer reads the beginning of an answer, and then that it failed."""
+    return record.outcome == "broken" and bool(record.answer)
+
+
+def _silent(record: Record) -> bool:
+    return record.outcome != "answered" and not _broke_off(record)
 
 
 def _same_place(item: GoldenItem, citation: Citation) -> bool:
@@ -187,7 +198,10 @@ def request_id(sent: object) -> str:
 
 
 def settings_of(model: AnswerModel) -> list[object]:
-    return [model.name, model.effort, *([] if model.thinking else ["no thinking"])]
+    """What the reply depends on. The limit of tokens is a part only where it is low enough to cut
+    a reply short, in the local model."""
+    local = [] if model.context is None else [model.context, model.max_tokens]
+    return [model.name, model.effort, *([] if model.thinking else ["no thinking"]), *local]
 
 
 def records_file(model: AnswerModel, way: str) -> Path:
@@ -325,12 +339,14 @@ def split_line(name: str, questions: Sequence[Question], records: Sequence[Recor
     pairs = list(zip(questions, records, strict=True))
     held = [(q, r) for q, r in pairs if q.item.kind == "answerable"]
     right = sum(kind_of(q) == "answerable" and is_good(q, r) for q, r in held)
-    silent = sum(r.outcome != "answered" for _, r in held)
-    others = [r.outcome != "answered" for q, r in pairs if q.item.kind == "unanswerable"]
+    silent = sum(_silent(r) for _, r in held)
+    broke_off = sum(_broke_off(r) for _, r in held)
+    others = [_silent(r) for q, r in pairs if q.item.kind == "unanswerable"]
     return (
         f"- {name}: of {len(held)} questions that the terms answer, {right} answered from the "
-        f"right sentence, {silent} not found, {len(held) - right - silent} answered from another; "
-        f"of {len(others)} that they do not answer, {sum(others)} not found"
+        f"right sentence, {len(held) - right - silent - broke_off} from another, {silent} without "
+        f"an answer, {broke_off} broke off; of {len(others)} that they do not answer, "
+        f"{sum(others)} without an answer"
     )
 
 
@@ -349,16 +365,17 @@ def not_good(questions: Sequence[Question], records: Sequence[Record]) -> list[s
     ]
 
 
-async def load_questions(first: int | None = None) -> tuple[list[Question], dict[str, str]]:
+async def load_questions(first: int | None = None) -> tuple[list[Question], list[Source]]:
     sources = load_sources(SOURCES)
-    questions = await find_passages(load_golden(GOLDEN), sources)
-    return questions[:first], {source.id: source.title for source in sources}
+    return (await find_passages(load_golden(GOLDEN), sources))[:first], sources
 
 
 async def run_model(
-    model: AnswerModel, questions: Sequence[Question], titles: Mapping[str, str], at_once: int = 1
+    model: AnswerModel, questions: Sequence[Question], sources: Sequence[Source], at_once: int = 1
 ) -> list[Record]:
     """The model asked as the service asks it; the records in the order of the questions."""
+    titles = {source.id: source.title for source in sources}
+    by_id = {source.id: source for source in sources}
 
     def sent(question: Question) -> list[Message]:
         return messages(question.item.question, question.passages, titles)
@@ -367,19 +384,21 @@ async def run_model(
         return [*settings_of(model), Reply.model_json_schema(), sent(question)]
 
     async def pay(question: Question, request: str) -> Record:
-        checked = CheckedReply(question.passages)
+        checked = CheckedReply(question.passages, by_id)
         return await ask_model(model, question, sent(question), checked, request)
 
     ask = kept(records_file(model, "service"), identity, pay)
     name = model.name.split("/")[-1]
     parts = [answers(name, questions[start::at_once], ask) for start in range(at_once)]
     given = {record.id: record for part in await asyncio.gather(*parts) for record in part}
-    return [_checked_again(question, given[question.item.id]) for question in questions]
+    return [
+        _checked_again(record, CheckedReply(question.passages, by_id))
+        for question, record in ((question, given[question.item.id]) for question in questions)
+    ]
 
 
-def _checked_again(question: Question, record: Record) -> Record:
+def _checked_again(record: Record, checked: CheckedReply) -> Record:
     """A kept reply with the quotes that the service would take from it today."""
-    checked = CheckedReply(question.passages)
     outcome, _ = _read(lambda: checked.add(record.raw))
     if outcome == "answered":
         outcome, _ = _read(checked.end)
@@ -410,11 +429,11 @@ def summary(
 
 async def measure(first: int | None) -> tuple[str, list[str]]:
     """The text for the README, and the answers of the chosen model that are not good."""
-    questions, titles = await load_questions(first)
+    questions, sources = await load_questions(first)
     few = questions[::EVERY]
     backup, *others = await asyncio.gather(
-        run_model(BIELIK, few, titles),
-        *(run_model(model, questions, titles, AT_ONCE) for model in CLAUDE.values()),
+        run_model(BIELIK, few, sources),
+        *(run_model(model, questions, sources, AT_ONCE) for model in CLAUDE.values()),
     )
     of_claude = dict(zip(CLAUDE, others, strict=True))
     lines = summary(questions, of_claude, (few, backup))

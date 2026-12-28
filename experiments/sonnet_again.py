@@ -29,7 +29,8 @@ async def run(
 
 
 async def main() -> None:
-    questions, titles = await load_questions()
+    questions, sources = await load_questions()
+    titles = {source.id: source.title for source in sources}
     asked = [(way, number) for way in WAYS for number in range(1, RUNS + 1)]
     done = await asyncio.gather(*(run(way, number, questions, titles) for way, number in asked))
     runs = dict(zip(asked, done, strict=True))

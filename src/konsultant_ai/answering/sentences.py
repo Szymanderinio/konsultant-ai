@@ -13,7 +13,7 @@ from konsultant_ai.retrieval.chunking import Chunk
 
 LONGEST = 40  # words; a list in the terms can go on for 250 words with commas only
 SHORTEST = 4
-_SHORT_FORMS = r"(?<!\b[Aa]rt)(?<!\bust)(?<!\bpkt)(?<!\bpoz)(?<!\bDz)(?<!\bnp)(?<!\bnr)(?<!\bS)"
+_SHORT_FORMS = r"(?<!\b[Aa]rt)(?<!\bust)(?<!\bpkt)(?<!\bpoz)(?<!\bDz)(?<!\bnp)"
 _ITEM = r"(?:\d+[a-z]?[.)]|[a-z]\)|[\u2013-])\s"  # "1. ", "2a) ", "b) ", "- "
 _END = re.compile(rf"{_SHORT_FORMS}\.\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ„(§]|{_ITEM})|;\s+|[:,]\s+(?={_ITEM})")
 _COMMA = re.compile(r",\s+")

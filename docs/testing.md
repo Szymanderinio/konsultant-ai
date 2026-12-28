@@ -17,6 +17,8 @@ script, and a run with the wrong model, prompt or schema would have passed.
   wrong model, prompt or key through. Where the program pays, publishes or answers another program,
   assert what leaves it: the request, the table with its column titles, the hook's output.
   What a fake returns comes from a run of the real thing, not from what it should have returned.
+  A library that the other tests replace has one file that runs it for real against a small server on the event
+  loop of the test (`tests/unit/test_gateway.py`): a blocking call inside the library then hangs the test.
 - **Names the rule in its name:** `test_hanging_probe_times_out_within_the_deadline_and_is_cancelled`.
 - **Uses fakes for rules, real services for wiring.** Unit tests prove the runner's rules with fake
   probes; integration tests prove that each real client keeps them (it answers, and it yields to the

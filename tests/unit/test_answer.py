@@ -10,6 +10,7 @@ import pytest
 from langfuse import Langfuse
 
 from konsultant_ai.answering import answer as answering
+from konsultant_ai.answering import breaker
 from konsultant_ai.answering.answer import Answerer, Done, Event, Failed, NoAnswer, Text
 from konsultant_ai.answering.breaker import FAILURES
 from konsultant_ai.answering.gateway import Call
@@ -46,8 +47,11 @@ class Model:
     name: str = "test/model"
     first_words_s: float = 0.05
 
-    def __init__(self, pieces: list[str], hangs: bool = False, fails: bool = False) -> None:
+    def __init__(
+        self, pieces: list[str], hangs: bool = False, fails: bool = False, pause: float = 0
+    ) -> None:
         self.pieces: list[str] = pieces
+        self.pause: float = pause
         self.hangs: bool = hangs
         self.fails: bool = fails
         self.asked: int = 0
@@ -58,6 +62,7 @@ class Model:
         self.asked += 1
         try:
             for piece in self.pieces:
+                await asyncio.sleep(self.pause)
                 yield piece
             call.usd, call.tokens_in, call.tokens_out = 0.5, 100, 7  # the last thing in a stream
             if self.hangs:
@@ -99,6 +104,8 @@ async def test_the_answer_streams_and_ends_with_its_citations() -> None:
         Model(GOOD[:1], hangs=True),
         Model(["Masz 7 dni."]),  # not the shape that was asked for
         Model(NO_SUCH),
+        Model(['{"sentences":[1],', '"answer":" "}']),
+        Model(['{"sentences":[1', *[",1"] * 20, '],"answer":"Masz 7 dni."}'], pause=0.01),
     ],
 )
 async def test_the_backup_answers_when_the_first_model_shows_nothing(first: Model) -> None:
@@ -116,6 +123,12 @@ async def test_after_the_first_words_a_failure_is_said_and_no_other_model_goes_o
     backup = Model(GOOD)
     assert await events(first, backup) == [Text("Masz "), Failed(after_words=True)]
     assert backup.asked == 0
+
+
+async def test_a_long_answer_may_take_longer_than_its_first_words() -> None:
+    long = Model(['{"sentences":[1],"answer":"Masz', *[" 7"] * 20, '"}'], pause=0.01)
+    given = await events(long)
+    assert (len(given), given[-1]) == (22, Done([CITATION]))
 
 
 async def test_when_every_model_fails_the_customer_hears_it() -> None:
@@ -152,14 +165,47 @@ async def test_a_model_that_keeps_failing_is_not_asked_for_a_while() -> None:
     assert (down.asked, backup.asked) == (FAILURES, FAILURES + 2)
 
 
-async def test_a_model_that_finds_no_answer_has_not_failed() -> None:
-    honest = Model(['{"sentences":[],"answer":""}'])
-    answerer = Answerer(Search(), [honest], [STATUTE], NO_TRACES)
-    for _ in range(FAILURES + 1):
-        assert [event async for event in answerer.answer("Ile mam dni?", "PZU")] == [
-            NoAnswer("not_in_terms")
-        ]
-    assert honest.asked == FAILURES + 1
+async def test_a_slow_model_is_tried_again_with_one_question_at_a_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(breaker, "ASIDE_S", 0)
+    down, backup = Model([], hangs=True), Model(GOOD)
+    answerer = Answerer(Search(), [down, backup], [STATUTE], NO_TRACES)
+
+    async def ask_once() -> Event:
+        return [event async for event in answerer.answer("Ile mam dni?", "PZU")][-1]
+
+    for _ in range(FAILURES):
+        _ = await ask_once()
+    assert await asyncio.gather(ask_once(), ask_once()) == [Done([CITATION])] * 2
+    assert down.asked == FAILURES + 1
+
+
+@pytest.mark.parametrize(
+    ("pieces", "source"),
+    [
+        (GOOD, STATUTE),
+        (['{"sentences":[],"answer":""}'], STATUTE),
+        (NO_SUCH, STATUTE),
+        (GOOD, DISPUTED),
+    ],
+)
+async def test_a_model_that_wrote_something_has_not_failed(
+    pieces: list[str], source: Source
+) -> None:
+    model = Model(pieces)
+    answerer = Answerer(Search(), [model], [source], NO_TRACES)
+
+    async def ask_again(times: int, fails: bool) -> None:
+        model.pieces, model.fails = ([] if fails else pieces), fails
+        for _ in range(times):
+            _ = [event async for event in answerer.answer("Ile mam dni?", "PZU")]
+
+    await ask_again(FAILURES - 1, fails=True)
+    await ask_again(1, fails=False)
+    await ask_again(FAILURES - 1, fails=True)
+    await ask_again(1, fails=False)
+    assert model.asked == 2 * FAILURES
 
 
 async def test_the_price_of_an_answer_that_is_not_there_is_in_the_trace() -> None:
@@ -205,8 +251,12 @@ def ending(traces: Traces) -> object:
     return output(traces.steps()["answer"])
 
 
+def output_text(step: dict[str, object]) -> str:
+    return str(step["langfuse.observation.output"])
+
+
 def output(step: dict[str, object]) -> object:
-    return cast(object, json.loads(str(step["langfuse.observation.output"])))
+    return cast(object, json.loads(output_text(step)))
 
 
 async def test_the_trace_keeps_the_quote_the_price_and_what_was_found() -> None:
@@ -221,7 +271,7 @@ async def test_the_trace_keeps_the_quote_the_price_and_what_was_found() -> None:
     ]
     reply = steps["reply"]
     assert reply["langfuse.observation.model.name"] == "test/model"
-    assert reply["langfuse.observation.output"] == "".join(GOOD)
+    assert output_text(reply) == "".join(GOOD)
     assert reply["langfuse.observation.cost_details"] == '{"total": 0.5}'
     assert reply["langfuse.observation.usage_details"] == '{"input": 100, "output": 7}'
     assert "langfuse.observation.completion_start_time" in reply
@@ -230,7 +280,17 @@ async def test_the_trace_keeps_the_quote_the_price_and_what_was_found() -> None:
     assert ending(traces) == said
 
 
-async def test_the_trace_names_a_failure_without_its_message() -> None:
+async def test_a_reply_that_was_not_read_to_its_end_has_no_price() -> None:
+    traces = Traces()
+    asked = ask(Search(), Model(GOOD[:2], fails=True), traces=traces.client)
+    async with aclosing(asked):
+        assert await anext(asked) == Text("Masz ")
+    reply = traces.steps()["reply"]
+    assert output_text(reply) == "".join(GOOD[:2])
+    assert not [name for name in reply if "usage" in name or "cost" in name]
+
+
+async def test_a_failure_is_named_without_its_message(caplog: pytest.LogCaptureFixture) -> None:
     traces = Traces()
     asked = ask(Search(), Model([], fails=True), traces=traces.client)
     assert [event async for event in asked] == [Failed(after_words=False)]
@@ -239,3 +299,4 @@ async def test_the_trace_names_a_failure_without_its_message() -> None:
     assert reply["langfuse.observation.level"] == "ERROR"
     assert reply["langfuse.observation.status_message"] == "ConnectionError"
     assert "the provider is gone" not in str(traces.steps())
+    assert caplog.messages == ["test/model failed: ConnectionError"]

@@ -30,7 +30,10 @@ The diagram of the target system, with what is built and what is planned, is in 
 - Request paths are `async def` with async clients; ruff's `ASYNC` rules flag the blocking calls they know
   (files, `time.sleep`, sync HTTP). They do not know the models: bge-m3, spaCy and the reranker block the event
   loop, so a request path calls them through `TermsSearch`, which has one thread for them (decision 0018).
-  The comparison scripts may block.
+  Nor do they know what a library does inside: after a reply LiteLLM asks Ollama about a model that is not on its
+  price list, with a blocking request. `answering/gateway.py` puts our models on the list. The comparison scripts may block.
+- What an endpoint streams is opened and closed by a `yield` dependency (`open_events` in `api/answers.py`). When a
+  customer leaves while words wait to be sent, FastAPI does not close the generator of the endpoint.
 
 ## Where new code goes
 

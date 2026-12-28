@@ -13,19 +13,21 @@ ASIDE_S = 30
 
 
 class Breaker:
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(self, trial_s: float, clock: Callable[[], float] = time.monotonic) -> None:
+        """`trial_s`: how long the first words of the model may take."""
+        self._trial_s: float = trial_s
         self._clock: Callable[[], float] = clock
         self._failures: int = 0
         self._aside_until: float = 0.0
 
     def lets_through(self) -> bool:
         """After the pause one question tries the model, and the others keep passing it by until
-        that one ends well. A trial without a result makes room for the next one after a pause."""
+        that one ends well. A trial without a result makes room for the next one in time."""
         if self._failures < FAILURES:
             return True
         if self._clock() < self._aside_until:
             return False
-        self._aside_until = self._clock() + ASIDE_S
+        self._aside_until = self._clock() + self._trial_s
         return True
 
     def failed(self) -> None:

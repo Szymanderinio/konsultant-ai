@@ -86,22 +86,18 @@ async def answer(
     for model, breaker in models:
         if not breaker.lets_through():
             continue
-        checked = CheckedReply(passages)
+        checked = CheckedReply(passages, sources)
         try:
             async with aclosing(_words(model, sent, checked, trace)) as words:
                 async for text in words:
-                    if any(_disputed(c, sources[c.document]) for c in checked.citations):
-                        breaker.worked()
-                        yield NoAnswer("disputed")
-                        return
                     yield Text(text)
             breaker.worked()
             yield Done(checked.citations)
             return
         except NoAnswerError as error:
             breaker.worked()  # the provider is there, whatever the model wrote
-            if error.reason == "not_in_terms":
-                yield NoAnswer("not_in_terms")
+            if error.reason != "broken":
+                yield NoAnswer(error.reason)
                 return
         except Exception:  # whatever broke is in the log and in the trace
             breaker.failed()
@@ -121,7 +117,9 @@ class Answerer:
         self.titles: dict[str, str] = {source.id: source.title for source in sources}
         self.insurers: set[str] = insurers(sources)
         self._search: Search = search
-        self._models: list[tuple[Model, Breaker]] = [(model, Breaker()) for model in models]
+        self._models: list[tuple[Model, Breaker]] = [
+            (model, Breaker(trial_s=model.first_words_s)) for model in models
+        ]
         self._sources: dict[str, Source] = {source.id: source for source in sources}
         self._traces: Langfuse = traces
 
@@ -149,14 +147,6 @@ class Answerer:
             quoted = [asdict(citation) for citation in citations]
             _ = trace.update(output={"ending": ending, "answer": words, "citations": quoted})
             _ = trace.end()
-
-
-def _disputed(citation: Citation, source: Source) -> bool:
-    text = " ".join(citation.text.split())
-    return any(
-        citation.page in mark.pages and any(words in text for words in mark.words)
-        for mark in source.disputed
-    )
 
 
 async def _found(
@@ -197,11 +187,12 @@ async def _words(
                     if checked.answer:
                         deadline = loop.time() + PAUSE_S
         finally:
-            _ = step.update(
-                output=checked.raw,
-                usage_details={"input": call.tokens_in, "output": call.tokens_out},
-                cost_details={"total": call.usd},
-            )
+            _ = step.update(output=checked.raw)
+            if call.tokens_in:  # known only when the stream was read to its end
+                _ = step.update(
+                    usage_details={"input": call.tokens_in, "output": call.tokens_out},
+                    cost_details={"total": call.usd},
+                )
 
 
 @contextmanager

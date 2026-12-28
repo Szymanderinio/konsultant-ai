@@ -54,7 +54,8 @@ async def timeline(
 
 
 async def main() -> None:
-    questions, titles = await load_questions()
+    questions, sources = await load_questions()
+    titles = {source.id: source.title for source in sources}
     key = Settings().anthropic_api_key
     print("| Question | Way | first quote, s | answer, s | end, s | tokens written |")
     print("|---|---|---|---|---|---|")

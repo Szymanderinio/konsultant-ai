@@ -33,6 +33,7 @@ class Traces:
         return {span.name: dict(span.attributes or {}) for span in self._sent.get_finished_spans()}
 
 
+# Not secrets: Langfuse wants some key even when it records nothing.
 NO_TRACES = Langfuse(public_key="none", secret_key="none", tracing_enabled=False)  # noqa: S106
 
 

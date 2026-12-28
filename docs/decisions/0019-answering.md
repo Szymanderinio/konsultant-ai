@@ -36,7 +36,8 @@ How large systems do it, read on 2026-12-28:
 2. **When.** The customer sees the first word only when the sentences are known. Then the answer streams.
 3. **Model.** Claude Sonnet 5.6 with effort low. The backup is Bielik 7B through Ollama.
 4. **Fallback.** Our own loop in `answering/answer.py`, not the router of LiteLLM, with a breaker in front of each
-   model: after 3 failures in a row it is left alone for 30 seconds, then one question tries it.
+   model: after 3 failures in a row it is left alone for 30 seconds, then one question tries it, and the next one
+   only after the time that the first words of that model may take.
 
 ## Evidence
 
@@ -104,11 +105,15 @@ unknown driver the phone number of an insurer. The count over all
 - LiteLLM 1.114.2 does not know `claude-sonnet-5-6`: it asks for JSON through a tool call, without the promise about
   the order, and counts the call as free. `answering/gateway.py` registers it with the data of Sonnet 5.5; remove
   that when an upgrade knows it.
+- It does not know Bielik either, and after a reply it asked Ollama about it with a blocking request: with an Ollama
+  that was silent for 8 seconds the whole service stopped for 8 seconds (2026-12-28). Bielik is registered too, so no such
+  request is sent (`tests/unit/test_gateway.py`).
 - Bielik on a laptop is a backup in name: 20 of 28 good, first words after 17 s. M9 measures a larger one on a GPU.
 - While Claude hangs, a customer waits until the deadline of 15 s and then for Bielik (17 s on a laptop), until three
   questions have failed.
 - A reply that is stopped halfway has no price in its trace: a disputed sentence, a number that does not exist, a
   customer who left. The provider counts the tokens in the last piece of the stream.
+- Neighbouring sentences are one quote, unless they are on two pages: then two, each with its page.
 - A quote is the text of the document in one piece. The title that decision 0010 puts in front of a chunk is left
   out: with it 420 of the 4846 quotes that can be given were not one piece, and 55 chunks have their title on an
   earlier page.
