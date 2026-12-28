@@ -56,9 +56,13 @@ class Score:
 
 
 def holds_answer(item: GoldenItem, chunk: Chunk) -> bool:
-    if item.quote is None:
+    """The whole quote, under the variant the question names. Only the chunks of the index know
+    their variant (`chunks_to_index`); for the others the quote decides."""
+    if item.quote is None or chunk.document != item.document:
         return False
-    return chunk.document == item.document and normalize(item.quote) in normalize(chunk.text)
+    if item.variant and chunk.variant and chunk.variant != item.variant:
+        return False
+    return normalize(item.quote) in normalize(chunk.text)
 
 
 def score(item: GoldenItem, ranking: list[Chunk]) -> Score:

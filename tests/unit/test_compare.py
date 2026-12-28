@@ -62,6 +62,23 @@ def test_the_same_words_in_another_document_are_not_the_answer() -> None:
     assert score(ITEM, [Chunk("allianz-ac", ANSWER.text)]).recall == 0
 
 
+def test_the_same_words_under_another_variant_are_not_the_answer() -> None:
+    item = ITEM.model_copy(update={"variant": "WARIANT VIP EXTRA"})
+    other, right = (
+        Chunk(ANSWER.document, ANSWER.text, f"WARIANT {name} EXTRA") for name in ("KOMFORT", "VIP")
+    )
+
+    assert score(item, [other]).recall == 0
+    assert score(item, [other, right]).reciprocal_rank == pytest.approx(1 / 2)
+
+
+def test_without_a_variant_on_either_side_the_quote_decides() -> None:
+    # Chunks cut by size or by paragraph do not know their variant.
+    assert score(ITEM.model_copy(update={"variant": "WARIANT VIP EXTRA"}), [ANSWER]).recall == 1
+    in_a_variant = Chunk(ANSWER.document, ANSWER.text, "WARIANT VIP EXTRA")
+    assert score(ITEM, [in_a_variant]).recall == 1
+
+
 def test_a_second_copy_of_the_answer_changes_nothing() -> None:
     # The overlap put the quote in two chunks; the lower copy is past the first five.
     assert score(ITEM, [ANSWER, *[OTHER] * 5, ANSWER]) == score(ITEM, [ANSWER, OTHER])

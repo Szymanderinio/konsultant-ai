@@ -23,6 +23,16 @@ def test_chunks_fit_and_hold_the_quotes_whole(name: str) -> None:
     assert lost == set()
 
 
+def test_a_question_whose_quote_is_in_two_variants_names_one_of_them() -> None:
+    benchmark = load_benchmark()
+    chunks = chunks_to_index(benchmark.documents, token_counter())
+    answerable = [item for item in benchmark.items if item.kind == "answerable"]
+
+    variants = {i.id: {c.variant for c in chunks if holds_answer(i, c)} for i in answerable}
+
+    assert {item_id: found for item_id, found in variants.items() if len(found) != 1} == {}
+
+
 def test_every_chunk_of_the_allianz_variants_says_which_one_it_is_about() -> None:
     blocks = load_benchmark().documents["allianz-assistance"]
     start, end = (
