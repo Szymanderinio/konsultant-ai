@@ -17,11 +17,12 @@ Where things are, one place each:
 
 1. **Spec first.** Work starts from a milestone in `docs/spec.md` and its acceptance criteria. No
    criterion, no code: write the criterion first, as a command that passes or fails.
-2. **Never guess.** A model id, an API field, a CLI command, a library default or a price comes from a
-   source you read in this session (docs, the package source, a run), and the source goes in the
-   decision record or a code comment. Unsure: say so and measure. A recommendation to the user comes
-   with the measurement of the argument it rests on; no measurement yet means measure first, then
-   recommend.
+2. **No guessing, no conclusions without facts.** Every claim, recommendation and change rests on a
+   test, a measurement or a source read in this session, and names it. A model id, an API field, a CLI
+   command, a library default and a price too: their source goes in the decision record or a comment.
+   A tie proves nothing, nor do examples picked by the author of the change. No facts yet: say so and
+   measure first, with the result that decides written down and committed before the run. A yes from
+   the user does not replace the test.
 3. **A result is a measurement.** README and docs quote numbers produced by a script in this repo, with
    the command and the date. An estimate is labelled as an estimate and never shown as a result.
 4. **Tests ship with the change** and follow `docs/testing.md`: each test asserts a real outcome and

@@ -20,6 +20,8 @@ allowed-tools: Read, Glob, Grep, Edit, Write, Bash
    each: read the source now (docs, package code, a run) and count how often the case it is for comes up,
    write a record from
    `docs/decisions/0000-template.md` with status `Proposed`, add it to the index, and ask the user.
+   When a measurement decides, the record says on which questions and which result means yes, and it is
+   committed before the run (decision 0015 is the example).
 5. Paid work (GPU, Batch API, an evaluation over ~1 USD): write the cost estimate with its inputs and
    wait for a yes.
 6. Per criterion: a failing test, the code, the missing cases (`docs/testing.md`), `make ci`, a commit
