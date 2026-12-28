@@ -3,7 +3,8 @@
 One record per choice that someone could reasonably make differently, from
 [`0000-template.md`](0000-template.md). A record is `Proposed` until the project owner accepts it;
 a later record can supersede an earlier one, which then says so. `make docs-check` fails when a record
-misses one of the template's sections or this index.
+misses one of the template's sections or this index. A milestone reaches `main` as one squashed commit; the
+commits a record names are in its pull request on GitHub (`gh pr view <number> --json commits`).
 
 | Record | Status |
 |---|---|

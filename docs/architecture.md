@@ -26,7 +26,9 @@ The diagram of the target system, with what is built and what is planned, is in 
 - Network clients are created once, in the lifespan, and passed in; nothing opens a client per call
   except where a decision record says why (the Postgres probe:
   [0003](decisions/0003-health-checks.md)).
-- Request paths are `async def` with async clients; ruff's `ASYNC` rules flag blocking calls.
+- Request paths are `async def` with async clients; ruff's `ASYNC` rules flag the blocking calls they know
+  (files, `time.sleep`, sync HTTP). They do not know the models: bge-m3, spaCy and the reranker block the event
+  loop, so a request path calls them through `asyncio.to_thread`. The comparison scripts may block.
 
 ## Where new code goes
 
@@ -44,11 +46,12 @@ The diagram of the target system, with what is built and what is planned, is in 
   least 512 tokens, or chunks are cut without a warning.
   `make compare` picks up both. It runs on this machine and costs no money: a new model is a download
   and a few minutes of its GPU, a repeated run reads the saved vectors.
-- A reranker: a `Reranker` with a pinned revision in `retrieval/rerank.py`, added to `RERANKERS`.
+- A reranker: a `Reranker` with a pinned revision in `retrieval/rerank.py`, added to `RERANKERS`;
+  `make compare-search` picks it up.
 - A field that a search result carries: `Chunk`, and its payload in `build` and `_chunk`. A script that
   scores something: `evaluation/`.
 - Agent and guardrails (M5, M7): one package each under `src/konsultant_ai/`, below `api` in the
   layers contract; experiments that are not product code go under `experiments/`, outside the package.
-- A new dependency goes in the main group when the service or `make compare` always needs it, in `dev`
-  otherwise (also `anthropic`, which only the drafting script imports); heavy
-  experiment-only libraries get their own dependency group.
+- A new dependency goes in the main group when the service always needs it, in `dev` otherwise (also
+  `anthropic`, which only the drafting script imports). The models have their own groups: `embeddings`
+  (sentence-transformers, torch) and `lemmas` (spaCy). `make dev` loads neither until M4 needs them.

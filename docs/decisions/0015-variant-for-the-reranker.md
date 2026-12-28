@@ -63,7 +63,7 @@ result was read: without the variant its chunk is fifth in one wording and sixth
 
 ## Consequences
 
-- Every pair for the reranker is a little longer; the time of both goes to `make compare-search`.
+- Every pair for the reranker is a little longer; `make compare-search` measures the time with the variant only.
 - 6 questions that differ, all one way, is the least that gives p < 0.05. The first place says the same
   (14 against 1; 16 against 0 on the 41), but it was not the number that decides.
 - The proof is thin: one question less and p is over 0.05. What does not change with the wording is the
