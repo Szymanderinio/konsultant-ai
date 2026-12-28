@@ -6,11 +6,44 @@ plain sentences, **only from** the insurer's public general terms of insurance (
 source under every answer, and otherwise hand the case to a human consultant with a structured
 summary. Every claim about quality, cost and latency is a number from a script in this repo.
 
-> **Status:** M0–M3 are done: the search is built, measured and chosen. For 108 of 122 test questions one of the
-> first 5 passages it finds contains the answer. The assistant itself is next: it does not write answers yet (M4), and
-> the API has only its health checks. The milestones, M0 to M10, are in [`docs/status.md`](docs/status.md).
+> **Status:** M0–M4 are done. `POST /answers` finds the passages,
+> streams an answer in plain sentences with the quote, the document and the page under it, and says so when it finds
+> no answer. Of 137 test questions it answered 108 from the right sentence, said "I can't find it" to 26 and
+> answered 3 from a wrong place. The agent that checks a policy, opens a claim and hands the case over comes after
+> that (M5). The milestones, M0 to M10, are in
+> [`docs/status.md`](docs/status.md).
 
 ## Results so far
+
+### The answers
+
+137 questions in a customer's words went through the search and then to each model. For 108 of them the passages found
+hold the answer; there a reply is good when it rests on the right quote. For the other 29 a reply is good when the
+assistant says that it does not find an answer: 15 ask for something the terms do not say, and for 14 the search missed
+the passage. More is better in the second column, less in the next two.
+
+| Model | Good replies | Seconds to the first words (median) | USD per 1000 questions |
+|---|---|---|---|
+| Claude Sonnet 5.6 (chosen) | 134 of 137 | 2.6 | 12.31 |
+| Claude Haiku 5.5 | 126 of 137 | 3.4 | 0.71 |
+
+- **What the customer gets with Sonnet.** Of the 122 questions that the terms answer: 108 answers from the right
+  sentence, 11 times "I can't find it", 3 answers from a wrong place. Of the 15 that they do not answer: 15 times "I
+  can't find it". The marks look at the quote; whether the words of the answer say the same is measured in M6.
+- **A quote cannot be made up.** Every sentence of the passages has a number; the model names the numbers, and code
+  puts the text of the terms in. The customer sees the first word only after that
+  ([decision 0019](docs/decisions/0019-answering.md)).
+- **What still goes wrong starts in the search:** it had missed the right passage for all 3 wrong answers, and the
+  model took one about something close, such as another kind of cover.
+- **When Claude does not answer,** a local Polish model does, as long as the customer has seen nothing. On a laptop
+  it is a weak backup: 19 of 28 good (every fifth question), with the first words after 16.9 seconds.
+- **Sonnet costs 17 times as much as Haiku.** For that 9 questions are won and 1 is lost, p = 0.02 (exact sign test,
+  one run each).
+- **The customer waits 4.3 seconds** for the first text (20 questions one by one, median of the 18 that got an
+  answer, slowest 6.5), with the search on a laptop included: `experiments/over_http.py`, 2026-12-28. The table above
+  is the model alone.
+
+### The search
 
 An assistant that answers only from documents is as good as the passages it is given, so the search came first. It
 was tested with 122 questions in a customer's words about six public documents. Each has the exact quote that answers
@@ -30,7 +63,7 @@ it. This table counts the questions with that quote in the first 5 passages foun
 - **BM25, the search for exact words, is a tie on these questions.** It stays for the ones that name a paragraph
   ("Co mówi § 13?"): asked about 319 paragraphs, the search finds 232 with BM25 and 104 without it. Customers rarely
   ask like that.
-- **The price is time.** With the reranker 95 of 100 questions finish within 1.93 s, and without it within 0.14 s, on
+- **The price is time.** With the reranker 95 of 100 questions finish within 1.80 s, and without it within 0.09 s, on
   a laptop. A GPU is measured in M9.
 - **14 answers are still missed,** 8 of them about the OC statute, where the search finds only 7 of 15. For
   11 of the 14 the passage is not among the 20, so a better reranker would not help.
@@ -56,8 +89,12 @@ because both are turned into the dictionary form. The passage stays first after 
 
 ## In it today
 
+- **Answers over SSE that stop when they should.** Every step has a deadline; a customer who leaves stops the model;
+  a model that fails three times in a row is left alone for 30 seconds. A sentence marked by hand as contradicted
+  elsewhere in the same terms is not quoted: the assistant offers a consultant. With Langfuse keys every question
+  leaves a trace: the passages, the raw reply, the quote, and the price of each reply that was read to its end.
 - **A search measured before it is built into a service.** Six public documents, each refused if its
-  hash changed; 122 questions with the exact quote that answers them, and 15 that nothing answers, for M6;
+  hash changed; 122 questions with the exact quote that answers them, and 15 that nothing answers;
   `make compare` and `make compare-search` score every variant on the 122 ([measurements](#measurements)).
 - **Tables a search can use.** Each row is one line with its column names, placed under the sentence that
   announces it. With `bge-m3` cut by heading, all six questions about tables have their answer in the
@@ -84,15 +121,15 @@ flowchart LR
     PDF[OWU PDFs] --> DOC[Docling] --> CH[chunks by heading] --> IDX[(index in Qdrant<br/>vectors + words)]
   end
   GOLD[122 questions with a quote] --> CMP[make compare<br/>make compare-search] --> R
-  Q[customer question] -.-> G[guardrails<br/>PII · injection · safety] -.-> A[LangGraph agent]
-  A -.-> R[hybrid search<br/>+ reranker] --> IDX
-  A -.-> L[LiteLLM<br/>Claude · Bielik] -.-> ANS[answer with citation<br/>or hand-off]
-  A -.-> T[Langfuse traces]
-  API[FastAPI app] --> H[readiness probes] --> QD[(Qdrant)]
+  Q[customer question] --> API[FastAPI app<br/>POST /answers] --> R[hybrid search<br/>+ reranker] --> IDX
+  API --> L[LiteLLM<br/>Claude · Bielik] --> ANS[answer with a quote<br/>or an offer to connect a person]
+  API --> T[Langfuse traces]
+  API -.-> G[guardrails<br/>PII · injection · safety] -.-> A[LangGraph agent<br/>policy · claim · hand-off]
+  API --> H[readiness probes] --> QD[(Qdrant)]
   H --> RD[(Redis)]
   H --> PG[(Postgres)]
   classDef planned stroke-dasharray: 5 5
-  class Q,G,A,L,ANS,T planned
+  class G,A planned
 ```
 
 | Part | Owns | State |
@@ -100,9 +137,10 @@ flowchart LR
 | `konsultant_ai.api` | FastAPI app, lifespan, routes | built |
 | `konsultant_ai.health` | Readiness: concurrent probes, a deadline each | built |
 | `konsultant_ai.corpus` | Source list, hash-checked downloads, Docling conversion, text and tables in reading order | built |
-| `konsultant_ai.retrieval` | Chunkers, embedding models, vectors on disk, Polish word forms for BM25, the index in Qdrant with hybrid search, the reranker | built; `make compare-search` builds an index and removes it, the one that stays comes with the service in M4 |
+| `konsultant_ai.retrieval` | Chunkers, embedding models, vectors on disk, Polish word forms for BM25, the index in Qdrant with hybrid search, the reranker | built; `make index` builds the index of the service and replaces the old one without a gap |
 | `konsultant_ai.evaluation` | Test questions, ranking metrics, the comparison | built; LLM judge and CI regression gate in M6 |
-| Answering and agent (M4–M5) | SSE answers, LiteLLM, LangGraph, hand-off | planned |
+| `konsultant_ai.answering` | The prompt, the call through LiteLLM, quotes taken from the terms by the number of the sentence, known before the customer reads a word, the backup model, a trace of each answer in Langfuse | built |
+| Agent (M5) | LangGraph, hand-off | planned |
 | Guardrails for customer messages (M7) | Presidio, injection and safety classifiers | planned |
 
 Layers are enforced with import-linter; [`docs/architecture.md`](docs/architecture.md) says where new
@@ -112,10 +150,10 @@ code goes.
 
 | Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request | 240 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps; what LiteLLM really sends to a provider | 388 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 296 |
-| Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by two lists joined in Qdrant, never outside the insurer's documents; the four searches that are compared | 16 |
-| Corpus | on the real documents, locally: every quote on its page and whole in a chunk, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the real Polish model | 30 |
+| Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by two joined lists, in the same order every time, never outside the insurer's documents; the four searches that are compared; the search of the service, with its models off the event loop; a new index replaces the old one only when it is whole | 21 |
+| Corpus | on the real documents, locally: every quote on its page and whole in a chunk that knows the page, every citation one piece of its document, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the sentences marked as contradicted, the real Polish model | 33 |
 
 Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`;
 `make docs-check` fails when a number here differs from that count.
@@ -171,10 +209,35 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 |---|---|---|
 | Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (96 and 92 of 122), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | a reranker: from 96 to 107 of 122; BM25 beside it: a tie, with or without lemmatisation (108 and 106), table below |
-| Does the hand-off summary spare the consultant a question back to the customer? | M5 | not measured yet |
-| How often does it answer one of 15 questions the terms do not cover? The right answer is a hand-off. | M6 | not measured yet |
+| Does the hand-off summary spare the consultant a question back to the customer? | M6 | not measured yet |
+| How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 134 of 137; the model's first words after 2.6 s; 12.31 USD per 1000 questions, table below |
+| Do the words of the answer say what its quote says? | M6 | not measured yet |
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
+
+### Answers (M4)
+
+More is better in "good" and "right quote", less in the other columns. The seconds are of the model alone, without the
+search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth question.
+
+<!-- make compare-answers: start -->
+
+`make compare-answers`, 2026-12-28:
+
+| Model | good | right quote | answered without a basis | first words, s (median, p95) | whole answer, s (median, p95) | USD per 1000 questions |
+|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 126 of 137 | 104 of 108 | 7 of 29 | 3.4, 5.9 | 3.4, 5.9 | 0.71 |
+| Claude Sonnet 5.6 | 134 of 137 | 108 of 108 | 3 of 29 | 2.6, 4.2 | 2.7, 4.5 | 12.31 |
+| Bielik 7B, on a laptop | 19 of 28 | 13 of 22 | 0 of 6 | 16.9, 21.2 | 25.2, 40.1 | 0.00 |
+
+- Claude Haiku 5.5: of 122 questions that the terms answer, 104 answered from the right sentence, 8 from another, 10 without an answer, 0 broke off; of 15 that they do not answer, 14 without an answer
+- Claude Sonnet 5.6: of 122 questions that the terms answer, 108 answered from the right sentence, 3 from another, 11 without an answer, 0 broke off; of 15 that they do not answer, 15 without an answer
+- Bielik 7B, on a laptop: of 25 questions that the terms answer, 13 answered from the right sentence, 5 from another, 7 without an answer, 0 broke off; of 3 that they do not answer, 3 without an answer
+- Claude Sonnet 5.6 instead of Claude Haiku 5.5: 9 questions gained, 1 lost, p = 0.021
+- "Pan" or "Pani" in the Polish answers: Claude Haiku 5.5 0 of 99, Claude Sonnet 5.6 0 of 96, Bielik 7B, on a laptop 0 of 17
+- a sentence over 30 words in the answers: Claude Haiku 5.5 11 of 113, Claude Sonnet 5.6 16 of 111, Bielik 7B, on a laptop 8 of 18
+
+<!-- make compare-answers: end -->
 
 ### Hybrid search and reranking (M3)
 
@@ -184,18 +247,18 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 
 | Search | Reranker | recall@5 | MRR@5 | OC statute | AC, assistance | in the first 20 | p95, s |
 |---|---|---|---|---|---|---|---|
-| by meaning | none | 0.79 (96 of 122) | 0.55 | 6 of 15 | 90 of 107 | 111 of 122 | 0.46 |
-| + BM25, words as written | none | 0.67 (82 of 122) | 0.48 | 5 of 15 | 77 of 107 | 108 of 122 | 0.09 |
-| + BM25, dictionary forms | none | 0.72 (88 of 122) | 0.51 | 5 of 15 | 83 of 107 | 111 of 122 | 0.14 |
-| + BM25, dictionary forms, DBSF | none | 0.66 (81 of 122) | 0.48 | 5 of 15 | 76 of 107 | 113 of 122 | 0.08 |
-| by meaning | bge-reranker-v2-m3 | 0.88 (107 of 122) | 0.74 | 7 of 15 | 100 of 107 | 111 of 122 | 2.19 |
-| + BM25, words as written | bge-reranker-v2-m3 | 0.87 (106 of 122) | 0.76 | 6 of 15 | 100 of 107 | 108 of 122 | 1.93 |
-| + BM25, dictionary forms | bge-reranker-v2-m3 | 0.89 (108 of 122) | 0.77 | 7 of 15 | 101 of 107 | 111 of 122 | 1.93 |
-| + BM25, dictionary forms, DBSF | bge-reranker-v2-m3 | 0.89 (108 of 122) | 0.76 | 9 of 15 | 99 of 107 | 113 of 122 | 1.88 |
-| by meaning | Qwen3-Reranker-0.6B | 0.84 (103 of 122) | 0.65 | 6 of 15 | 97 of 107 | 111 of 122 | 5.55 |
-| + BM25, words as written | Qwen3-Reranker-0.6B | 0.85 (104 of 122) | 0.66 | 6 of 15 | 98 of 107 | 108 of 122 | 5.29 |
-| + BM25, dictionary forms | Qwen3-Reranker-0.6B | 0.86 (105 of 122) | 0.67 | 7 of 15 | 98 of 107 | 111 of 122 | 5.32 |
-| + BM25, dictionary forms, DBSF | Qwen3-Reranker-0.6B | 0.86 (105 of 122) | 0.68 | 8 of 15 | 97 of 107 | 113 of 122 | 5.26 |
+| by meaning | none | 0.79 (96 of 122) | 0.55 | 6 of 15 | 90 of 107 | 111 of 122 | 0.31 |
+| + BM25, words as written | none | 0.67 (82 of 122) | 0.47 | 5 of 15 | 77 of 107 | 108 of 122 | 0.08 |
+| + BM25, dictionary forms | none | 0.72 (88 of 122) | 0.51 | 5 of 15 | 83 of 107 | 111 of 122 | 0.09 |
+| + BM25, dictionary forms, DBSF | none | 0.66 (81 of 122) | 0.48 | 5 of 15 | 76 of 107 | 113 of 122 | 0.05 |
+| by meaning | bge-reranker-v2-m3 | 0.88 (107 of 122) | 0.74 | 7 of 15 | 100 of 107 | 111 of 122 | 1.97 |
+| + BM25, words as written | bge-reranker-v2-m3 | 0.87 (106 of 122) | 0.76 | 6 of 15 | 100 of 107 | 108 of 122 | 1.79 |
+| + BM25, dictionary forms | bge-reranker-v2-m3 | 0.89 (108 of 122) | 0.77 | 7 of 15 | 101 of 107 | 111 of 122 | 1.80 |
+| + BM25, dictionary forms, DBSF | bge-reranker-v2-m3 | 0.89 (108 of 122) | 0.76 | 9 of 15 | 99 of 107 | 113 of 122 | 1.79 |
+| by meaning | Qwen3-Reranker-0.6B | 0.84 (103 of 122) | 0.65 | 6 of 15 | 97 of 107 | 111 of 122 | 5.28 |
+| + BM25, words as written | Qwen3-Reranker-0.6B | 0.85 (104 of 122) | 0.66 | 6 of 15 | 98 of 107 | 108 of 122 | 5.06 |
+| + BM25, dictionary forms | Qwen3-Reranker-0.6B | 0.86 (105 of 122) | 0.67 | 7 of 15 | 98 of 107 | 111 of 122 | 5.06 |
+| + BM25, dictionary forms, DBSF | Qwen3-Reranker-0.6B | 0.86 (105 of 122) | 0.68 | 8 of 15 | 97 of 107 | 113 of 122 | 5.05 |
 
 One thing changed at a time, answers in the first 5 (exact sign test):
 
@@ -261,8 +324,8 @@ counts that chunk as right for every row ([`eval/README.md`](eval/README.md)).
 
 Python 3.14 · FastAPI · Pydantic 2 · httpx · qdrant-client · redis-py · psycopg 3 · uv · ruff ·
 basedpyright · import-linter · pytest · scikit-learn (to check the metrics) — Docling · sentence-transformers ·
-tokenizers · spaCy — Qdrant 1.20.2 · Redis 8.12.2 · Postgres 18.7 in Docker Compose · GitHub Actions.
-Planned: LangGraph, LiteLLM, Langfuse, Presidio, vLLM.
+tokenizers · spaCy · LiteLLM · Langfuse — Qdrant 1.20.2 · Redis 8.12.2 · Postgres 18.7 in Docker Compose · GitHub Actions.
+Planned: LangGraph, Presidio, vLLM.
 
 ## Run it
 
@@ -271,9 +334,16 @@ Needs [uv](https://docs.astral.sh/uv/), `make` and Docker.
 ```sh
 make install          # Python env, dev tools, git hooks
 make up               # Qdrant, Redis, Postgres (healthy before it returns)
-make dev              # the API on :8000
+make corpus           # download the six documents and convert them with Docling
+make index            # the index of the service; the first run downloads two models, about 6.4 GB
+make dev              # the API on :8000; answers need ANTHROPIC_API_KEY in .env
 curl localhost:8000/health/ready
+curl -N localhost:8000/answers -H 'content-type: application/json' \
+  -d '{"question": "Ile mam dni na zgłoszenie szkody?", "insurer": "PZU"}'
 ```
+
+The backup model is optional and runs in [Ollama](https://ollama.com):
+`ollama pull SpeakLeash/bielik-minitron-7B-v3.0-instruct:Q4_K_M` (4.5 GB).
 
 ```sh
 make ci                 # everything a commit must pass
@@ -281,14 +351,14 @@ make test-integration   # against the running services
 ```
 
 ```sh
-make corpus             # download the six documents and convert them with Docling
 make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
 make compare-search     # score 4 searches, each without a reranker and with two (25 minutes on an M3 Pro)
 make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
                         # Polish spaCy model, 27 MB, GPL-3.0 (see License)
 ```
 
-Copy `.env.example` to `.env` for API keys; it says which milestone needs which key.
+Copy `.env.example` to `.env` for API keys; it says which milestone needs which key. With Langfuse keys the questions go
+to Langfuse Cloud as they were written: personal data is not masked before M7, so ask only test questions.
 
 ## Where to read next
 

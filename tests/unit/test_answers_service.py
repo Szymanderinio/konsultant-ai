@@ -1,0 +1,97 @@
+"""What the lifespan opens: the parts of the service, in their order."""
+
+from collections.abc import AsyncGenerator
+from typing import override
+
+import pytest
+from langfuse import Langfuse
+
+from konsultant_ai.answering import gateway
+from konsultant_ai.answering.answer import Failed
+from konsultant_ai.answering.gateway import BIELIK, SONNET, AnswerModel
+from konsultant_ai.api import answers as service
+from konsultant_ai.config import Settings
+from konsultant_ai.retrieval import terms
+from konsultant_ai.retrieval.chunking import Chunk
+from konsultant_ai.retrieval.lemmas import Lemmatize
+from konsultant_ai.retrieval.rerank import Points
+from konsultant_ai.retrieval.vectors import Encode
+from tests.fakes import Traces
+
+
+async def search(*_: object) -> list[Chunk]:
+    return []
+
+
+def lemmatizer() -> Lemmatize:
+    return lambda texts: [["a"] for _ in texts]
+
+
+def reranker(_name: str) -> Points:
+    return lambda _question, texts: [0.0 for _ in texts]
+
+
+CLOSED = ["traces sent", "search closed", "client closed"]
+
+
+@pytest.fixture
+def steps(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """What happened, in order, with every part of the service replaced by a fake one."""
+    seen: list[str] = []
+
+    class Client:
+        def __init__(self, url: str, timeout: int) -> None:
+            assert (url, timeout) == (Settings().qdrant_url, terms.QDRANT_TIMEOUT_S)
+
+        async def close(self) -> None:
+            seen.append("client closed")
+
+    class Search(terms.TermsSearch):
+        @override
+        def close(self) -> None:
+            super().close()
+            seen.append("search closed")
+
+    def encoder(_name: str) -> Encode:
+        return lambda texts: [seen.append("read") or [1.0] for _ in texts]
+
+    async def reply_pieces(model: AnswerModel, *_: object) -> AsyncGenerator[str]:
+        seen.append(model.name)
+        for nothing in ():
+            yield nothing
+
+    def open_traces(_settings: Settings) -> Langfuse:
+        client = Traces().client
+        monkeypatch.setattr(client, "shutdown", lambda: seen.append("traces sent"))
+        return client
+
+    parts = {
+        "AsyncQdrantClient": Client,
+        "TermsSearch": Search,
+        "encoder": encoder,
+        "lemmatizer": lemmatizer,
+        "reranker": reranker,
+        "open_traces": open_traces,
+    }
+    for name, part in parts.items():
+        monkeypatch.setattr(service, name, part)
+    monkeypatch.setattr(terms, "search", search)
+    monkeypatch.setattr(gateway, "reply_pieces", reply_pieces)
+    return seen
+
+
+async def test_the_models_are_loaded_before_a_customer_and_sonnet_is_asked_first(
+    steps: list[str],
+) -> None:
+    async with service.open_answerer(Settings()) as answerer:
+        assert steps == ["read"]
+        given = [event async for event in answerer.answer("Ile mam dni?", "PZU")]
+        assert given == [Failed(after_words=False)]
+    assert steps == ["read", "read", SONNET.name, BIELIK.name, *CLOSED]
+
+
+async def test_everything_is_closed_when_the_app_fails(steps: list[str]) -> None:
+    with pytest.raises(RuntimeError):
+        async with service.open_answerer(Settings()):
+            raise RuntimeError
+    assert steps == ["read", *CLOSED]

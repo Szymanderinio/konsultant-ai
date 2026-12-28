@@ -1,9 +1,14 @@
 """The three chunkers on the real documents. Needs `make corpus` first; the first run downloads the
 tokenizer (17 MB)."""
 
+import re
+
 import pytest
 
+from konsultant_ai.answering.reply import cited
+from konsultant_ai.answering.sentences import numbered
 from konsultant_ai.evaluation.compare import holds_answer, load_benchmark
+from konsultant_ai.evaluation.golden import GoldenItem, normalize
 from konsultant_ai.retrieval.chunking import CHUNKERS, MAX_TOKENS, OVERLAP, chunks_to_index, cut
 from konsultant_ai.retrieval.models import token_counter
 
@@ -21,6 +26,33 @@ def test_chunks_fit_and_hold_the_quotes_whole(name: str) -> None:
     answerable = [item for item in benchmark.items if item.kind == "answerable"]
     lost = {i.id for i in answerable if not any(holds_answer(i, chunk) for chunk in chunks)}
     assert lost == set()
+
+
+def test_every_quote_has_its_page_in_the_index() -> None:
+    benchmark = load_benchmark()
+    chunks = chunks_to_index(benchmark.documents, token_counter())
+    answerable = [item for item in benchmark.items if item.kind == "answerable"]
+
+    def pages(item: GoldenItem) -> set[int]:
+        # The same words can be on two pages, so a quote may have more than one.
+        words = [re.escape(word) for word in normalize(item.quote or "").split()]
+        quote = re.compile(r"\s+".join(words).replace('"', '[„”“"]'))
+        found = [(c, quote.search(c.text)) for c in chunks if holds_answer(item, c)]
+        return {chunk.page_at(place.start()) for chunk, place in found if place}
+
+    assert {item.id: item.page for item in answerable if item.page not in pages(item)} == {}
+
+
+def test_every_quote_that_can_be_given_is_one_piece_of_its_document() -> None:
+    benchmark = load_benchmark()
+    documents = benchmark.documents
+    sources = {s.id: s.model_copy(update={"disputed": ()}) for s in benchmark.sources}
+    whole = {name: " ".join(block.text for block in blocks) for name, blocks in documents.items()}
+    chunks = chunks_to_index(documents, token_counter())
+    quotes = [quote for c in chunks for n in numbered([c]) for quote in cited([n], [c], sources)]
+
+    assert len(quotes) > len(chunks)
+    assert [quote.text for quote in quotes if quote.text not in whole[quote.document]] == []
 
 
 def test_a_question_whose_quote_is_in_two_variants_names_one_of_them() -> None:

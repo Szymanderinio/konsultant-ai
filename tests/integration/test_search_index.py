@@ -8,6 +8,7 @@ from collections.abc import AsyncGenerator
 
 import pytest
 from qdrant_client import AsyncQdrantClient
+from qdrant_client.models import Prefetch
 
 from konsultant_ai.config import Settings
 from konsultant_ai.retrieval.chunking import Chunk
@@ -15,7 +16,7 @@ from konsultant_ai.retrieval.index import build, by_meaning, by_words, search
 
 pytestmark = pytest.mark.integration
 
-TOWING = Chunk("pzu-auto", "Holujemy do 150 km.", "SUPER")
+TOWING = Chunk("pzu-auto", "Holujemy do 150 km.", "SUPER", ((0, 7), (9, 8)), 9)
 THEFT = Chunk("pzu-auto", "Kradzież zgłoś policji.")
 CAR = Chunk("pzu-auto", "Auto zastępcze na 5 dni.")
 UNIQA = Chunk("uniqa-assistance", "Holujemy do 500 km.", "WARIANT VIP EXTRA")
@@ -78,6 +79,26 @@ async def test_first_on_one_list_beats_fourth_on_both(
     found = [chunk.text for chunk in await search(client, index, searches, 10)]
 
     assert found.index("a") < found.index("d")
+
+
+async def test_equal_points_give_the_same_order_every_time(
+    client: AsyncQdrantClient, index: str
+) -> None:
+    # Each of the 40 chunks has one word of the question, so BM25 gives all of them the same score.
+    # By meaning the last one is first: it has 1/2 there, as much as the first one by words.
+    names = [f"{n:02}" for n in range(40)]
+    chunks = [Chunk("pzu-auto", name) for name in names]
+    vectors = [[1.0, 39.0 - n] for n in range(40)]
+    await build(client, index, chunks, vectors, [["x"]] * 40)
+    words, meaning = by_words(["x"], PZU, 40), by_meaning([1.0, 0.0], PZU, 1)
+
+    async def found(searches: list[Prefetch]) -> list[str]:
+        return [chunk.text for chunk in await search(client, index, searches, 40)]
+
+    for _ in range(5):
+        assert await found([words]) == names
+        # 39: 1/2 + 1/41; 00: 1/2.
+        assert await found([meaning, words]) == ["39", *names[:-1]]
 
 
 @pytest.mark.parametrize("documents", [PZU, {"uniqa-assistance"}, {"allianz-ac"}])

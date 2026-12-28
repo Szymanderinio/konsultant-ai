@@ -26,7 +26,6 @@ from konsultant_ai.corpus.blocks import Block
 from konsultant_ai.evaluation.compare import Benchmark, holds_answer, load_benchmark, score
 from konsultant_ai.evaluation.compare_search import (
     CHOSEN,
-    FOUND,
     MEANING,
     Find,
     once,
@@ -38,6 +37,7 @@ from konsultant_ai.retrieval.chunking import OVERLAP, Chunk, chunks_to_index
 from konsultant_ai.retrieval.lemmas import Lemmatize, lemmatizer
 from konsultant_ai.retrieval.models import BGE_M3, encoder, token_counter
 from konsultant_ai.retrieval.rerank import BGE, Points, reranker, top
+from konsultant_ai.retrieval.terms import FOUND
 from konsultant_ai.retrieval.vectors import Encode
 
 OVERLAPS = (0, 180)

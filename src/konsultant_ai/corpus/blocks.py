@@ -28,6 +28,7 @@ class Block:
 
     text: str
     is_heading: bool
+    page: int
 
 
 def blocks_of(
@@ -42,7 +43,8 @@ def blocks_of(
     rows_before: dict[int, list[Block]] = {}
     for table in cast(list[dict[str, object]], docling_doc.get("tables", [])):
         if page_of(table) not in skipped_table_pages:
-            rows = [Block(text=row, is_heading=False) for row in table_rows(table)]
+            page = page_of(table)
+            rows = [Block(text=row, is_heading=False, page=page) for row in table_rows(table)]
             rows_before.setdefault(_place(table, texts), []).extend(rows)
     blocks: list[Block] = []
     for index, item in enumerate(texts):
@@ -53,11 +55,12 @@ def blocks_of(
             or CHAPTER_NUMBER.fullmatch(text) is not None
             or (bool(blocks) and PART_NUMBER.fullmatch(blocks[-1].text) is not None)
         )
-        blocks.append(Block(text=text, is_heading=is_heading))
+        blocks.append(Block(text=text, is_heading=is_heading, page=page_of(item)))
     return blocks + rows_before.get(len(texts), [])
 
 
 def page_of(item: dict[str, object]) -> int:
+    """No text and no table of the six documents goes over a page break (counted 2026-12-28)."""
     return cast(int, cast(list[dict[str, object]], item["prov"])[0]["page_no"])
 
 

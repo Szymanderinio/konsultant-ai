@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model compare compare-search ci
+.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model index compare compare-search compare-answers ci
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -13,8 +13,8 @@ up:  ## start Qdrant, Redis, Postgres and wait until healthy
 down:  ## stop the services (data volumes stay)
 	docker compose down
 
-dev:  ## the API on :8000 (needs `make up`)
-	uv run uvicorn konsultant_ai.api.app:create_app --factory --reload --port 8000
+dev: up lemma-model  ## the API on :8000 (needs `make index` once)
+	uv run --group embeddings --group lemmas uvicorn konsultant_ai.api.app:create_app --factory --reload --reload-dir src --port 8000
 
 format:  ## apply ruff formatting and safe fixes
 	uv run ruff format .
@@ -47,13 +47,19 @@ corpus:  ## download the sources (hash-checked) and convert them with Docling
 lemma-model:  ## download the Polish spaCy model (GPL-3.0, hash-checked) to data/models/
 	uv run python -m konsultant_ai.retrieval.lemmas
 
+index: up lemma-model  ## build the index the service searches (needs `make corpus`)
+	uv run --group embeddings --group lemmas python -m konsultant_ai.retrieval.terms
+
 compare:  ## compare embedding models and chunkers (needs `make corpus`), write the README table
 	uv run --group embeddings python -m konsultant_ai.evaluation.compare
 
 compare-search: up lemma-model  ## compare searches and rerankers (needs `make corpus`), write the README table
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_search $(if $(FIRST),--first $(FIRST)) $(if $(SHORT),--short)
 
-readme-media: up  ## recapture the README images from the running system
-	uv run python tools/readme_media.py
+compare-answers: up lemma-model  ## compare the answering models (needs `make index`, a Claude key and Ollama; costs about 2 USD), write the README table
+	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_answers $(if $(FIRST),--first $(FIRST))
+
+readme-media: up lemma-model  ## recapture the README images from the running system
+	uv run --group embeddings --group lemmas python tools/readme_media.py
 
 ci: lint docs-check audit-due test  ## what every commit must pass

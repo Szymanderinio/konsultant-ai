@@ -27,7 +27,7 @@ What makes it worth showing:
   their URLs and a download script. Customer data in tests is synthetic, with valid checksums.
 - **Costs:** GPU time, Batch API runs and evaluations over ~1 USD start after the user approved a
   written estimate (`CLAUDE.md`, rule 7). Budgets: GPU at most 20 USD (prepaid credit), Claude API
-  at most 80 PLN.
+  at most 200 USD (raised by the owner on 2026-12-28; the kept answers of M4 cost 14.57 USD).
 - **Models:** each model id below was checked on Hugging Face on 2026-12-21 (exists; gate; license).
   A gated model is noted; a non-commercial or copyleft license is noted where it constrains use.
 
@@ -94,7 +94,7 @@ Search code for M4 to use and a comparison of its variants; the service does not
   from the insurers' terms.
   - Beside the vectors: BM25 on raw text and on spaCy `pl_core_news_sm` lemmas. Sparse vectors from bge-m3 were
     measured and removed (decision 0017).
-  - Fusion in Qdrant: RRF with k=2 and DBSF.
+  - Fusion: RRF with k=2, computed by us (equal points, decision 0017), and DBSF in Qdrant.
   - Rerankers: `BAAI/bge-reranker-v2-m3` and `Qwen/Qwen3-Reranker-0.6B`, the first 20 candidates → 5.
   - p95: one question at a time from its text to the 5 chunks, models loaded, on the owner's Mac (M3 Pro).
 - The overlap is measured again on the search that decision 0017 chose, and 90 stays unless 0 or 180 is better
@@ -104,26 +104,32 @@ Search code for M4 to use and a comparison of its variants; the service does not
 
 ### M4 Answering service
 
-- One function in `retrieval` gives the five chunks for a question and an insurer, in the way of decision 0017:
-  50 by meaning and 50 by words → 20 → reranker → 5. Today only `make compare-search` joins these steps. A
-  command builds the index that stays; the models run in threads.
-- `Chunk` gets the page of its text, from Docling's blocks to the payload in Qdrant: today it has the document,
-  the text and the variant.
-- The model that writes the answer reads the `variant` of each chunk (decision 0010). A question about the hired
-  car in Allianz assistance "Plus" goes to a person: the terms contradict themselves (decision 0012).
+- `make index` builds the index that stays; while it runs, the old one answers (decision 0018).
+- `make test-integration`: `TermsSearch` gives the five chunks for a question in the way of decision 0017: 50 by
+  meaning and 50 by words → 20 → reranker → 5. The models stay off the event loop.
+- `make test-corpus`: a chunk knows the page of every place in its text, and the quotes of all 122 answerable
+  questions get the page that the golden set names.
+- The model that writes the answer reads the `variant` of each chunk (decision 0010). A question that needs a
+  sentence marked as `disputed` in `data/sources.toml` gets no answer but the offer of a consultant: the terms contradict themselves, as on
+  the hired car after an accident in Allianz assistance "Plus" (decision 0012).
 - An async endpoint streams tokens over SSE; every model call sits under `asyncio.timeout`;
   a client disconnect cancels the work, except a model already running in a thread: its result is dropped.
 - The customer reads short, full sentences in plain language, in the second person ("zgłoś", not "klient
-  zgłasza"), never a pasted clause. The document and the page are shown under the answer; the exact quote
-  is stored with it, so a person or a test can check it.
-- Without a quote from the retrieved text there is no answer: it hands off.
-- LiteLLM (version pinned with hashes) routes Claude and a local Bielik through Ollama; Langfuse traces.
-- Output: time to first token, p95, cost per question.
+  zgłasza"), never a pasted clause. The document, the page and the exact quote are shown under the
+  answer, so the customer or a test can check it.
+- Without a quote from the retrieved text there is no answer: the assistant says that it does not find one in the
+  terms and asks whether to connect the customer with a consultant. It never turns silence of the terms into "not covered".
+- LiteLLM (version pinned with hashes) calls Claude and a local Bielik through Ollama. Our own loop changes the
+  model while the customer has seen nothing, and leaves a failing one alone for a while (decision 0019). Langfuse
+  keeps a trace of every answer.
+- Output: `make compare-answers`: good answers, time to the first words, p95, cost per question.
 
 ### M5 Agent
 
 - LangGraph with four tools: `search_terms`, `check_policy` (test database), `open_claim`
   (idempotent), `hand_off`; checkpointer in Postgres; `interrupt` before effects.
+- The assistant asks before it hands off. It connects at once when the customer asks for a person, or when it
+  has no answer twice in a row.
 - The hand-off is a structured summary; the context has a token budget.
 - 20 conversation scenarios score tool choice and hand-off timing.
 

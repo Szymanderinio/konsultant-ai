@@ -59,8 +59,11 @@ the page, in its column. Tables that would mislead are left out by page in `data
 
 - 624 chunks by heading instead of 619, before the chapter titles. No quote is cut any more, also by size (q019 was, decision 0010).
 - A new document needs its tables read next to the PDF: nothing can tell that a publisher moved a column.
-- A "Plus" customer of Allianz who asks about a hired car gets the answer of § 12.6, up to 5 days less
-  than the table promises. M4 hands such a question over to a person.
+- For a "Plus" customer of Allianz whose car was towed after an accident § 12.6 gives 5 days less than the table.
+  That sentence is marked as `disputed` in `data/sources.toml`: an answer that needs it is not given, and the
+  assistant offers a person. The days after a theft and a breakdown are the same in both places. Checked on
+  2026-12-28 with the whole service, three times each: four questions about the accident got no answer, and four
+  next to them (theft, no towing, "Standard") the right number of days (`experiments/disputed_terms.py`).
 - Docling reads one table as loose text (Generali, page 17, the limits of rehabilitation): the limits are
   there, in the right order, but not joined to their column names.
 - One cell is empty in the PDF itself (Allianz AC, page 8: how the "ASO" variant settles a claim).

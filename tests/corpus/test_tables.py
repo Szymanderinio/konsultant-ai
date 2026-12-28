@@ -4,10 +4,13 @@ import re
 
 import pytest
 
+from konsultant_ai.answering.sentences import numbered
 from konsultant_ai.corpus.blocks import load_blocks
 from konsultant_ai.corpus.build import CONVERTED, SOURCES
 from konsultant_ai.corpus.sources import load_sources
 from konsultant_ai.evaluation.compare import load_benchmark
+from konsultant_ai.retrieval.chunking import chunks_to_index
+from konsultant_ai.retrieval.models import token_counter
 
 pytestmark = pytest.mark.corpus
 
@@ -46,3 +49,25 @@ def test_tables_of_paragraph_numbers_are_left_out() -> None:
     texts = [b.text for blocks in load_benchmark().documents.values() for b in blocks]
 
     assert not [text for text in texts if re.match(r"rodzaj informacji:", text, re.IGNORECASE)]
+
+
+def test_every_disputed_sentence_is_on_the_pages_that_the_source_list_names() -> None:
+    # A new version of the terms can move or repair them, and the assistant would go on refusing.
+    benchmark = load_benchmark()
+    chunks = chunks_to_index(benchmark.documents, token_counter())
+    marks = [
+        (source.id, words, page)
+        for source in benchmark.sources
+        for mark in source.disputed
+        for words in mark.words
+        for page in mark.pages
+    ]
+    found = {
+        (sentence.passage.document, words, sentence.passage.page_at(sentence.start))
+        for sentence in numbered(chunks).values()
+        for _, words, _ in marks
+        if words in " ".join(sentence.text.split())
+    }
+
+    assert marks
+    assert not [mark for mark in marks if mark not in found]

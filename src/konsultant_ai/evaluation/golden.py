@@ -19,7 +19,7 @@ from typing import ClassVar, Literal, Self, cast
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from konsultant_ai.corpus.build import ROOT
-from konsultant_ai.corpus.sources import Source
+from konsultant_ai.corpus.sources import Source, documents_for
 
 GOLDEN = ROOT / "eval" / "golden.jsonl"
 
@@ -65,10 +65,9 @@ def load_golden(path: Path) -> list[GoldenItem]:
 
 def search_scope(item: GoldenItem, sources: list[Source]) -> set[str]:
     """The documents retrieval may search for this item: its insurer's plus the shared ones."""
-    insurers = {s.publisher for s in sources if s.scope != "oc"}
     if item.insurer is None:
         return {s.id for s in sources}
-    return {s.id for s in sources if s.publisher == item.insurer or s.publisher not in insurers}
+    return documents_for(item.insurer, sources)
 
 
 def set_problems(items: list[GoldenItem], sources: list[Source]) -> list[str]:

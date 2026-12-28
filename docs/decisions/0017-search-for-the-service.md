@@ -26,7 +26,8 @@ Read on 2026-12-28, each on its own data and with its own measure:
   customer data, NDCG@3 from 0 to 100, more is better: vectors 43.8, hybrid 48.4, hybrid and a reranker 60.1.
   On queries of a few keywords: 11.7, 61.0 and 66.9.
 - [Anthropic](https://www.anthropic.com/engineering/contextual-retrieval), answers missing from the first 20,
-  less is better: embeddings 3.7%, with BM25 2.9%, and a reranker 1.9%.
+  less is better: embeddings 5.7%; embeddings of chunks with a sentence of context 3.7%, with BM25 2.9%, and a
+  reranker 1.9%.
 - [PIRB](https://arxiv.org/abs/2402.13350), 41 Polish tasks, NDCG@10, more is better: e5-large 57.4, with BM25
   58.5. The gain is mainly on names and special terms.
 
@@ -130,6 +131,32 @@ point 2 is gone and the service searches by meaning only.
 Answers in the first 5 of 319, both with the reranker, more is better: by meaning 104, with BM25 **232** (128 gained,
 0 lost, p < 0.001). BM25 stays. The questions are made from a template ("Co mówi § 13 OWU autocasco?") and customers
 rarely ask like that, so this says what BM25 adds on such questions, not how often it helps.
+
+### Equal points (2026-12-28)
+
+RRF gives points for places, so many chunks have the same number of points, and Qdrant puts those in another order
+each time. The audit of M4 saw it when a rebuilt index gave other passages for 5 of 137 questions. Each question asked
+twice, `experiments/equal_points.py`, less is better:
+
+| The 20 chunks for the reranker | another order | other chunks |
+|---|---|---|
+| RRF of Qdrant, the same index | 88 of 137 | 13 of 137 |
+| RRF of Qdrant, the index built again | 93 of 137 | 10 of 137 |
+| our RRF, both | 0 | 0 |
+
+- **How large systems do it.** Lucene, under Elasticsearch, breaks the ties of
+  [its RRF](https://github.com/apache/lucene/blob/main/lucene/core/src/java/org/apache/lucene/search/TopDocs.java) by
+  the id of the document. [Elastic](https://www.elastic.co/guide/en/elasticsearch/reference/8.17/consistent-scoring.html)
+  on the same request in another order the second time: "this is a pretty bad experience".
+- **Decided:** `search` asks Qdrant for both lists in one request and adds the points itself; the lower id wins. That
+  rule comes from Lucene and was not chosen by its results. Asking Qdrant for more and sorting here is not enough: the
+  order inside the list of BM25 changes too, before the points are given.
+- **Rule for the numbers, committed before the run:** `make compare-search` and `experiments/search_settings.py` are
+  run again, and the five points of this decision are applied to the new table. If they choose another search than
+  before, the owner decides.
+- **Result of `make compare-search`, 2026-12-28:** the answers in the first 5 and in the first 20 are the same in all
+  12 rows as before, so the choice stays. So are the counts of `experiments/search_settings.py`: chunks for the
+  reranker, paragraphs, and the overlap of decision 0010.
 
 ## Alternatives
 

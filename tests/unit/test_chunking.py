@@ -19,12 +19,12 @@ def words(text: str) -> int:
     return len(text.split())
 
 
-def heading(text: str) -> Block:
-    return Block(text=text, is_heading=True)
+def heading(text: str, page: int = 1) -> Block:
+    return Block(text=text, is_heading=True, page=page)
 
 
-def paragraph(text: str) -> Block:
-    return Block(text=text, is_heading=False)
+def paragraph(text: str, page: int = 1) -> Block:
+    return Block(text=text, is_heading=False, page=page)
 
 
 # by size: a window over the words, blind to the layout
@@ -209,11 +209,34 @@ def test_a_chunk_names_the_insurance_of_its_part_until_the_next_part() -> None:
 
     chunks = chunks_to_index({"pzu": blocks}, words)
 
+    page_1 = ((0, 1),)
     assert chunks == [
-        Chunk("pzu", "ROZDZIAŁ II PZU AUTO AC § 7 a", "ROZDZIAŁ II PZU AUTO AC"),
-        Chunk("pzu", "SUMA § 8 b", "ROZDZIAŁ II PZU AUTO AC"),
-        Chunk("pzu", "ROZDZIAŁ III OCHRONA § 21 c", "ROZDZIAŁ III OCHRONA"),
+        Chunk("pzu", "ROZDZIAŁ II PZU AUTO AC § 7 a", "ROZDZIAŁ II PZU AUTO AC", page_1, 28),
+        Chunk("pzu", "SUMA § 8 b", "ROZDZIAŁ II PZU AUTO AC", page_1, 9),
+        Chunk("pzu", "ROZDZIAŁ III OCHRONA § 21 c", "ROZDZIAŁ III OCHRONA", page_1, 26),
     ]
+    assert [chunk.text[chunk.title :] for chunk in chunks] == ["a", "b", "c"]
+
+
+def test_a_chapter_without_a_text_has_no_text_after_its_title() -> None:
+    [chunk] = chunks_to_index({"pzu": [heading("§ 7 Uchylony")]}, words)
+    assert (chunk.text, chunk.title) == ("§ 7 Uchylony", 0)
+
+
+def test_a_chunk_knows_the_page_of_every_place_in_its_text() -> None:
+    blocks = [
+        heading("§ 5", 4), paragraph("a b c d", 4), paragraph("e f g h", 5),
+        paragraph(" ".join(f"w{n}" for n in range(12)), 6),  # longer than a chunk: cut by size
+    ]  # fmt: skip
+
+    chunks = chunks_to_index({"pzu": blocks}, lambda text: words(text) * 45)  # 10 words fit
+
+    pages = [{word: c.page_at(c.text.index(word)) for word in c.text.split()} for c in chunks]
+    # The title comes from the page where the chapter starts, on every chunk.
+    assert [page["§"] for page in pages] == [4] * len(chunks)
+    assert (pages[0]["a"], pages[0]["e"]) == (4, 5)
+    cut = {word: page for of_chunk in pages for word, page in of_chunk.items() if "w" in word}
+    assert cut == {f"w{n}": 6 for n in range(12)}
 
 
 # what holds for every way of cutting
@@ -228,6 +251,7 @@ def test_chunks_fit_lose_no_word_and_are_never_only_a_copy(name: str) -> None:
             Block(
                 text=" ".join(f"w{next(numbers)}" for _ in range(rng.randint(1, 30))),
                 is_heading=rng.random() < 0.2,
+                page=1,
             )
             for _ in range(rng.randint(1, 20))
         ]

@@ -43,9 +43,9 @@ def test_blocks_keep_the_order_and_know_the_headings() -> None:
     }
 
     assert blocks_of(doc) == [
-        Block(text="Kradzież", is_heading=True),
-        Block(text="Zgłoś ją policji.", is_heading=False),
-        Block(text="dowód rejestracyjny", is_heading=False),
+        Block(text="Kradzież", is_heading=True, page=1),
+        Block(text="Zgłoś ją policji.", is_heading=False, page=1),
+        Block(text="dowód rejestracyjny", is_heading=False, page=1),
     ]
 
 
@@ -89,7 +89,9 @@ def test_page_numbers_that_docling_took_for_text_are_left_out() -> None:
 def test_invisible_characters_do_not_cut_words(raw: str, clean: str) -> None:
     # PZU: a soft hyphen in 14 words, which a search by words would not find, and a bell character
     # in most list items.
-    assert blocks_of({"texts": [item(raw, "text")]}) == [Block(text=clean, is_heading=False)]
+    assert blocks_of({"texts": [item(raw, "text")]}) == [
+        Block(text=clean, is_heading=False, page=1)
+    ]
 
 
 def placed(text: str, prov: list[dict[str, object]]) -> dict[str, object]:
@@ -122,7 +124,9 @@ def test_a_chapter_number_comes_before_its_chapter() -> None:
 )
 def test_a_line_with_only_a_chapter_number_is_a_heading(text: str, *, is_heading: bool) -> None:
     # Docling calls 30 of them plain text in the PZU terms and 2 in the Generali ones.
-    assert blocks_of({"texts": [item(text, "text")]}) == [Block(text=text, is_heading=is_heading)]
+    assert blocks_of({"texts": [item(text, "text")]}) == [
+        Block(text=text, is_heading=is_heading, page=1)
+    ]
 
 
 def test_the_line_after_a_part_number_is_its_title() -> None:
@@ -198,10 +202,10 @@ def test_a_table_comes_after_the_text_right_above_it_in_its_column() -> None:
     }
 
     assert blocks_of(doc) == [
-        Block(text="a) części oryginalne, pomniejszone:", is_heading=False),
-        Block(text="do 3 lat: 30%", is_heading=False),
-        Block(text="b) części porównywalnej jakości.", is_heading=False),
-        Block(text="7. Bez rachunków", is_heading=False),
+        Block(text="a) części oryginalne, pomniejszone:", is_heading=False, page=10),
+        Block(text="do 3 lat: 30%", is_heading=False, page=10),
+        Block(text="b) części porównywalnej jakości.", is_heading=False, page=10),
+        Block(text="7. Bez rachunków", is_heading=False, page=10),
     ]
 
 
@@ -261,6 +265,20 @@ def test_a_table_with_no_text_above_it_opens_its_page(page: int, expected: list[
     }
 
     assert [block.text for block in blocks_of(doc)] == expected
+
+
+def test_a_text_and_a_table_row_know_their_page() -> None:
+    doc: dict[str, object] = {
+        "texts": [
+            placed("Limity:", at(4, 20, 200, 500, 490)),
+            placed("Koniec.", at(6, 20, 200, 700, 690)),
+        ],
+        "tables": [one_cell_table("Standard: 650 km", at(5, 20, 200, 480, 400))],
+    }
+
+    assert [(block.text, block.page) for block in blocks_of(doc)] == [
+        ("Limity:", 4), ("Standard: 650 km", 5), ("Koniec.", 6),
+    ]  # fmt: skip
 
 
 def test_two_tables_under_one_text_keep_their_order() -> None:

@@ -46,6 +46,12 @@ pages = 13
 # § 4 says Poland only. § 10-12 stay in; what only the table says is in decision 0012.
 skipped_table_pages = [2, 12, 13]
 
+# "Plus", a hired car after an accident when Allianz towed the car: § 12.6 says 4 days, the table on page 12
+# says 9, whatever the names of its columns are. A theft and a breakdown have the same days in both.
+[[document.disputed]]
+pages = [9]
+words = ["Pojazd Zastępczy przysługuje na czas naprawy Ubezpieczonego Pojazdu, nie dłużej niż na okres 4 dni"]
+
 [[document]]
 id = "generali-assistance"
 scope = "assistance"
