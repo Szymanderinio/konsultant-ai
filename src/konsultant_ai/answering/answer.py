@@ -11,7 +11,7 @@ from collections.abc import AsyncGenerator, Generator, Mapping, Sequence
 from contextlib import aclosing, contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
-from typing import Protocol
+from typing import Literal, Protocol
 
 from langfuse import Langfuse, LangfuseGeneration, LangfuseRetriever, LangfuseSpan
 
@@ -54,7 +54,9 @@ class Done:
 
 @dataclass(frozen=True, slots=True)
 class NoAnswer:
-    """The passages do not say."""
+    """The passages do not say, or the terms say two different things."""
+
+    reason: Literal["not_in_terms", "disputed"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +72,7 @@ async def answer(
     documents: set[str],
     search: Search,
     models: Sequence[tuple[Model, Breaker]],
-    titles: Mapping[str, str],
+    sources: Mapping[str, Source],
     trace: LangfuseSpan,
 ) -> AsyncGenerator[Event]:
     """The models in the order in which they are asked: the next one only when the one before it
@@ -80,7 +82,7 @@ async def answer(
     except Exception:  # Qdrant or a model of the search: the customer hears it either way
         yield Failed(after_words=False)
         return
-    sent = messages(question, passages, titles)
+    sent = messages(question, passages, {name: source.title for name, source in sources.items()})
     for model, breaker in models:
         if not breaker.lets_through():
             continue
@@ -88,6 +90,10 @@ async def answer(
         try:
             async with aclosing(_words(model, sent, checked, trace)) as words:
                 async for text in words:
+                    if any(_disputed(c, sources[c.document]) for c in checked.citations):
+                        breaker.worked()
+                        yield NoAnswer("disputed")
+                        return
                     yield Text(text)
             breaker.worked()
             yield Done(checked.citations)
@@ -95,7 +101,7 @@ async def answer(
         except NoAnswerError as error:
             breaker.worked()  # the provider is there, whatever the model wrote
             if error.reason == "not_in_terms":
-                yield NoAnswer()
+                yield NoAnswer("not_in_terms")
                 return
         except Exception:  # whatever broke is in the log and in the trace
             breaker.failed()
@@ -116,17 +122,17 @@ class Answerer:
         self.insurers: set[str] = insurers(sources)
         self._search: Search = search
         self._models: list[tuple[Model, Breaker]] = [(model, Breaker()) for model in models]
-        self._sources: list[Source] = sources
+        self._sources: dict[str, Source] = {source.id: source for source in sources}
         self._traces: Langfuse = traces
 
     async def answer(self, question: str, insurer: str) -> AsyncGenerator[Event]:
-        documents = documents_for(insurer, self._sources)
+        documents = documents_for(insurer, list(self._sources.values()))
         asked = {"question": question, "insurer": insurer}
         trace = self._traces.start_observation(name="answer", as_type="span", input=asked)
         words, ending = "", "the customer left"
         citations: list[Citation] = []
         try:
-            events = answer(question, documents, self._search, self._models, self.titles, trace)
+            events = answer(question, documents, self._search, self._models, self._sources, trace)
             async with aclosing(events):
                 async for event in events:
                     match event:
@@ -134,8 +140,8 @@ class Answerer:
                             words += text
                         case Done(citations):
                             ending = "answered"
-                        case NoAnswer():
-                            ending = "not_in_terms"
+                        case NoAnswer(reason):
+                            ending = reason
                         case Failed():
                             ending = "failed"
                     yield event
@@ -143,6 +149,14 @@ class Answerer:
             quoted = [asdict(citation) for citation in citations]
             _ = trace.update(output={"ending": ending, "answer": words, "citations": quoted})
             _ = trace.end()
+
+
+def _disputed(citation: Citation, source: Source) -> bool:
+    text = " ".join(citation.text.split())
+    return any(
+        citation.page in mark.pages and any(words in text for words in mark.words)
+        for mark in source.disputed
+    )
 
 
 async def _found(

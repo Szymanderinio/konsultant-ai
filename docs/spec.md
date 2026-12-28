@@ -109,8 +109,9 @@ Search code for M4 to use and a comparison of its variants; the service does not
   meaning and 50 by words → 20 → reranker → 5. The models stay off the event loop.
 - `make test-corpus`: a chunk knows the page of every place in its text, and the quotes of all 122 answerable
   questions get the page that the golden set names.
-- The model that writes the answer reads the `variant` of each chunk (decision 0010). A question about the hired
-  car in Allianz assistance "Plus" goes to a person: the terms contradict themselves (decision 0012).
+- The model that writes the answer reads the `variant` of each chunk (decision 0010). A question that needs a
+  sentence marked as `disputed` in `data/sources.toml` goes to a person: the terms contradict themselves, as on
+  the hired car after an accident in Allianz assistance "Plus" (decision 0012).
 - An async endpoint streams tokens over SSE; every model call sits under `asyncio.timeout`;
   a client disconnect cancels the work, except a model already running in a thread: its result is dropped.
 - The customer reads short, full sentences in plain language, in the second person ("zgłoś", not "klient
@@ -118,8 +119,10 @@ Search code for M4 to use and a comparison of its variants; the service does not
   is stored with it, so a person or a test can check it.
 - Without a quote from the retrieved text there is no answer: the assistant says that it does not find one in the
   terms and asks whether to connect the customer with a consultant. It never turns silence of the terms into "not covered".
-- LiteLLM (version pinned with hashes) routes Claude and a local Bielik through Ollama; Langfuse traces.
-- Output: time to first token, p95, cost per question.
+- LiteLLM (version pinned with hashes) calls Claude and a local Bielik through Ollama. Our own loop changes the
+  model while the customer has seen nothing, and leaves a failing one alone for a while (decision 0019). Langfuse
+  keeps a trace of every answer.
+- Output: `make compare-answers`: good answers, time to the first words, p95, cost per question.
 
 ### M5 Agent
 

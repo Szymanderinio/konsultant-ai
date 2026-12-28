@@ -14,7 +14,7 @@ from konsultant_ai.answering.prompt import Message
 from konsultant_ai.api.answers import get_answerer
 from konsultant_ai.api.app import create_app
 from konsultant_ai.config import Settings
-from konsultant_ai.corpus.sources import Source
+from konsultant_ai.corpus.sources import Disputed, Source
 from konsultant_ai.retrieval.chunking import Chunk
 from tests.fakes import NO_TRACES
 
@@ -60,9 +60,11 @@ class Writes:
         yield self.text
 
 
-def client_for(reply: str, search: Search | None = None) -> httpx.AsyncClient:
+def client_for(
+    reply: str, search: Search | None = None, sources: list[Source] | None = None
+) -> httpx.AsyncClient:
     app = create_app(Settings())
-    answerer = Answerer(search or Search(), [Writes(reply)], SOURCES, NO_TRACES)
+    answerer = Answerer(search or Search(), [Writes(reply)], sources or SOURCES, NO_TRACES)
     app.dependency_overrides[get_answerer] = lambda: answerer
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
 
@@ -104,6 +106,15 @@ async def test_without_an_answer_it_asks_whether_to_connect_a_consultant(
     [(name, data)] = await ask(client, insurer="PZU", language=language)
     assert name == "no_answer"
     assert words in str(data)
+
+
+async def test_disputed_terms_are_named_and_a_consultant_is_offered() -> None:
+    disputed = SOURCES[0].model_copy(update={"disputed": (Disputed(pages=(3,), words=("7 dni",)),)})
+    client = client_for(GOOD, sources=[disputed, *SOURCES[1:]])
+    [(name, data)] = await ask(client, insurer="PZU")
+    assert name == "no_answer"
+    assert "różnie" in str(data)
+    assert "Czy połączyć Cię z konsultantem?" in str(data)
 
 
 async def test_a_failure_of_every_model_is_an_event_of_its_own() -> None:

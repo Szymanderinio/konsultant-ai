@@ -15,7 +15,7 @@ from konsultant_ai.answering.breaker import FAILURES
 from konsultant_ai.answering.gateway import Call
 from konsultant_ai.answering.prompt import Message
 from konsultant_ai.answering.reply import Citation
-from konsultant_ai.corpus.sources import Source
+from konsultant_ai.corpus.sources import Disputed, Source
 from konsultant_ai.retrieval.chunking import Chunk
 from tests.fakes import NO_TRACES, Traces
 
@@ -71,6 +71,11 @@ class Model:
 @pytest.fixture(autouse=True)
 def short_deadlines(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(answering, "PAUSE_S", 0.05)
+
+
+DISPUTED = STATUTE.model_copy(
+    update={"disputed": (Disputed(pages=(3,), words=("na zgłoszenie",)),)}
+)
 
 
 def ask(search: answering.Search, *models: Model, traces: Langfuse = NO_TRACES):
@@ -132,7 +137,9 @@ async def test_when_the_search_hangs_the_customer_hears_it(monkeypatch: pytest.M
 
 async def test_without_a_sentence_there_is_no_answer_and_no_second_opinion() -> None:
     backup = Model(GOOD)
-    assert await events(Model(['{"sentences":[],"answer":""}']), backup) == [NoAnswer()]
+    assert await events(Model(['{"sentences":[],"answer":""}']), backup) == [
+        NoAnswer("not_in_terms")
+    ]
     assert backup.asked == 0
 
 
@@ -149,8 +156,31 @@ async def test_a_model_that_finds_no_answer_has_not_failed() -> None:
     honest = Model(['{"sentences":[],"answer":""}'])
     answerer = Answerer(Search(), [honest], [STATUTE], NO_TRACES)
     for _ in range(FAILURES + 1):
-        assert [event async for event in answerer.answer("Ile mam dni?", "PZU")] == [NoAnswer()]
+        assert [event async for event in answerer.answer("Ile mam dni?", "PZU")] == [
+            NoAnswer("not_in_terms")
+        ]
     assert honest.asked == FAILURES + 1
+
+
+async def test_terms_that_contradict_themselves_are_not_quoted_to_the_customer() -> None:
+    model, backup, traces = Model(GOOD), Model(GOOD), Traces()
+    answerer = Answerer(Search(), [model, backup], [DISPUTED], traces.client)
+    given = [event async for event in answerer.answer("Ile mam dni?", "PZU")]
+    assert given == [NoAnswer("disputed")]
+    assert (model.closed, backup.asked) == (1, 0)
+    assert ending(traces) == {"ending": "disputed", "answer": "", "citations": []}
+
+
+@pytest.mark.parametrize(
+    ("pages", "words"), [((4,), ("na zgłoszenie",)), ((3,), ("auto zastępcze",))]
+)
+async def test_another_page_or_other_words_of_a_disputed_document_are_quoted(
+    pages: tuple[int, ...], words: tuple[str, ...]
+) -> None:
+    source = STATUTE.model_copy(update={"disputed": (Disputed(pages=pages, words=words),)})
+    answerer = Answerer(Search(), [Model(GOOD)], [source], NO_TRACES)
+    given = [event async for event in answerer.answer("Ile mam dni?", "PZU")]
+    assert given[-1] == Done([CITATION])
 
 
 async def test_a_customer_who_leaves_stops_the_model() -> None:

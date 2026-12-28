@@ -38,6 +38,10 @@ NO_ANSWER: dict[Language, str] = {
     "pl": "Nie znajduję odpowiedzi w warunkach Twojego ubezpieczenia ani w ustawie.",
     "en": "I can't find the answer in the terms of your insurance or in the law.",
 }
+DISPUTED: dict[Language, str] = {
+    "pl": "Warunki Twojego ubezpieczenia mówią o tym różnie w dwóch miejscach.",
+    "en": "The terms of your insurance say two different things about this.",
+}
 FAILED: dict[Language, str] = {
     "pl": "Nie mogę teraz odpowiedzieć.",
     "en": "I can't answer right now.",
@@ -127,8 +131,9 @@ def _shown(event: Event, language: Language, titles: dict[str, str]) -> ServerSe
                 for c in citations
             ]
             return ServerSentEvent(event="done", data={"citations": under})
-        case NoAnswer():
-            text = f"{NO_ANSWER[language]} {ASK[language]}"
+        case NoAnswer(reason):
+            said = DISPUTED if reason == "disputed" else NO_ANSWER
+            text = f"{said[language]} {ASK[language]}"
             return ServerSentEvent(event="no_answer", data={"text": text})
         case _:
             said = BROKE_OFF if event.after_words else FAILED

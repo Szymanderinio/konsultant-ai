@@ -10,6 +10,16 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 Scope = Literal["oc", "ac", "assistance"]
 
 
+class Disputed(BaseModel):
+    """Sentences that the same document contradicts elsewhere; nobody but the insurer knows which
+    is right. The search still finds them, and the assistant offers a person instead of quoting."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True, extra="forbid")
+
+    pages: tuple[int, ...] = Field(min_length=1)
+    words: tuple[str, ...] = Field(min_length=1)
+
+
 class Source(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True, extra="forbid")
 
@@ -22,6 +32,7 @@ class Source(BaseModel):
     pages: int = Field(gt=0)
     # Tables that would mislead the search or the answer; the reason is in the file (decision 0012).
     skipped_table_pages: tuple[int, ...] = ()
+    disputed: tuple[Disputed, ...] = ()
 
     @field_validator("sha256")
     @classmethod

@@ -39,7 +39,8 @@ The diagram of the target system, with what is built and what is planned, is in 
   lifespan, with a unit test through the runner and an integration test against the real service.
 - A document: an entry in `data/sources.toml` with the fields of the others, then `make corpus`; the
   files land in `data/raw/` and `data/converted/`, both git-ignored. Read its tables next to the PDF: one
-  that would mislead goes to `skipped_table_pages` with the reason (decision 0012).
+  that would mislead goes to `skipped_table_pages` with the reason (decision 0012). A sentence that the same
+  document contradicts elsewhere goes to `disputed`: the assistant offers a person instead of quoting it.
 - A test question: replace one in `eval/golden.jsonl`. The counts (107, 15, 15) are fixed by the spec
   and by `REQUIRED_COUNTS` in `evaluation/golden.py`, so adding one changes those first. `make test`
   checks its shape and `make test-corpus` its quote.
