@@ -105,8 +105,8 @@ unknown driver the phone number of an insurer. The count over all
 - LiteLLM 1.114.2 does not know `claude-sonnet-5-6`: it asks for JSON through a tool call, without the promise about
   the order, and counts the call as free. `answering/gateway.py` registers it with the data of Sonnet 5.5; remove
   that when an upgrade knows it.
-- It does not know Bielik either, and after a reply it asked Ollama about it with a blocking request: with an Ollama
-  that was silent for 8 seconds the whole service stopped for 8 seconds (2026-12-28). Bielik is registered too, so no such
+- It does not know Bielik either, and after a reply it asked Ollama about it with two blocking requests: an Ollama
+  that was silent for 8 seconds stopped the whole service for 16 seconds (2026-12-28). Bielik is registered too, so no such
   request is sent (`tests/unit/test_gateway.py`).
 - Bielik on a laptop is a backup in name: 20 of 28 good, first words after 17 s. M9 measures a larger one on a GPU.
 - While Claude hangs, a customer waits until the deadline of 15 s and then for Bielik (17 s on a laptop), until three

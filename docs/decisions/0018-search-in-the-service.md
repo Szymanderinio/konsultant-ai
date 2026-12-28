@@ -23,8 +23,9 @@ servers for questions and for documents. [Text Embeddings Inference](https://hug
 does the batching ready-made. On this Mac one batch of the same eight questions took 11.2 s against 11.8 s one after
 another (`experiments/model_threads.py`, 2026-12-28), so a server would win little here.
 
-The error of the cold runs is "input and weight must have the same dtype, but got Half and Float": a thread uses
-a model that another one is still loading. With loaded models more threads win nothing.
+The error of the cold runs is "input and weight must have the same dtype, but got Half and Float". It
+came only when several threads loaded the models at once; what in the libraries causes it was not looked into. With
+loaded models more threads win nothing.
 
 **The index.** `build` deletes the collection and writes it again, so for a minute the service would search an
 empty index, and an interrupted run would leave half of one. Qdrant describes the production way: build a second

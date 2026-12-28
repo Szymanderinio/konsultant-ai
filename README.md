@@ -6,7 +6,7 @@ plain sentences, **only from** the insurer's public general terms of insurance (
 source under every answer, and otherwise hand the case to a human consultant with a structured
 summary. Every claim about quality, cost and latency is a number from a script in this repo.
 
-> **Status:** M0–M3 are done and M4 is built and measured, its audit is next. `POST /answers` finds the passages,
+> **Status:** M0–M4 are done. `POST /answers` finds the passages,
 > streams an answer in plain sentences with the quote, the document and the page under it, and says so when it finds
 > no answer. Of 137 test questions it answered 108 from the right sentence, said "I can't find it" to 26 and
 > answered 3 from a wrong place. The agent that checks a policy, opens a claim and hands the case over comes after
@@ -150,7 +150,7 @@ code goes.
 
 | Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps; what LiteLLM really sends to a provider | 383 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps; what LiteLLM really sends to a provider | 388 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 296 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by two joined lists, in the same order every time, never outside the insurer's documents; the four searches that are compared; the search of the service, with its models off the event loop; a new index replaces the old one only when it is whole | 21 |
 | Corpus | on the real documents, locally: every quote on its page and whole in a chunk that knows the page, every citation one piece of its document, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the sentences marked as contradicted, the real Polish model | 33 |
@@ -226,16 +226,16 @@ search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth
 
 | Model | good | right quote | answered without a basis | first words, s (median, p95) | whole answer, s (median, p95) | USD per 1000 questions |
 |---|---|---|---|---|---|---|
-| Claude Haiku 5.5 | 126 of 137 | 104 of 108 | 7 of 29 | 3.4, 6.1 | 3.4, 6.1 | 0.72 |
-| Claude Sonnet 5.6 | 134 of 137 | 108 of 108 | 3 of 29 | 2.6, 4.5 | 2.7, 4.6 | 12.31 |
-| Bielik 7B, on a laptop | 20 of 28 | 14 of 22 | 0 of 6 | 17.1, 23.5 | 24.0, 31.3 | 0.00 |
+| Claude Haiku 5.5 | 126 of 137 | 104 of 108 | 7 of 29 | 3.4, 5.9 | 3.4, 5.9 | 0.71 |
+| Claude Sonnet 5.6 | 134 of 137 | 108 of 108 | 3 of 29 | 2.6, 4.2 | 2.7, 4.5 | 12.31 |
+| Bielik 7B, on a laptop | 18 of 28 | 13 of 22 | 1 of 6 | 17.7, 22.2 | 26.2, 38.3 | 0.00 |
 
-- Claude Haiku 5.5: of 122 questions that the terms answer, 104 answered from the right sentence, 10 not found, 8 answered from another; of 15 that they do not answer, 14 not found
-- Claude Sonnet 5.6: of 122 questions that the terms answer, 108 answered from the right sentence, 11 not found, 3 answered from another; of 15 that they do not answer, 15 not found
-- Bielik 7B, on a laptop: of 25 questions that the terms answer, 14 answered from the right sentence, 7 not found, 4 answered from another; of 3 that they do not answer, 3 not found
+- Claude Haiku 5.5: of 122 questions that the terms answer, 104 answered from the right sentence, 8 from another, 10 without an answer, 0 broke off; of 15 that they do not answer, 14 without an answer
+- Claude Sonnet 5.6: of 122 questions that the terms answer, 108 answered from the right sentence, 3 from another, 11 without an answer, 0 broke off; of 15 that they do not answer, 15 without an answer
+- Bielik 7B, on a laptop: of 25 questions that the terms answer, 13 answered from the right sentence, 6 from another, 6 without an answer, 0 broke off; of 3 that they do not answer, 3 without an answer
 - Claude Sonnet 5.6 instead of Claude Haiku 5.5: 9 questions gained, 1 lost, p = 0.021
 - "Pan" or "Pani" in the Polish answers: Claude Haiku 5.5 0 of 99, Claude Sonnet 5.6 0 of 96, Bielik 7B, on a laptop 0 of 18
-- a sentence over 30 words in the answers: Claude Haiku 5.5 11 of 113, Claude Sonnet 5.6 16 of 111, Bielik 7B, on a laptop 6 of 18
+- a sentence over 30 words in the answers: Claude Haiku 5.5 11 of 113, Claude Sonnet 5.6 16 of 111, Bielik 7B, on a laptop 6 of 19
 
 <!-- make compare-answers: end -->
 
