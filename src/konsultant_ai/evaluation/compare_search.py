@@ -133,17 +133,17 @@ async def compare(
             took[name] = perf_counter() - start
             add(Row(name, NO_RERANKER), item, found[name], took[name])
         for model, points in rerankers.items():
-            once = _once(points)
+            read = once(points)
             start = perf_counter()
-            top(item.question, found[chosen], once, FOUND)
+            top(item.question, found[chosen], read, FOUND)
             reading = perf_counter() - start
             for name, chunks in found.items():
-                ordered = top(item.question, chunks, once, FOUND)
+                ordered = top(item.question, chunks, read, FOUND)
                 add(Row(name, model), item, ordered, took[name] + reading)
     return results
 
 
-def _once(points: Points) -> Points:
+def once(points: Points) -> Points:
     """The same points, asking the model only about the texts it has not read yet."""
     known: dict[str, float] = {}
 

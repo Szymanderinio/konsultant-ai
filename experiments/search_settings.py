@@ -1,13 +1,15 @@
-"""Three settings of the service's search, measured on the golden set (decisions 0010 and 0017).
+"""The settings of the service's search, measured (decisions 0010 and 0017).
 
     uv run --group embeddings --group lemmas python experiments/search_settings.py overlap
     uv run --group embeddings --group lemmas python experiments/search_settings.py depth
     uv run --group embeddings --group lemmas python experiments/search_settings.py paragraphs
+    uv run --group embeddings --group lemmas python experiments/search_settings.py q020
 
 overlap: how much of a chunk the next one repeats. depth: how many chunks the reranker reads.
-paragraphs: every tenth paragraph of the documents asked for by its number, with BM25 and without.
-It prints the answers in the first 5, more is better. Needs `make corpus`, `make up` and
-`make lemma-model`; 5 to 15 minutes each on a laptop.
+paragraphs: every paragraph of the documents asked for by its number, with BM25 and without.
+An id of a test question: the place of its answer on the way. Counted are the answers in the
+first 5, more is better. Needs `make corpus`, `make up` and `make lemma-model`; up to 20 minutes on
+a laptop.
 """
 
 import argparse
@@ -22,7 +24,14 @@ from qdrant_client import AsyncQdrantClient
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.blocks import Block
 from konsultant_ai.evaluation.compare import Benchmark, holds_answer, load_benchmark, score
-from konsultant_ai.evaluation.compare_search import CHOSEN, FOUND, MEANING, Find, qdrant_searches
+from konsultant_ai.evaluation.compare_search import (
+    CHOSEN,
+    FOUND,
+    MEANING,
+    Find,
+    once,
+    qdrant_searches,
+)
 from konsultant_ai.evaluation.golden import GoldenItem, search_scope
 from konsultant_ai.evaluation.metrics import sign_test
 from konsultant_ai.retrieval.chunking import OVERLAP, Chunk, chunks_to_index
@@ -33,7 +42,6 @@ from konsultant_ai.retrieval.vectors import Encode
 
 OVERLAPS = (0, 180)
 DEPTHS = (5, 10, 15, 30, 50)
-EVERY = 10
 PARAGRAPH = re.compile(r"^(?:§\s*(\d+[a-z]*)|Art\.\s*(\d+[a-z]*))\b")
 ASKED = {
     "oc-ustawa": "Co mówi art. {} ustawy o ubezpieczeniach obowiązkowych?",
@@ -103,16 +111,7 @@ async def depth(bench: Bench) -> None:
     ) as ways:
         for item in bench.items:
             found = await bench.found(ways[CHOSEN], item)
-            known: dict[str, float] = {}
-
-            def read(
-                question: str, texts: list[str], known: dict[str, float] = known
-            ) -> list[float]:
-                """The points of a chunk do not depend on the others: each is read once."""
-                if new := [text for text in dict.fromkeys(texts) if text not in known]:
-                    known.update(zip(new, bench.points(question, new), strict=True))
-                return [known[text] for text in texts]
-
+            read = once(bench.points)  # the points of a chunk do not depend on the others
             for size in sorted(hits, reverse=True):
                 hits[size][item.id] = in_first_5(item, top(item.question, found[:size], read, size))
                 given[size] += any(holds_answer(item, chunk) for chunk in found[:size])
@@ -152,24 +151,41 @@ def paragraph_starts(blocks: list[Block]) -> list[tuple[str, str]]:
 
 async def paragraphs(bench: Bench) -> None:
     chunks = bench.chunks()
-    items = [i for i in paragraph_questions(bench) if any(holds_answer(i, c) for c in chunks)]
-    asked = items[::EVERY]
-    print(f"{len(items)} paragraphs, {len(asked)} asked")
+    asked = [i for i in paragraph_questions(bench) if any(holds_answer(i, c) for c in chunks)]
+    hits: dict[str, Hits] = {MEANING: {}, CHOSEN: {}}
     async with qdrant_searches(bench.client, chunks, bench.encode, bench.lemmatize) as ways:
-        meaning = await bench.hits(ways[MEANING], asked)
-        both = await bench.hits(ways[CHOSEN], asked)
-    print(against(MEANING, meaning, meaning))
-    print(against(CHOSEN, both, meaning))
+        for item in asked:
+            read = once(bench.points)
+            for way, found in hits.items():
+                ranking = top(item.question, await bench.found(ways[way], item), read, FOUND)
+                found[item.id] = in_first_5(item, ranking)
+    for way in hits:
+        print(against(way, hits[way], hits[MEANING]))
+
+
+async def places(bench: Bench, question: str) -> None:
+    item = next(item for item in bench.items if item.id == question)
+    async with qdrant_searches(bench.client, bench.chunks(), bench.encode, bench.lemmatize) as ways:
+        for way in (MEANING, CHOSEN):
+            found = await bench.found(ways[way], item)
+            ranking = top(item.question, found, bench.points, FOUND)
+            print(f"{way}: place {place(item, found)}, after the reranker {place(item, ranking)}")
+
+
+def place(item: GoldenItem, ranking: list[Chunk]) -> int | None:
+    """From 1; None when the answer is not among the chunks found."""
+    return next((n for n, chunk in enumerate(ranking, 1) if holds_answer(item, chunk)), None)
 
 
 async def main() -> None:
     runs = {"overlap": overlap, "depth": depth, "paragraphs": paragraphs}
     parser = argparse.ArgumentParser(description="Measure a setting of the search.")
-    parser.add_argument("what", choices=runs)
+    parser.add_argument("what", help=f"{', '.join(runs)} or the id of a question")
     what = cast(str, parser.parse_args().what)
     client = AsyncQdrantClient(url=Settings().qdrant_url, timeout=30)
     try:
-        await runs[what](Bench(client))
+        bench = Bench(client)
+        await (runs[what](bench) if what in runs else places(bench, what))
     finally:
         await client.close()
 

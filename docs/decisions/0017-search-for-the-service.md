@@ -78,6 +78,21 @@ What this does not prove:
 The throwaway script gave the hybrid 89, this run 87. In q063 and q122 two chunks tie for the fifth place, and
 Qdrant puts the other one first.
 
+### The same comparison after the repair of the titles (2026-12-28)
+
+The audit found false titles in 31 chunks (decision 0010), so the whole table was measured again on the repaired
+chunks, without the token weights, whose code is gone. The same rule gives the same choice.
+
+| Search | no reranker | bge-reranker-v2-m3 | Qwen3-Reranker-0.6B |
+|---|---|---|---|
+| by meaning | 96 | 107 | 103 |
+| + BM25, words as written | 82 | 106 | 104 |
+| + BM25, dictionary forms | 88 | **108** | 105 |
+| + BM25, dictionary forms, DBSF | 81 | 108 | 105 |
+
+The reranker: 13 questions gained, 2 lost, p = 0.007. BM25: 2 gained, 1 lost, a tie. Nothing replaces them: words
+as written 1 gained, 3 lost; DBSF 2 and 2; Qwen3 0 and 4.
+
 ### Checked afterwards (2026-12-28)
 
 Throwaway scripts on the project's own functions, the chosen search, answers in the first 5, more is better.
@@ -101,6 +116,15 @@ Throwaway scripts on the project's own functions, the chosen search, answers in 
   568 million. [A published benchmark](https://arxiv.org/html/2612.08384) (table 9) gives this model 208 pairs a second
   on an RTX 3090, so 20 chunks would take about 0.1 s. That is arithmetic on somebody else's measurement: M9 measures
   20 and 50 chunks on our GPU, the time and whether the answers stay the same.
+
+### All paragraphs instead of a sample (2026-12-28)
+
+The reason for BM25 rests on 32 questions, every tenth paragraph. A second script took another tenth, 19 of them the
+same, and found 24 with BM25 and 10 without, against 26 and 14: the number depends on the sample. So all 319
+paragraphs that one chunk begins are asked, with `experiments/search_settings.py paragraphs`.
+
+Rule, written before the run: BM25 stays if it gains more answers than it loses with p < 0.05. If not, the reason for
+point 2 is gone and the service searches by meaning only.
 
 ## Alternatives
 
