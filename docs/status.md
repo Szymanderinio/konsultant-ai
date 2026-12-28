@@ -8,7 +8,7 @@ passes; the row then names the commit.
 | M0 Foundation | done | `make ci` and `make test-integration` green, 2026-12-21, `9fe5330`; first audit in [`audits/2026-12-21.md`](audits/2026-12-21.md) |
 | M1 Corpus and golden set | done | `make corpus`, `make test`, `pytest -m corpus` green, 2026-12-22, `58b6506`; decisions 0007–0008 accepted; audited with M2 in [`audits/2026-12-26.md`](audits/2026-12-26.md) |
 | M2 Chunking and embeddings | done | `make ci`, `pytest -m corpus` and `make compare` green, 2026-12-26, pull request 1; table in the README; decisions 0009–0011 accepted; audit in [`audits/2026-12-26.md`](audits/2026-12-26.md) |
-| M3 Hybrid search and reranking | in progress | Tables in the chunks (decision 0012), the words for BM25 (decision 0013), chapter titles and variants of the chunks (decision 0010), the index in Qdrant with hybrid search (decisions 0014 and 0016): `make ci`, `make compare`, `make test-corpus` and `make test-integration` green, 2026-12-28; branch `feat/m3-hybrid-reranking` |
+| M3 Hybrid search and reranking | in progress | Tables in the chunks (decision 0012), the words for BM25 (decision 0013), chapter titles and variants of the chunks (decision 0010), the index in Qdrant with hybrid search (decisions 0014 and 0016), the reranker (decision 0015): `make ci`, `make compare`, `make test-corpus` and `make test-integration` green, 2026-12-28; branch `feat/m3-hybrid-reranking` |
 | M4 Answering service | not started | |
 | M5 Agent | not started | |
 | M6 Evaluation | not started | |

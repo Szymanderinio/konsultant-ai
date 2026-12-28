@@ -29,9 +29,9 @@ x86_64-unknown-linux-gnu`.
 
 ## Decision
 
-sentence-transformers runs the models. It is in its own dependency group, `embeddings`, and is
-imported by name when a model is first needed, so CI does not install it. Every model is pinned to a
-commit of its repository. `tokenizers` is a dependency of the package and counts with the tokenizer of
+sentence-transformers runs the models, the rerankers of M3 too (`CrossEncoder`). It is in its own
+dependency group, `embeddings`, and is imported by name when a model is first needed, so CI does not
+install it. Every model is pinned to a commit of its repository. `tokenizers` is a dependency of the package and counts with the tokenizer of
 e5-large. Vectors are saved per model in SQLite under `data/cache/vectors/`.
 
 ## Alternatives
