@@ -112,7 +112,7 @@ code goes.
 
 | Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request | 242 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, the check of the quotes in a streamed reply, the marks of the answers | 273 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 296 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by two lists joined in Qdrant, never outside the insurer's documents; the four searches that are compared; the search of the service, with its models off the event loop; a new index replaces the old one only when it is whole | 20 |
 | Corpus | on the real documents, locally: every quote on its page and whole in a chunk that knows the page, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the real Polish model | 31 |

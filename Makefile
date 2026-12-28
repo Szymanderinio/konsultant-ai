@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model index compare compare-search ci
+.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model index compare compare-search compare-answers ci
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -55,6 +55,9 @@ compare:  ## compare embedding models and chunkers (needs `make corpus`), write 
 
 compare-search: up lemma-model  ## compare searches and rerankers (needs `make corpus`), write the README table
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_search $(if $(FIRST),--first $(FIRST)) $(if $(SHORT),--short)
+
+compare-answers: up lemma-model  ## compare the answering models (needs `make index` and a Claude key; costs about 2 USD)
+	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_answers $(if $(FIRST),--first $(FIRST))
 
 readme-media: up  ## recapture the README images from the running system
 	uv run python tools/readme_media.py

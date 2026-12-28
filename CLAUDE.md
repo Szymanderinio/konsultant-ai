@@ -60,6 +60,7 @@ src/konsultant_ai/
   health/     dependency probes and the readiness runner
   corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`), text and tables
   retrieval/  chunkers, embedding models, vectors (M2); words for BM25, hybrid search, reranker (M3); `terms.py`, the search of the service (M4)
+  answering/  the prompt, the call through LiteLLM, the check of the quotes while the reply streams (M4)
   evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the judge (M6)
   config.py   Settings from the environment and `.env` (read when present in the working dir)
 tests/
@@ -79,7 +80,7 @@ Imports go down only; import-linter checks the layers (`docs/architecture.md`).
 
 - `make install` (uv sync + git hooks) · `make up` / `make down` (Qdrant, Redis, Postgres)
 - `make ci`: lint (ruff, format, basedpyright, import-linter), docs check, audit clock, tests
-- `make corpus` · `make lemma-model` · `make index` (what the service searches) · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers)
+- `make corpus` · `make lemma-model` · `make index` (what the service searches) · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers) · `make compare-answers` (answering models; costs about 2 USD)
 - `make test` (no services) · `make test-integration` (starts the services) · `make dev` (API :8000)
 
 ## Skills
@@ -91,8 +92,7 @@ Imports go down only; import-linter checks the layers (`docs/architecture.md`).
 ## Traps
 
 - The Bash hook, the deny rules and this file load only in a session started in this folder.
-- Host ports: Postgres 55433, Redis 56379, Qdrant 56333 (non-default; 5432 and 55432 are taken by
-  other projects on the owner's machine).
+- Host ports are not the defaults, other projects have those: Postgres 55433, Redis 56379, Qdrant 56333.
 - The Qdrant image has no curl: its healthcheck speaks HTTP over bash `/dev/tcp`.
 - `pytest` deselects `integration` and `corpus` by default; `filterwarnings = error` turns any warning into a failure.
 - Search with `rg` or `git grep`: they skip ignored files. `grep -r` over the repo also reads `.env`,
