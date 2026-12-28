@@ -19,8 +19,6 @@ passes; the row then names the commit.
 
 ## Open items
 
-- The repository is private until the owner says otherwise. What had to come first is done: M3 and the final order
-  of the README.
 - No question names a paragraph or a point ("§ 12 ust. 3"). Customers hardly ever do: 2 of 14,698
   questions in [InsuranceQA](https://huggingface.co/datasets/rvpierre/insurance-qa-en), read on
   2026-12-27. The number of a list item is still not in its chunk (decision 0010); M4 needs it to cite
