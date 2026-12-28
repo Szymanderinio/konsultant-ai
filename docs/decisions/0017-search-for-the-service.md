@@ -155,7 +155,8 @@ twice, `experiments/equal_points.py`, less is better:
   run again, and the five points of this decision are applied to the new table. If they choose another search than
   before, the owner decides.
 - **Result of `make compare-search`, 2026-12-28:** the answers in the first 5 and in the first 20 are the same in all
-  12 rows as before, so the choice stays.
+  12 rows as before, so the choice stays. So are the counts of `experiments/search_settings.py`: chunks for the
+  reranker, paragraphs, and the overlap of decision 0010.
 
 ## Alternatives
 

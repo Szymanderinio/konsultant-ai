@@ -25,7 +25,7 @@ the passage. More is better in the second column, less in the next two.
 | Model | Good replies | Seconds to the first words (median) | USD per 1000 questions |
 |---|---|---|---|
 | Claude Sonnet 5.6 (chosen) | 134 of 137 | 2.6 | 12.31 |
-| Claude Haiku 5.5 | 126 of 137 | 3.4 | 0.72 |
+| Claude Haiku 5.5 | 126 of 137 | 3.4 | 0.71 |
 
 - **What the customer gets with Sonnet.** Of the 122 questions that the terms answer: 108 answers from the right
   sentence, 11 times "I can't find it", 3 answers from a wrong place. Of the 15 that they do not answer: 15 times "I
@@ -36,7 +36,7 @@ the passage. More is better in the second column, less in the next two.
 - **What still goes wrong starts in the search:** it had missed the right passage for all 3 wrong answers, and the
   model took one about something close, such as another kind of cover.
 - **When Claude does not answer,** a local Polish model does, as long as the customer has seen nothing. On a laptop
-  it is a weak backup: 20 of 28 good (every fifth question), with the first words after 17.1 seconds.
+  it is a weak backup: 19 of 28 good (every fifth question), with the first words after 16.9 seconds.
 - **Sonnet costs 17 times as much as Haiku.** For that 9 questions are won and 1 is lost, p = 0.02 (exact sign test,
   one run each).
 - **The customer waits 4.3 seconds** for the first text (20 questions one by one, median of the 18 that got an
@@ -228,14 +228,14 @@ search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth
 |---|---|---|---|---|---|---|
 | Claude Haiku 5.5 | 126 of 137 | 104 of 108 | 7 of 29 | 3.4, 5.9 | 3.4, 5.9 | 0.71 |
 | Claude Sonnet 5.6 | 134 of 137 | 108 of 108 | 3 of 29 | 2.6, 4.2 | 2.7, 4.5 | 12.31 |
-| Bielik 7B, on a laptop | 18 of 28 | 13 of 22 | 1 of 6 | 17.7, 22.2 | 26.2, 38.3 | 0.00 |
+| Bielik 7B, on a laptop | 19 of 28 | 13 of 22 | 0 of 6 | 16.9, 21.2 | 25.2, 40.1 | 0.00 |
 
 - Claude Haiku 5.5: of 122 questions that the terms answer, 104 answered from the right sentence, 8 from another, 10 without an answer, 0 broke off; of 15 that they do not answer, 14 without an answer
 - Claude Sonnet 5.6: of 122 questions that the terms answer, 108 answered from the right sentence, 3 from another, 11 without an answer, 0 broke off; of 15 that they do not answer, 15 without an answer
-- Bielik 7B, on a laptop: of 25 questions that the terms answer, 13 answered from the right sentence, 6 from another, 6 without an answer, 0 broke off; of 3 that they do not answer, 3 without an answer
+- Bielik 7B, on a laptop: of 25 questions that the terms answer, 13 answered from the right sentence, 5 from another, 7 without an answer, 0 broke off; of 3 that they do not answer, 3 without an answer
 - Claude Sonnet 5.6 instead of Claude Haiku 5.5: 9 questions gained, 1 lost, p = 0.021
-- "Pan" or "Pani" in the Polish answers: Claude Haiku 5.5 0 of 99, Claude Sonnet 5.6 0 of 96, Bielik 7B, on a laptop 0 of 18
-- a sentence over 30 words in the answers: Claude Haiku 5.5 11 of 113, Claude Sonnet 5.6 16 of 111, Bielik 7B, on a laptop 6 of 19
+- "Pan" or "Pani" in the Polish answers: Claude Haiku 5.5 0 of 99, Claude Sonnet 5.6 0 of 96, Bielik 7B, on a laptop 0 of 17
+- a sentence over 30 words in the answers: Claude Haiku 5.5 11 of 113, Claude Sonnet 5.6 16 of 111, Bielik 7B, on a laptop 8 of 18
 
 <!-- make compare-answers: end -->
 

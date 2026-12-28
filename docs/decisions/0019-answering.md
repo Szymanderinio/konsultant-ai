@@ -79,8 +79,8 @@ README (`make compare-answers`).
   the three runs, after it 0 of 96, with one more good answer than two of three runs before.
 - **Four at once.** The script asks Claude four questions at once. One by one the first words of Sonnet came after
   2.55 s, four at once after 2.35 s (medians on the same 17 questions, from the traces, 2026-12-28).
-- **Streaming.** Bielik on the owner's Mac answers 28 questions with the first words after 17.1 s and the end after
-  24.0 s (medians), so the customer reads 7 seconds sooner. With Sonnet it is 0.1 s.
+- **Streaming.** Bielik on the owner's Mac answers 28 questions with the first words after 16.9 s and the end after
+  25.2 s (medians), so the customer reads 8 seconds sooner. With Sonnet it is 0.1 s.
 - **Fallback.** Two fake models, the first breaks off after a piece that the customer does not see
   (`experiments/router_or_loop.py`). The router of LiteLLM 1.114.2 raises an error, also with its setting for a
   break in mid-stream; our loop gives the answer of the second one.
@@ -108,7 +108,7 @@ unknown driver the phone number of an insurer. The count over all
 - It does not know Bielik either, and after a reply it asked Ollama about it with two blocking requests: an Ollama
   that was silent for 8 seconds stopped the whole service for 16 seconds (2026-12-28). Bielik is registered too, so no such
   request is sent (`tests/unit/test_gateway.py`).
-- Bielik on a laptop is a backup in name: 20 of 28 good, first words after 17 s. M9 measures a larger one on a GPU.
+- Bielik on a laptop is a backup in name: 19 of 28 good, first words after 17 s; 18 of 28 in a run an hour before. M9 measures a larger one on a GPU.
 - While Claude hangs, a customer waits until the deadline of 15 s and then for Bielik (17 s on a laptop), until three
   questions have failed.
 - A reply that is stopped halfway has no price in its trace: a disputed sentence, a number that does not exist, a
