@@ -1,7 +1,8 @@
 """The marks and the summary of `make compare-answers`, on answers written by hand."""
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -13,6 +14,7 @@ from konsultant_ai.evaluation.compare_answers import (
     Outcome,
     Question,
     Record,
+    find_passages,
     formal,
     is_good,
     kind_of,
@@ -28,6 +30,7 @@ from konsultant_ai.evaluation.compare_answers import (
 )
 from konsultant_ai.evaluation.golden import GoldenItem
 from konsultant_ai.retrieval.chunking import Chunk
+from konsultant_ai.retrieval.terms import INDEX
 
 QUOTE = "Masz siedem dni na zgłoszenie szkody od dnia zdarzenia."
 TERMS = Chunk("oc", f"Składka jest płatna z góry. {QUOTE}", "", ((0, 3),))
@@ -224,3 +227,57 @@ async def test_a_kept_answer_is_not_paid_again_and_its_quote_is_read_by_the_code
     _ = file.write_text(file.read_text().replace(QUOTE, "an older cut"))
     assert await run_model(model, [FOUND], {"oc": "Ustawa"}) == [first]
     assert len(asked) == 1
+
+
+async def test_the_passages_are_found_again_for_another_index_and_after_a_change_of_the_search(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    index, asked = "terms-1", list[str]()
+
+    class Client:
+        async def get_aliases(self) -> SimpleNamespace:
+            other = SimpleNamespace(alias_name="other", collection_name="other-1")
+            ours = SimpleNamespace(alias_name=INDEX, collection_name=index)
+            return SimpleNamespace(aliases=[other, ours])
+
+        async def close(self) -> None: ...
+
+    class Search:
+        async def chunks(self, question: str, documents: set[str]) -> list[Chunk]:
+            assert documents == {"oc"}
+            asked.append(question)
+            return [TERMS]
+
+        def close(self) -> None: ...
+
+    code = tmp_path / "retrieval"
+    code.mkdir()
+    file = code / "index.py"
+    _ = file.write_text("k = 2")
+
+    def always(value: object) -> Callable[..., object]:
+        def give(*_args: object, **_kwargs: object) -> object:
+            return value
+
+        return give
+
+    fakes: dict[str, object] = {
+        "AsyncQdrantClient": always(Client()),
+        "TermsSearch": always(Search()),
+        "search_scope": always({"oc"}),
+        "PASSAGES": tmp_path / "passages.json",
+        "SEARCH_CODE": code,
+        **{name: always(None) for name in ("encoder", "lemmatizer", "reranker")},
+    }
+    for name, fake in fakes.items():
+        monkeypatch.setattr(comparison, name, fake)
+
+    async def times() -> int:
+        assert await find_passages([ANSWERABLE], []) == [Question(ANSWERABLE, [TERMS])]
+        return len(asked)
+
+    assert [await times(), await times()] == [1, 1]
+    index = "terms-2"
+    assert [await times(), await times()] == [2, 2]
+    _ = file.write_text("k = 60")
+    assert [await times(), await times()] == [3, 3]

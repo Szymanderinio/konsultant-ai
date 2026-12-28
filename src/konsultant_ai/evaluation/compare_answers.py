@@ -58,6 +58,7 @@ from konsultant_ai.retrieval.rerank import BGE, reranker
 from konsultant_ai.retrieval.terms import INDEX, QDRANT_TIMEOUT_S, TermsSearch
 
 PASSAGES = ROOT / "data" / "cache" / "passages.json"
+SEARCH_CODE = ROOT / "src" / "konsultant_ai" / "retrieval"
 RECORDS = ROOT / "data" / "cache" / "answers"
 DEADLINE_S = 60
 
@@ -231,14 +232,16 @@ def kept(file: Path, sent: Callable[[Question], object], ask: Pay) -> Ask:
 
 async def find_passages(items: list[GoldenItem], sources: list[Source]) -> list[Question]:
     """The five passages of every question, from the index of the service. They are kept until
-    `make index` builds another one."""
+    `make index` builds another one or the code of the search changes."""
     client = AsyncQdrantClient(url=Settings().qdrant_url, timeout=QDRANT_TIMEOUT_S)
     chunks = TypeAdapter(dict[str, dict[str, list[Chunk]]])
     try:
         aliases = (await client.get_aliases()).aliases
         index = next(a.collection_name for a in aliases if a.alias_name == INDEX)
         saved = chunks.validate_json(PASSAGES.read_bytes()) if PASSAGES.exists() else {}
-        found = saved.get(index, {})
+        code = b"".join(file.read_bytes() for file in sorted(SEARCH_CODE.glob("*.py")))
+        key = f"{index} {hashlib.sha256(code).hexdigest()}"
+        found = saved.get(key, {})
         missing = [item for item in items if item.question not in found]
         if missing:
             search = TermsSearch(client, encoder(BGE_M3), lemmatizer(), reranker(BGE))
@@ -246,7 +249,7 @@ async def find_passages(items: list[GoldenItem], sources: list[Source]) -> list[
                 scope = search_scope(item, sources)
                 found[item.question] = await search.chunks(item.question, scope)
             search.close()
-            PASSAGES.write_bytes(chunks.dump_json({index: found}))
+            PASSAGES.write_bytes(chunks.dump_json({key: found}))
         return [Question(item, found[item.question]) for item in items]
     finally:
         await client.close()
