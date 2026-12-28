@@ -1,8 +1,7 @@
-"""The chunks in Qdrant: search by meaning, by words or by weighted tokens, or joined with RRF.
+"""The chunks in Qdrant: search by meaning, by words, or by both joined with RRF.
 
 Qdrant computes BM25 from the `words` field, which holds the dictionary forms from
-`retrieval/lemmas.py` split at spaces (decision 0014). The weights of the tokens come from bge-m3
-(decision 0016). The caller sets the deadline.
+`retrieval/lemmas.py` split at spaces (decision 0014). The caller sets the deadline.
 """
 
 from collections.abc import Iterable, Sequence
@@ -12,10 +11,8 @@ from typing import cast
 from qdrant_client import AsyncQdrantClient, models
 
 from konsultant_ai.retrieval.chunking import Chunk
-from konsultant_ai.retrieval.models import TokenWeights
 
 VECTOR = "meaning"
-TOKENS = "tokens"
 WORDS = "words"
 DOCUMENT = "document"
 BATCH = 64
@@ -32,13 +29,12 @@ async def build(
     chunks: Sequence[Chunk],
     vectors: Sequence[Sequence[float]],
     words: Iterable[list[str]],
-    tokens: Iterable[TokenWeights],
 ) -> None:
     """Write the index from scratch: what the collection held before is gone."""
     points = [
         models.PointStruct(
             id=number,
-            vector={VECTOR: list(vector), TOKENS: _sparse(chunk_tokens)},
+            vector={VECTOR: list(vector)},
             payload={
                 DOCUMENT: chunk.document,
                 "text": chunk.text,
@@ -46,8 +42,8 @@ async def build(
                 WORDS: " ".join(chunk_words),
             },
         )
-        for number, (chunk, vector, chunk_words, chunk_tokens) in enumerate(
-            zip(chunks, vectors, words, tokens, strict=True)
+        for number, (chunk, vector, chunk_words) in enumerate(
+            zip(chunks, vectors, words, strict=True)
         )
     ]
     if await client.collection_exists(collection):
@@ -57,7 +53,6 @@ async def build(
         vectors_config={
             VECTOR: models.VectorParams(size=len(vectors[0]), distance=models.Distance.COSINE)
         },
-        sparse_vectors_config={TOKENS: models.SparseVectorParams()},
     )
     await client.create_payload_index(collection, DOCUMENT, models.PayloadSchemaType.KEYWORD)
     await client.create_payload_index(
@@ -82,12 +77,6 @@ def by_words(words: list[str], documents: set[str], limit: int) -> models.Prefet
     return models.Prefetch(query=query, using=WORDS, filter=_only(documents), limit=limit)
 
 
-def by_tokens(weights: TokenWeights, documents: set[str], limit: int) -> models.Prefetch:
-    """A chunk gets, for each token it shares with the question, the product of the two weights."""
-    query = _sparse(weights)
-    return models.Prefetch(query=query, using=TOKENS, filter=_only(documents), limit=limit)
-
-
 async def search(
     client: AsyncQdrantClient,
     collection: str,
@@ -104,10 +93,6 @@ async def search(
         with_payload=True,
     )
     return [_chunk(point.payload or {}) for point in answer.points]
-
-
-def _sparse(weights: TokenWeights) -> models.SparseVector:
-    return models.SparseVector(indices=list(weights), values=list(weights.values()))
 
 
 def _only(documents: set[str]) -> models.Filter:

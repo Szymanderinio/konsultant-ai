@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-28): the rule, before the run of `make compare-search`. The result goes below the rule.
+Accepted (2026-12-28): the rule, before the run of `make compare-search`. The result is below the rule.
 
 ## Context
 
@@ -43,12 +43,40 @@ means more questions gained than lost, with p < 0.05 in the exact sign test.
    Otherwise the code of the token weights is removed.
 4. The time does not decide: this machine is not the one the service will run on. The table shows it, and M9
    measures the reranker on a GPU.
-
 5. After this run about 30 queries of a few keywords are written and measured, and reported apart. They do not
    change the choice by themselves: if they disagree with it, the owner decides with both numbers.
 
 If the reranker does not pass the first point, the other steps say nothing about the service, and a new
 comparison is written down first.
+
+### Result (2026-12-28, code of commit `2f12d7c`)
+
+Answers in the first 5 of 122, more is better; the README has the whole table.
+
+| Search | no reranker | bge-reranker-v2-m3 | Qwen3-Reranker-0.6B |
+|---|---|---|---|
+| by meaning | 96 | 106 | 103 |
+| + BM25, words as written | 83 | 106 | 105 |
+| + BM25, dictionary forms | 87 | **107** | 105 |
+| + BM25, dictionary forms, DBSF | 80 | 107 | 106 |
+| + token weights | 86 | 108 | 104 |
+
+1. The reranker goes in: 13 questions gained, 3 lost, p = 0.021.
+2. BM25 on dictionary forms with RRF goes in on a tie: 2 gained, 1 lost.
+3. Nothing replaces them: words as written, DBSF and the token weights are ties, Qwen3 gained 1 and lost 4.
+   The code of the token weights is removed, and their rows are left out of the README.
+4. The 30 short queries agree. In the first 5 of 30: by meaning 21, and 23 with the reranker; with BM25 22,
+   and 24 with the reranker. The gain that Microsoft saw on such queries is not visible here.
+
+What this does not prove:
+
+- With six comparisons at p < 0.05 one could pass by chance, and 0.021 would not pass a limit divided by six
+  (0.008). The same reranker on the chosen hybrid search, not one of the six, gained 23 and lost 3.
+- The 122 questions are the ones the variants were compared on, so 107 is not a promise for new questions.
+- The 31 and 20 of 32 paragraph questions are from chunks without chapter titles.
+
+The throwaway script gave the hybrid 89, this run 87. In q063 and q122 two chunks tie for the fifth place, and
+Qdrant puts the other one first.
 
 ## Alternatives
 

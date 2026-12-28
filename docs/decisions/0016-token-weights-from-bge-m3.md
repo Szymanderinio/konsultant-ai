@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (2026-12-28, reviewed with the owner after the measurement below).
+Superseded by [0017](0017-search-for-the-service.md) (2026-12-28): after the reranker the weights are a tie with
+BM25, so the code is removed. It is in commit `32801ee`. Accepted earlier the same day by the owner.
 
 ## Context
 

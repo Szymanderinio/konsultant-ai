@@ -14,7 +14,6 @@ from konsultant_ai.retrieval.models import (
     MODELS,
     QWEN3,
     encoder,
-    encoder_with_token_weights,
     token_counter,
     vector_file,
 )
@@ -85,57 +84,3 @@ def test_the_library_loads_the_pinned_revision_once_and_only_when_needed(
     assert encode(["ab", "c"]) == [[2.0], [1.0]]
     assert encode(["abc"]) == [[3.0]]
     assert loaded == [("BAAI/bge-m3", BGE_M3.revision, {"dtype": "float16"})]
-
-
-class FakeTensor:
-    def __init__(self, values: object) -> None:
-        self.values: object = values
-
-    def tolist(self) -> object:
-        return self.values
-
-
-def test_a_token_gets_its_highest_weight_and_marks_or_negative_weights_get_none(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # The layer is [2, -1] with a bias of 0.5, so a token at [a, b] weighs 2a - b + 0.5.
-    asked: list[object] = []
-
-    class FakeTransformer:
-        tokenizer: SimpleNamespace = SimpleNamespace(all_special_ids=[0, 2])
-
-        def __init__(self, name: str, *, revision: str, model_kwargs: dict[str, str]) -> None:
-            asked.append((name, revision, model_kwargs))
-
-        def encode(
-            self, sentences: list[str], *, batch_size: int, output_value: None
-        ) -> list[dict[str, FakeTensor]]:
-            assert (sentences, output_value) == (["klucz do klucza"], None)
-            assert batch_size > 0
-            states = [[9.0, 0.0], [2.0, 1.0], [0.0, 3.0], [1.0, 0.0], [9.0, 0.0]]
-            row = {"sentence_embedding": [0.6, 0.8], "token_embeddings": states}
-            return [{k: FakeTensor(v) for k, v in (row | {"input_ids": [0, 7, 8, 7, 2]}).items()}]
-
-    def download(name: str, file: str, *, revision: str) -> str:
-        asked.append((name, file, revision))
-        return "layer.pt"
-
-    def load(path: str, *, weights_only: bool) -> dict[str, FakeTensor]:
-        assert (path, weights_only) == ("layer.pt", True)  # a pickle could run code otherwise
-        return {"weight": FakeTensor([[2.0, -1.0]]), "bias": FakeTensor([0.5])}
-
-    library = SimpleNamespace(SentenceTransformer=FakeTransformer)
-    monkeypatch.setitem(sys.modules, "sentence_transformers", library)
-    monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(hf_hub_download=download))
-    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(load=load))
-
-    encode = encoder_with_token_weights()
-    assert asked == []
-
-    # Token 7 weighs 3.5 and then 2.5; token 8 weighs -2.5; 0 and 2 mark the start and the end.
-    assert encode(["klucz do klucza"]) == [([0.6, 0.8], {7: 3.5})]
-    encode(["klucz do klucza"])
-    assert asked == [
-        ("BAAI/bge-m3", "sparse_linear.pt", BGE_M3.revision),
-        ("BAAI/bge-m3", BGE_M3.revision, {"dtype": "float16"}),
-    ]

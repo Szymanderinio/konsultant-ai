@@ -1,6 +1,6 @@
 """Compare the ways to search on the golden set, and write the second table to the README.
 
-Every answerable question goes through five searches, one question at a time, and the first 20
+Every answerable question goes through four searches, one question at a time, and the first 20
 chunks of each go through two rerankers. The chunks are cut by heading and the vectors come from
 bge-m3, the best row of `make compare`.
 
@@ -34,24 +34,11 @@ from konsultant_ai.evaluation.compare import README, Score, load_benchmark, put_
 from konsultant_ai.evaluation.golden import GoldenItem, search_scope
 from konsultant_ai.evaluation.metrics import sign_test
 from konsultant_ai.retrieval.chunking import Chunk, chunks_to_index
-from konsultant_ai.retrieval.index import (
-    DBSF,
-    RRF,
-    Fusion,
-    build,
-    by_meaning,
-    by_tokens,
-    by_words,
-    search,
-)
+from konsultant_ai.retrieval.index import DBSF, RRF, Fusion, build, by_meaning, by_words, search
 from konsultant_ai.retrieval.lemmas import Lemmatize, lemmatizer, search_words
-from konsultant_ai.retrieval.models import (
-    EncodeBoth,
-    TokenWeights,
-    encoder_with_token_weights,
-    token_counter,
-)
+from konsultant_ai.retrieval.models import BGE_M3, encoder, token_counter
 from konsultant_ai.retrieval.rerank import BGE, QWEN3, Points, reranker, top
+from konsultant_ai.retrieval.vectors import Encode
 
 START, END = "<!-- make compare-search: start -->", "<!-- make compare-search: end -->"
 BY_QUESTION = ROOT / "data" / "cache" / "compare-search.json"
@@ -65,8 +52,7 @@ MEANING = "by meaning"
 AS_WRITTEN = "+ BM25, words as written"
 LEMMAS = "+ BM25, dictionary forms"
 LEMMAS_DBSF = "+ BM25, dictionary forms, DBSF"
-TOKENS = "+ token weights"
-SEARCHES = (MEANING, AS_WRITTEN, LEMMAS, LEMMAS_DBSF, TOKENS)
+SEARCHES = (MEANING, AS_WRITTEN, LEMMAS, LEMMAS_DBSF)
 
 NO_RERANKER = "none"
 RERANKERS = {model.name.split("/")[-1]: model for model in (BGE, QWEN3)}
@@ -74,8 +60,7 @@ RERANKER_NAMES = tuple(RERANKERS)
 BGE_NAME, QWEN3_NAME = RERANKER_NAMES
 
 type Find = Callable[[str, set[str]], Awaitable[list[Chunk]]]  # question, documents -> chunks
-# What is searched beside the meaning, from the question, its token weights and the documents.
-type _SecondList = Callable[[str, TokenWeights, set[str]], list[Prefetch]]
+type _SecondList = Callable[[str, set[str]], list[Prefetch]]  # searched beside the meaning
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,7 +95,6 @@ STEPS = (
         Row(LEMMAS, BGE_NAME),
     ),
     Step("DBSF instead of RRF", Row(LEMMAS, BGE_NAME), Row(LEMMAS_DBSF, BGE_NAME)),
-    Step("token weights instead of BM25", Row(LEMMAS, BGE_NAME), Row(TOKENS, BGE_NAME)),
     Step("Qwen3 instead of bge as the reranker", Row(MEANING, BGE_NAME), Row(MEANING, QWEN3_NAME)),
 )
 
@@ -123,7 +107,7 @@ async def compare(
 ) -> dict[Row, list[Result]]:
     """The score and the time of every question in every row.
 
-    The five searches find many of the same chunks, and the points of a chunk do not depend on the
+    The searches find many of the same chunks, and the points of a chunk do not depend on the
     others, so a reranker reads each chunk once. Its time is that of the first search, where every
     chunk is new to it; the other searches give it as many chunks.
     """
@@ -170,44 +154,42 @@ def _once(points: Points) -> Points:
 
 @asynccontextmanager
 async def qdrant_searches(
-    client: AsyncQdrantClient, chunks: list[Chunk], encode: EncodeBoth, lemmatize: Lemmatize
+    client: AsyncQdrantClient, chunks: list[Chunk], encode: Encode, lemmatize: Lemmatize
 ) -> AsyncGenerator[dict[str, Find]]:
-    """The five searches over the chunks, in two collections that are gone afterwards."""
+    """The four searches over the chunks, in two collections that are gone afterwards."""
 
     def as_written(texts: list[str]) -> list[list[str]]:
         return [text.split() for text in texts]
 
     texts = [chunk.text for chunk in chunks]
-    encoded = encode(texts)
-    vectors, tokens = [vector for vector, _ in encoded], [weights for _, weights in encoded]
+    vectors = encode(texts)
     run = uuid.uuid4().hex
     written, forms = f"compare-{run}-written", f"compare-{run}-forms"
 
     def way(collection: str, second: _SecondList, fusion: Fusion = RRF) -> Find:
         async def find(question: str, documents: set[str]) -> list[Chunk]:
-            [(vector, weights)] = encode([question])
-            lists = [by_meaning(vector, documents, LIST), *second(question, weights, documents)]
+            [vector] = encode([question])
+            lists = [by_meaning(vector, documents, LIST), *second(question, documents)]
             return await search(client, collection, lists, FOUND, fusion)
 
         return find
 
-    def nothing(_question: str, _weights: TokenWeights, _documents: set[str]) -> list[Prefetch]:
+    def nothing(_question: str, _documents: set[str]) -> list[Prefetch]:
         return []
 
     def words(split: Lemmatize) -> _SecondList:
-        return lambda question, _, documents: [
+        return lambda question, documents: [
             by_words(search_words([question], split)[0], documents, LIST)
         ]
 
     try:
-        await build(client, written, chunks, vectors, search_words(texts, as_written), tokens)
-        await build(client, forms, chunks, vectors, search_words(texts, lemmatize), tokens)
+        await build(client, written, chunks, vectors, search_words(texts, as_written))
+        await build(client, forms, chunks, vectors, search_words(texts, lemmatize))
         yield {
             MEANING: way(forms, nothing),
             AS_WRITTEN: way(written, words(as_written)),
             LEMMAS: way(forms, words(lemmatize)),
             LEMMAS_DBSF: way(forms, words(lemmatize), DBSF),
-            TOKENS: way(forms, lambda _, weights, documents: [by_tokens(weights, documents, LIST)]),
         }
     finally:
         await client.delete_collection(written)
@@ -276,7 +258,7 @@ async def measure(first: int | None, short: bool) -> dict[Row, list[Result]]:
     rerankers = {name: reranker(model) for name, model in RERANKERS.items()}
     client = AsyncQdrantClient(url=Settings().qdrant_url, timeout=QDRANT_TIMEOUT_S)
     try:
-        encode, lemmatize = encoder_with_token_weights(), lemmatizer()
+        encode, lemmatize = encoder(BGE_M3), lemmatizer()
         async with qdrant_searches(client, chunks, encode, lemmatize) as searches:
             await compare(items[:WARM_UP], benchmark.sources, searches, rerankers)
             return await compare(items, benchmark.sources, searches, rerankers)

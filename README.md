@@ -7,8 +7,8 @@ source under every answer, and otherwise hand the case to a human consultant wit
 summary. Every claim about quality, cost and latency will be a number from a script in this repo.
 
 > **Status:** the search is built and measured; it does not answer customers yet (M4 and M5).
-> The best of nine variants has the answer in its first 5 chunks for 96 of 122 test questions. M0–M2 are
-> done, M3 is under way: hybrid search works in Qdrant, a reranker and the comparison come next.
+> For 107 of 122 test questions the first 5 chunks have the answer, with hybrid search and a reranker.
+> M0–M2 are done, M3 is under way: the search is chosen, the overlap of the chunks is measured once more.
 > Progress: [`docs/status.md`](docs/status.md).
 
 <table><tr>
@@ -84,7 +84,7 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 | Question | Milestone | Result |
 |---|---|---|
 | Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (96 and 92 of 122), table below |
-| How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | not measured yet |
+| How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | a reranker: from 96 to 106 of 122; BM25 beside it: a tie, with or without lemmatisation (107 and 106), table below |
 | Does the hand-off summary spare the consultant a question back to the customer? | M5 | not measured yet |
 | How often does it answer one of 15 questions the terms do not cover? The right answer is a hand-off. | M6 | not measured yet |
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
@@ -129,17 +129,57 @@ insurers' terms and only 6 of 15 in the statute, and all 122 are in the first 50
 
 <!-- make compare-search: start -->
 
-Not measured yet.
+`make compare-search`, 2026-12-28:
+
+| Search | Reranker | recall@5 | MRR@5 | OC statute | AC, assistance | in the first 20 | p95, s |
+|---|---|---|---|---|---|---|---|
+| by meaning | none | 0.79 (96 of 122) | 0.55 | 6 of 15 | 90 of 107 | 111 of 122 | 0.39 |
+| + BM25, words as written | none | 0.68 (83 of 122) | 0.48 | 5 of 15 | 78 of 107 | 109 of 122 | 0.07 |
+| + BM25, dictionary forms | none | 0.71 (87 of 122) | 0.50 | 5 of 15 | 82 of 107 | 111 of 122 | 0.10 |
+| + BM25, dictionary forms, DBSF | none | 0.66 (80 of 122) | 0.48 | 5 of 15 | 75 of 107 | 113 of 122 | 0.05 |
+| by meaning | bge-reranker-v2-m3 | 0.87 (106 of 122) | 0.75 | 7 of 15 | 99 of 107 | 111 of 122 | 2.12 |
+| + BM25, words as written | bge-reranker-v2-m3 | 0.87 (106 of 122) | 0.77 | 7 of 15 | 99 of 107 | 109 of 122 | 1.81 |
+| + BM25, dictionary forms | bge-reranker-v2-m3 | 0.88 (107 of 122) | 0.77 | 7 of 15 | 100 of 107 | 111 of 122 | 1.85 |
+| + BM25, dictionary forms, DBSF | bge-reranker-v2-m3 | 0.88 (107 of 122) | 0.76 | 9 of 15 | 98 of 107 | 113 of 122 | 1.81 |
+| by meaning | Qwen3-Reranker-0.6B | 0.84 (103 of 122) | 0.65 | 6 of 15 | 97 of 107 | 111 of 122 | 5.44 |
+| + BM25, words as written | Qwen3-Reranker-0.6B | 0.86 (105 of 122) | 0.66 | 7 of 15 | 98 of 107 | 109 of 122 | 5.21 |
+| + BM25, dictionary forms | Qwen3-Reranker-0.6B | 0.86 (105 of 122) | 0.67 | 7 of 15 | 98 of 107 | 111 of 122 | 5.22 |
+| + BM25, dictionary forms, DBSF | Qwen3-Reranker-0.6B | 0.87 (106 of 122) | 0.68 | 8 of 15 | 98 of 107 | 113 of 122 | 5.20 |
+
+One thing changed at a time, answers in the first 5 (exact sign test):
+
+- a reranker: 13 questions gained, 3 lost, p = 0.021
+- BM25 beside the meaning: 2 questions gained, 1 lost, p = 1.000
+- dictionary forms instead of words as written: 2 questions gained, 1 lost, p = 1.000
+- DBSF instead of RRF: 2 questions gained, 2 lost, p = 1.000
+- Qwen3 instead of bge as the reranker: 1 questions gained, 4 lost, p = 0.375
 
 <!-- make compare-search: end -->
+
+More is better in every column but the last. "In the first 20" counts the answers that a reranker gets to
+read. The rule that picks the search was written before the run
+([decision 0017](docs/decisions/0017-search-for-the-service.md)):
+
+- **The service gets hybrid search with `bge-reranker-v2-m3`:** 107 of 122.
+- **The gain comes from the reranker.** BM25 beside the meaning is a tie here. It stays for questions that
+  name a paragraph, where it found 31 of 32 answers against 20 (2026-12-27, chunks without chapter titles).
+- **Without a reranker BM25 makes the first 5 worse:** 87 answers, against 96 by meaning alone.
+- **15 answers are still missed,** 8 of them in the statute. For 11 of the 15 the search does not bring the
+  chunk into the first 20, so a better reranker would not help them.
+- **The time is of a laptop** (M3 Pro, other programs running): about 2 seconds with the reranker. The first
+  search of a question always runs first, so do not compare its time with the others. M9 measures a GPU.
+- **Sparse vectors from bge-m3** were a tie with BM25 (108 and 107), so their code is gone
+  ([decision 0016](docs/decisions/0016-token-weights-from-bge-m3.md)).
+- **30 of the questions asked in a few words** ("zgubiony kluczyk co zrobić"): 24 answers in the first 5, as
+  many as when the same 30 are asked in full (`make compare-search SHORT=1`).
 
 ## How it is kept correct
 
 | Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request | 232 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request | 231 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 285 |
-| Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words, by weighted tokens and by two lists joined in Qdrant, never outside the insurer's documents; the five searches that are compared | 17 |
+| Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by two lists joined in Qdrant, never outside the insurer's documents; the four searches that are compared | 16 |
 | Corpus | on the real documents, locally: every quote on its page and whole in a chunk, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the real Polish model | 27 |
 
 Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`;
@@ -201,7 +241,7 @@ make test-integration   # against the running services
 ```sh
 make corpus             # download the six documents and convert them with Docling
 make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
-make compare-search     # score 5 searches, each without a reranker and with two (slow; needs a GPU)
+make compare-search     # score 4 searches, each without a reranker and with two (slow; needs a GPU)
 make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
                         # Polish spaCy model, 27 MB, GPL-3.0 (see License)
 ```
