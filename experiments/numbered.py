@@ -32,14 +32,15 @@ from konsultant_ai.evaluation.compare_answers import (
     HAIKU,
     HEADER,
     MODELS,
-    RECORDS,
     Outcome,
     Question,
     Record,
     answers,
     kept,
     load_questions,
+    records_file,
     run_model,
+    settings_of,
     step_line,
     table_row,
 )
@@ -82,15 +83,13 @@ class Pointed(BaseModel):
 
 def spans(text: str) -> list[tuple[int, int]]:
     """Where each sentence of the passage starts and ends. Together they are the whole passage."""
-    return [
-        part
-        for whole in _joined(text, _cuts(text, _END, 0, len(text)), 0)
-        for part in (
-            [whole]
-            if len(text[slice(*whole)].split()) <= LONGEST
-            else _joined(text, _cuts(text, _COMMA, *whole), LONGEST)
-        )
-    ]
+    parts: list[tuple[int, int]] = []
+    for start, stop in _joined(text, _cuts(text, _END, 0, len(text)), 0):
+        if len(text[start:stop].split()) > LONGEST:
+            parts += _joined(text, _cuts(text, _COMMA, start, stop), LONGEST)
+        else:
+            parts.append((start, stop))
+    return parts
 
 
 def _cuts(text: str, end: re.Pattern[str], start: int, stop: int) -> list[tuple[int, int]]:
@@ -103,10 +102,10 @@ def _joined(text: str, parts: list[tuple[int, int]], room: int) -> list[tuple[in
     joined: list[tuple[int, int]] = []
     for part in parts:
         if joined:
-            before, both = joined[-1], (joined[-1][0], part[1])
-            short = len(text[slice(*before)].split()) < SHORTEST
-            if short or len(text[slice(*both)].split()) <= room:
-                joined[-1] = both
+            start, stop = joined[-1]
+            short = len(text[start:stop].split()) < SHORTEST
+            if short or len(text[start : part[1]].split()) <= room:
+                joined[-1] = (start, part[1])
                 continue
         joined.append(part)
     return joined
@@ -198,12 +197,12 @@ async def main(name: str) -> None:
 
     def sent(question: Question) -> object:
         shown = messages(question, titles)
-        return [model.name, model.effort, Pointed.model_json_schema(), shown]
+        return [*settings_of(model), Pointed.model_json_schema(), shown]
 
     async def ask_kept(question: Question, request: str) -> Record:
         return await ask(name, question, titles, request)
 
-    file = RECORDS / f"{model.name.split('/')[-1]}-{model.effort}-numbered.jsonl"
+    file = records_file(model, "numbered")
     pointed = await answers("numbers", questions, kept(file, sent, ask_kept))
     copied = await run_model(name, questions, titles)
     print(*HEADER, sep="\n")

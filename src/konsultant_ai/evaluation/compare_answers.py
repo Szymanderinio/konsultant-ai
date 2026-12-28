@@ -58,10 +58,12 @@ RECORDS = ROOT / "data" / "cache" / "answers"
 DEADLINE_S = 60
 
 HAIKU = "claude-haiku-5-5, effort low"
+HAIKU_DIRECT = "claude-haiku-5-5, effort low, no thinking"
 HAIKU_MEDIUM = "claude-haiku-5-5, effort medium"
 SONNET = "claude-sonnet-5-6, effort low"
 MODELS = {
     HAIKU: AnswerModel("anthropic/claude-haiku-5-5", "low"),
+    HAIKU_DIRECT: AnswerModel("anthropic/claude-haiku-5-5", "low", thinking=False),
     HAIKU_MEDIUM: AnswerModel("anthropic/claude-haiku-5-5", "medium"),
     SONNET: AnswerModel("anthropic/claude-sonnet-5-6", "low"),
 }
@@ -171,6 +173,15 @@ def _read[T](step: Callable[[], T]) -> tuple[Outcome, T | None]:
 
 def request_id(sent: object) -> str:
     return hashlib.sha256(json.dumps(sent, ensure_ascii=False).encode()).hexdigest()
+
+
+def settings_of(model: AnswerModel) -> list[object]:
+    return [model.name, model.effort, *([] if model.thinking else ["no thinking"])]
+
+
+def records_file(model: AnswerModel, way: str = "") -> Path:
+    parts = [model.name.split("/")[-1], model.effort, "" if model.thinking else "direct", way]
+    return RECORDS / f"{'-'.join(part for part in parts if part)}.jsonl"
 
 
 def known_records(file: Path) -> dict[str, Record]:
@@ -285,16 +296,15 @@ async def run_model(
     name: str, questions: list[Question], titles: Mapping[str, str]
 ) -> list[Record]:
     model = MODELS[name]
-    file = RECORDS / f"{model.name.split('/')[-1]}-{model.effort}.jsonl"
 
     def sent(question: Question) -> object:
         shown = messages(question.item.question, question.passages, titles)
-        return [model.name, model.effort, Reply.model_json_schema(), shown]
+        return [*settings_of(model), Reply.model_json_schema(), shown]
 
     async def ask(question: Question, request: str) -> Record:
         return await ask_model(model, question, titles, request)
 
-    return await answers(name, questions, kept(file, sent, ask))
+    return await answers(name, questions, kept(records_file(model), sent, ask))
 
 
 async def measure(first: int | None) -> str:

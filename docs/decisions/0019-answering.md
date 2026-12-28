@@ -48,14 +48,20 @@ questions gained than lost, with p < 0.05 in the exact sign test on the 123.
 
 1. **Quotes.** Our JSON with the quotes first, unless the citations of the API are better on Haiku. The JSON has the
    start because the backup can do it too.
-   **Added on 2026-12-28, after 128 of the 411 answers of the first run and before any question was asked this
-   way:** the model names the numbers of the sentences and our code puts their text in (`experiments/numbered.py`).
-   Copying is most of the wait: in those answers the first words came after 5 to 6 seconds, and the quotes were
-   longer than the answer. The citations of the Claude API work this way inside: they cut a document into sentences,
-   and the quoted text "does not count toward your output tokens". Numbers go in if the first words come at least
-   1 second sooner at the median and they lose no more questions than they gain. If they lose more, but not with
-   p < 0.05, the owner decides, with the lost questions read one by one. The quotes must not get longer than two
-   times the copied ones at the median: a whole passage would hold every answer.
+   **Added on 2026-12-28, during the first run, and each way before any question was asked in it.** In the first
+   128 answers the first words came after 5 to 6 seconds. Two more ways can shorten that on Haiku:
+
+   - Numbers: the model names the numbers of the sentences, and our code puts their text in
+     (`experiments/numbered.py`). The citations of the Claude API work this way inside: they cut a document into
+     sentences, and the quoted text "does not count toward your output tokens".
+   - No thinking: Haiku thinks before it writes, also with effort low. In 6 questions that took 2 to 5 seconds, and
+     copying the quotes 0 to 2 (`experiments/answer_timeline.py`).
+
+   The start is copied quotes with thinking. Against it stand numbers, no thinking, and both together. Of the ways
+   that lose no more questions than they gain, the one with the soonest first words at the median goes in, if it is
+   at least 1 second sooner than the start. If a faster way loses more, but not with p < 0.05, the owner decides,
+   with the lost questions read one by one. The quotes must not get longer than two times the copied ones at the
+   median: a whole passage would hold every answer.
 2. **When.** No text before its quotes are checked, whatever the time. Then the answer is streamed if that saves the
    customer at least 1 second at the median, with Claude or with Bielik; otherwise it is sent whole, because a
    whole answer cannot break off in the middle. One second is

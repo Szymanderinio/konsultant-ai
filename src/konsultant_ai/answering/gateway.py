@@ -24,6 +24,7 @@ litellm.register_model(
 class AnswerModel:
     name: str  # as LiteLLM writes it: provider/model
     effort: Literal["low", "medium"] | None = None
+    thinking: bool = True  # False turns off what Haiku does by itself; Sonnet 5.6 refuses that
     api_base: str | None = None
     context: int | None = None  # tokens; Ollama cuts a longer prompt without a word
 
@@ -59,6 +60,7 @@ async def reply_pieces(
         messages=list(messages),
         response_format={"type": "json_schema", "json_schema": schema},
         reasoning_effort=model.effort,
+        **({} if model.thinking else {"thinking": {"type": "disabled"}}),
         max_tokens=MAX_TOKENS,
         api_base=model.api_base,
         num_ctx=model.context,
