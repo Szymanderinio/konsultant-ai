@@ -22,6 +22,8 @@ Measure first, on new questions that name the variant or the insurance:
 - About 49 questions: 25 about the four variants of UNIQA, 24 about the eight insurances of PZU. Agents
   write them from the documents alone, without knowing what is measured; another agent checks them.
   All that pass the check are used, and the list is closed before the first search.
+  Closed on 2026-12-28: 47 of 49 passed
+  ([`variant-questions.jsonl`](../../eval/drafts/variant-questions.jsonl)).
 - The same 20 candidates from hybrid search, ordered twice by the reranker: by the text, and by the
   variant and the text. A chunk is right when it holds the quote and has the variant of the question.
 - The reranker reads the variant if more right chunks are in the first 5 and an exact sign test on the
