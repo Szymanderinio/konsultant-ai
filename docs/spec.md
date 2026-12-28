@@ -116,7 +116,8 @@ Search code for M4 to use and a comparison of its variants; the service does not
 - The customer reads short, full sentences in plain language, in the second person ("zgłoś", not "klient
   zgłasza"), never a pasted clause. The document and the page are shown under the answer; the exact quote
   is stored with it, so a person or a test can check it.
-- Without a quote from the retrieved text there is no answer: it hands off.
+- Without a quote from the retrieved text there is no answer: the assistant says the terms do not mention it and
+  asks whether to connect the customer with a consultant. It never turns silence of the terms into "not covered".
 - LiteLLM (version pinned with hashes) routes Claude and a local Bielik through Ollama; Langfuse traces.
 - Output: time to first token, p95, cost per question.
 
@@ -124,6 +125,8 @@ Search code for M4 to use and a comparison of its variants; the service does not
 
 - LangGraph with four tools: `search_terms`, `check_policy` (test database), `open_claim`
   (idempotent), `hand_off`; checkpointer in Postgres; `interrupt` before effects.
+- The assistant asks before it hands off. It connects at once when the customer asks for a person, or when it
+  has no answer twice in a row.
 - The hand-off is a structured summary; the context has a token budget.
 - 20 conversation scenarios score tool choice and hand-off timing.
 
