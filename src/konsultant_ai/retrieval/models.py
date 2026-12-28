@@ -6,9 +6,11 @@ per text and read at least 512 tokens, more than a chunk with its prefix.
 """
 
 import importlib
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import cache
-from typing import Protocol, cast
+from math import sumprod
+from typing import Literal, Protocol, cast, overload
 
 from tokenizers import Tokenizer
 
@@ -50,6 +52,7 @@ QWEN3 = EmbeddingModel(
     ),
 )
 MODELS = (E5_LARGE, BGE_M3, QWEN3)
+SPARSE_LAYER = "sparse_linear.pt"  # in the repository of bge-m3
 
 
 def vector_file(model: EmbeddingModel) -> str:
@@ -69,12 +72,37 @@ def token_counter() -> CountTokens:
     return count
 
 
-class _Vectors(Protocol):
-    def tolist(self) -> list[list[float]]: ...
+type TokenWeights = dict[int, float]  # the number of a token -> its weight
+type EncodeBoth = Callable[[list[str]], list[tuple[list[float], TokenWeights]]]
+
+
+class _Tensor[T](Protocol):
+    def tolist(self) -> T: ...
+
+
+# What one pass leaves behind for a text; "input_ids" are the numbers of its tokens.
+class _Pass(Protocol):
+    @overload
+    def __getitem__(self, key: Literal["input_ids"], /) -> _Tensor[list[int]]: ...
+    @overload
+    def __getitem__(self, key: Literal["sentence_embedding"], /) -> _Tensor[list[float]]: ...
+    @overload
+    def __getitem__(self, key: Literal["token_embeddings"], /) -> _Tensor[list[list[float]]]: ...
+
+
+class _Tokenizer(Protocol):
+    all_special_ids: list[int]
 
 
 class _SentenceTransformer(Protocol):
-    def encode(self, sentences: list[str], *, batch_size: int) -> _Vectors: ...
+    tokenizer: _Tokenizer
+
+    @overload
+    def encode(self, sentences: list[str], *, batch_size: int) -> _Tensor[list[list[float]]]: ...
+    @overload
+    def encode(
+        self, sentences: list[str], *, batch_size: int, output_value: None
+    ) -> list[_Pass]: ...
 
 
 class _Library(Protocol):
@@ -83,21 +111,77 @@ class _Library(Protocol):
     ) -> _SentenceTransformer: ...
 
 
-def encoder(model: EmbeddingModel) -> Encode:
-    """Runs the model on this machine; it loads on the first call, so a cached run needs no GPU.
+class _Hub(Protocol):
+    def hf_hub_download(self, name: str, file: str, *, revision: str) -> str: ...
 
-    sentence-transformers is imported by name: it is in the `embeddings` dependency group, which CI
-    does not install, because it brings 18 CUDA packages on Linux.
-    """
+
+class _Torch(Protocol):
+    def load(self, path: str, *, weights_only: bool) -> dict[str, _Tensor[list[object]]]: ...
+
+
+def _load(model: EmbeddingModel) -> _SentenceTransformer:
+    """sentence-transformers is imported by name: it is in the `embeddings` dependency group, which
+    CI does not install, because it brings 18 CUDA packages on Linux."""
+    library = cast(_Library, cast(object, importlib.import_module("sentence_transformers")))
+    return library.SentenceTransformer(
+        model.name, revision=model.revision, model_kwargs={"dtype": DTYPE}
+    )
+
+
+def encoder(model: EmbeddingModel) -> Encode:
+    """Runs the model on this machine; it loads on the first call, so a cached run needs no GPU."""
 
     @cache
     def load() -> _SentenceTransformer:
-        library = cast(_Library, cast(object, importlib.import_module("sentence_transformers")))
-        return library.SentenceTransformer(
-            model.name, revision=model.revision, model_kwargs={"dtype": DTYPE}
-        )
+        return _load(model)
 
     def encode(texts: list[str]) -> list[list[float]]:
         return load().encode(texts, batch_size=BATCH_SIZE).tolist()
 
     return encode
+
+
+def encoder_with_token_weights() -> EncodeBoth:
+    """One pass of bge-m3: the vector of each text, and a weight for every token in it.
+
+    The weight comes from a small layer that the authors publish beside the model and
+    sentence-transformers does not read (decision 0016).
+    """
+
+    @cache
+    def load() -> tuple[_SentenceTransformer, list[float], float]:
+        hub = cast(_Hub, cast(object, importlib.import_module("huggingface_hub")))
+        torch = cast(_Torch, cast(object, importlib.import_module("torch")))
+        path = hub.hf_hub_download(BGE_M3.name, SPARSE_LAYER, revision=BGE_M3.revision)
+        layer = torch.load(path, weights_only=True)
+        [weight] = cast(list[list[float]], layer["weight"].tolist())
+        [bias] = cast(list[float], layer["bias"].tolist())
+        return _load(BGE_M3), weight, bias
+
+    def encode(texts: list[str]) -> list[tuple[list[float], TokenWeights]]:
+        model, weight, bias = load()
+        marks = set(model.tokenizer.all_special_ids)
+        return [
+            (
+                row["sentence_embedding"].tolist(),
+                _highest(
+                    (token, sumprod(state, weight) + bias)
+                    for token, state in zip(
+                        row["input_ids"].tolist(), row["token_embeddings"].tolist(), strict=True
+                    )
+                    if token not in marks
+                ),
+            )
+            for row in model.encode(texts, batch_size=BATCH_SIZE, output_value=None)
+        ]
+
+    return encode
+
+
+def _highest(weights: Iterable[tuple[int, float]]) -> TokenWeights:
+    """A token that occurs twice keeps the higher weight; one that is not above zero has none."""
+    best: TokenWeights = {}
+    for token, weight in weights:
+        if weight > best.get(token, 0.0):
+            best[token] = weight
+    return best

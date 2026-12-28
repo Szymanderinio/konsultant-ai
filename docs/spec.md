@@ -83,8 +83,8 @@ Search code for M4 to use and a comparison of its variants; the service does not
   sentence that announces it (decision 0012); the Polish model gives a question and the terms the same
   words (decision 0013).
 - `make test-corpus`: every chunk cut by heading starts with the title of its own chapter (decision 0010).
-- `make test`: the words for BM25, with "§ 13" as one word; the fusion and the reranking order on small
-  cases worked out by hand; the comparison on tiny documents.
+- `make test`: the words for BM25, with "§ 13" as one word; the token weights of bge-m3; the fusion and
+  the reranking order on small cases worked out by hand; the comparison on tiny documents.
 - `make test-integration`: chunks go into Qdrant with their vectors and words, a search returns them, and
   a question about one insurer never gets a chunk of another.
 - `make compare-search` (to be written) writes a second README table for the 122 answerable questions,
@@ -95,8 +95,8 @@ Search code for M4 to use and a comparison of its variants; the service does not
   - Rerankers: `BAAI/bge-reranker-v2-m3` and `Qwen/Qwen3-Reranker-0.6B`, the first 20 candidates → 5.
   - p95: one question at a time from its text to the 5 chunks, models loaded, on the owner's Mac (M3 Pro).
 - The overlap is measured again on the best variant (decision 0010).
-- Open choice, a decision record before its code: what computes the sparse vectors of bge-m3. The Qdrant
-  client and BM25 are decision 0014.
+- What computes each list: the Qdrant client and BM25 are decision 0014, the sparse vectors of bge-m3
+  decision 0016.
 
 ### M4 Answering service
 
