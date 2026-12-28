@@ -79,6 +79,12 @@ questions gained than lost, with p < 0.05 in the exact sign test on the 123.
    copied quotes of Sonnet on the same questions. The first words came after 2.5 seconds instead of 5.0, with no
    question gained or lost, so the other 109 are asked too. Numbers go in for Sonnet when over all 137 they lose no
    more than they gain against its copied quotes, and the first words come at least 1 second sooner at the median.
+   With one run per way chance is not visible: Haiku, asked a second time, had 127 instead of 128, and 7 questions
+   changed their mark. Numbers lost 2 questions against the copied quotes of Sonnet and gained none, so by the rule
+   the owner decided, on 2026-12-28: numbers, for the sooner first words. **Written before the next run:** both ways
+   of Sonnet are asked twice more (`experiments/sonnet_again.py`), and a question is good for a way when at least
+   two of its three runs are good. If the copied quotes are then better with p < 0.05, the choice goes back to the
+   owner; otherwise numbers stay.
 2. **When.** No text before its quotes are checked, whatever the time. Then the answer is streamed if that saves the
    customer at least 1 second at the median, with Claude or with Bielik; otherwise it is sent whole, because a
    whole answer cannot break off in the middle. One second is
