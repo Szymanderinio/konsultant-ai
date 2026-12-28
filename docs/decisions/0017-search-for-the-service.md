@@ -132,6 +132,29 @@ Answers in the first 5 of 319, both with the reranker, more is better: by meanin
 0 lost, p < 0.001). BM25 stays. The questions are made from a template ("Co mówi § 13 OWU autocasco?") and customers
 rarely ask like that, so this says what BM25 adds on such questions, not how often it helps.
 
+### Equal points (2026-12-28)
+
+RRF gives points for places, so many chunks have the same number of points, and Qdrant puts those in another order
+each time. The audit of M4 saw it when a rebuilt index gave other passages for 5 of 137 questions. Each question asked
+twice, `experiments/equal_points.py`, less is better:
+
+| The 20 chunks for the reranker | another order | other chunks |
+|---|---|---|
+| RRF of Qdrant, the same index | 88 of 137 | 13 of 137 |
+| RRF of Qdrant, the index built again | 93 of 137 | 10 of 137 |
+| our RRF, both | 0 | 0 |
+
+- **How large systems do it.** Lucene, under Elasticsearch, breaks the ties of
+  [its RRF](https://github.com/apache/lucene/blob/main/lucene/core/src/java/org/apache/lucene/search/TopDocs.java) by
+  the id of the document. [Elastic](https://www.elastic.co/guide/en/elasticsearch/reference/8.17/consistent-scoring.html)
+  on the same request in another order the second time: "this is a pretty bad experience".
+- **Decided:** `search` asks Qdrant for both lists in one request and adds the points itself; the lower id wins. That
+  rule comes from Lucene and was not chosen by its results. Asking Qdrant for more and sorting here is not enough: the
+  order inside the list of BM25 changes too, before the points are given.
+- **Rule for the numbers, committed before the run:** `make compare-search` and `experiments/search_settings.py` are
+  run again, and the five points of this decision are applied to the new table. If they choose another search than
+  before, the owner decides.
+
 ## Alternatives
 
 - BM25 only when it is better on the 122 questions: simpler search, and questions about a paragraph get worse

@@ -9,6 +9,7 @@ from typing import cast
 
 import pytest
 from qdrant_client import AsyncQdrantClient
+from qdrant_client.models import Prefetch, QueryRequest
 
 from konsultant_ai.corpus.blocks import Block
 from konsultant_ai.corpus.sources import Source
@@ -250,11 +251,11 @@ async def test_the_whole_run_asks_every_answerable_question_once(
 
 
 class FakeQdrant:
-    """Keeps what it was given and asked; finds nothing."""
+    """Keeps what it was given and asked; every list is full of the same chunk."""
 
     def __init__(self) -> None:
         self.collections: dict[str, list[object]] = {}
-        self.queries: list[dict[str, object]] = []
+        self.lists: list[list[Prefetch]] = []
 
     async def collection_exists(self, name: str) -> bool:
         return name in self.collections
@@ -270,9 +271,26 @@ class FakeQdrant:
     async def upsert(self, name: str, points: list[object], **_: object) -> None:
         self.collections[name] += points
 
-    async def query_points(self, _name: str, **query: object) -> SimpleNamespace:
-        self.queries.append(query)
-        return SimpleNamespace(points=[])
+    async def query_points(
+        self, _name: str, prefetch: list[Prefetch], limit: int, **_: object
+    ) -> SimpleNamespace:
+        self.lists.append(prefetch)
+        return self._found(limit)
+
+    async def query_batch_points(
+        self, _name: str, requests: list[QueryRequest]
+    ) -> list[SimpleNamespace]:
+        asked = [
+            Prefetch(query=r.query, using=r.using, filter=r.filter, limit=r.limit) for r in requests
+        ]
+        self.lists.append(asked)
+        return [self._found(r.limit or 0) for r in requests]
+
+    def _found(self, limit: int) -> SimpleNamespace:
+        payload: dict[str, object] = {"document": "", "text": "", "variant": "", "pages": []}
+        payload["title"] = 0
+        points = [SimpleNamespace(id=n, score=-n, payload=payload) for n in range(limit)]
+        return SimpleNamespace(points=points)
 
 
 async def test_every_search_asks_for_20_chunks_of_its_documents_and_leaves_no_collection() -> None:
@@ -289,7 +307,7 @@ async def test_every_search_asks_for_20_chunks_of_its_documents_and_leaves_no_co
         ) as searches:
             assert [len(points) for points in qdrant.collections.values()] == [131, 131]
             for find in searches.values():
-                await find("Kradzieży?", {"pzu-auto"})
+                assert len(await find("Kradzieży?", {"pzu-auto"})) == 20
             raise RuntimeError("the run was stopped")
 
     with pytest.raises(RuntimeError, match="stopped"):
@@ -297,8 +315,7 @@ async def test_every_search_asks_for_20_chunks_of_its_documents_and_leaves_no_co
 
     meaning = by_meaning([1.0], {"pzu-auto"}, 50)
     written, lemma = (by_words([word], {"pzu-auto"}, 50) for word in ("kradzieży", "lemma"))
-    assert [query["limit"] for query in qdrant.queries] == [20] * 4
-    assert [query["prefetch"] for query in qdrant.queries] == [
+    assert qdrant.lists == [
         [meaning], [meaning, written], [meaning, lemma], [meaning, lemma],
     ]  # fmt: skip
     assert qdrant.collections == {}

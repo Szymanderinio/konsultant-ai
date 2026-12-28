@@ -25,7 +25,7 @@ from time import perf_counter
 from typing import cast
 
 from qdrant_client import AsyncQdrantClient
-from qdrant_client.models import Prefetch
+from qdrant_client.models import Fusion, FusionQuery, Prefetch
 
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import ROOT
@@ -34,7 +34,7 @@ from konsultant_ai.evaluation.compare import README, Score, load_benchmark, put_
 from konsultant_ai.evaluation.golden import GoldenItem, search_scope
 from konsultant_ai.evaluation.metrics import sign_test
 from konsultant_ai.retrieval.chunking import Chunk, chunks_to_index
-from konsultant_ai.retrieval.index import DBSF, RRF, Fusion, build, by_meaning, by_words, search
+from konsultant_ai.retrieval.index import build, by_meaning, by_words, chunk_of, search
 from konsultant_ai.retrieval.lemmas import Lemmatize, lemmatizer, search_words
 from konsultant_ai.retrieval.models import BGE_M3, encoder, token_counter
 from konsultant_ai.retrieval.rerank import RERANKERS, Points, reranker, top
@@ -59,6 +59,7 @@ RERANKER_NAMES = tuple(RERANKER_MODELS)
 BGE_NAME, QWEN3_NAME = RERANKER_NAMES
 
 type Find = Callable[[str, set[str]], Awaitable[list[Chunk]]]  # question, documents -> chunks
+type _Join = Callable[[AsyncQdrantClient, str, list[Prefetch], int], Awaitable[list[Chunk]]]
 type _SecondList = Callable[[str, set[str]], list[Prefetch]]  # searched beside the meaning
 
 
@@ -184,11 +185,21 @@ async def qdrant_searches(
     run = uuid.uuid4().hex
     written, forms = f"compare-{run}-written", f"compare-{run}-forms"
 
-    def way(collection: str, second: _SecondList, fusion: Fusion = RRF) -> Find:
+    async def dbsf(
+        client: AsyncQdrantClient, collection: str, searches: list[Prefetch], limit: int
+    ) -> list[Chunk]:
+        """Adds the scores themselves, each list first brought to the same scale."""
+        query = FusionQuery(fusion=Fusion.DBSF)
+        answer = await client.query_points(
+            collection, prefetch=searches, query=query, limit=limit, with_payload=True
+        )
+        return [chunk_of(point.payload or {}) for point in answer.points]
+
+    def way(collection: str, second: _SecondList, join: _Join = search) -> Find:
         async def find(question: str, documents: set[str]) -> list[Chunk]:
             [vector] = encode([question])
             lists = [by_meaning(vector, documents, LIST), *second(question, documents)]
-            return await search(client, collection, lists, limit, fusion)
+            return await join(client, collection, lists, limit)
 
         return find
 
@@ -207,7 +218,7 @@ async def qdrant_searches(
             MEANING: way(forms, nothing),
             AS_WRITTEN: way(written, words(as_written)),
             LEMMAS: way(forms, words(lemmatize)),
-            LEMMAS_DBSF: way(forms, words(lemmatize), DBSF),
+            LEMMAS_DBSF: way(forms, words(lemmatize), dbsf),
         }
     finally:
         await client.delete_collection(written)

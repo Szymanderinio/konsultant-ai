@@ -94,7 +94,7 @@ Search code for M4 to use and a comparison of its variants; the service does not
   from the insurers' terms.
   - Beside the vectors: BM25 on raw text and on spaCy `pl_core_news_sm` lemmas. Sparse vectors from bge-m3 were
     measured and removed (decision 0017).
-  - Fusion in Qdrant: RRF with k=2 and DBSF.
+  - Fusion: RRF with k=2, computed by us (equal points, decision 0017), and DBSF in Qdrant.
   - Rerankers: `BAAI/bge-reranker-v2-m3` and `Qwen/Qwen3-Reranker-0.6B`, the first 20 candidates → 5.
   - p95: one question at a time from its text to the 5 chunks, models loaded, on the owner's Mac (M3 Pro).
 - The overlap is measured again on the search that decision 0017 chose, and 90 stays unless 0 or 180 is better

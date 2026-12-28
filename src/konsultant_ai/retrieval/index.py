@@ -5,7 +5,8 @@ Qdrant computes BM25 from the `words` field, which holds the dictionary forms fr
 """
 
 import uuid
-from collections.abc import Iterable, Sequence
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
 from itertools import batched
 from typing import cast
 
@@ -17,11 +18,7 @@ VECTOR = "meaning"
 WORDS = "words"
 DOCUMENT = "document"
 BATCH = 64
-# 1/2 for the first place of a list, 1/3 for the second: a high place on one list is enough.
-RRF = models.RrfQuery(rrf=models.Rrf(k=2))
-# Adds the scores themselves, each list first brought to the same scale.
-DBSF = models.FusionQuery(fusion=models.Fusion.DBSF)
-type Fusion = models.RrfQuery | models.FusionQuery
+RRF_K = 2  # 1/2 for the first place of a list, 1/3 for the second: a high place on one is enough
 
 
 async def build(
@@ -114,17 +111,30 @@ async def search(
     collection: str,
     searches: list[models.Prefetch],
     limit: int,
-    fusion: Fusion = RRF,
 ) -> list[Chunk]:
-    """The best chunks of all the searches together; one search alone keeps its own order."""
-    answer = await client.query_points(
-        collection,
-        prefetch=searches,
-        query=fusion,
-        limit=limit,
-        with_payload=True,
-    )
-    return [_chunk(point.payload or {}) for point in answer.points]
+    """The best chunks of all the searches together; one search alone keeps its own order.
+
+    RRF is computed here because it gives many chunks equal points, and Qdrant orders those anew
+    each time: the same question got other passages. The lower id goes first (decision 0017).
+    """
+    requests = [
+        models.QueryRequest(
+            query=one.query, using=one.using, filter=one.filter, limit=one.limit, with_payload=True
+        )
+        for one in searches
+    ]
+    points: defaultdict[int, float] = defaultdict(float)
+    chunks: dict[int, Chunk] = {}
+    for answer in await client.query_batch_points(collection, requests):
+        scores = {cast(int, point.id): point.score for point in answer.points}
+        for place, number in enumerate(_best_first(scores)):
+            points[number] += 1 / (RRF_K + place)
+        chunks |= {cast(int, p.id): chunk_of(p.payload or {}) for p in answer.points}
+    return [chunks[number] for number in _best_first(points)[:limit]]
+
+
+def _best_first(points: Mapping[int, float]) -> list[int]:
+    return sorted(points, key=lambda number: (-points[number], number))
 
 
 def _only(documents: set[str]) -> models.Filter:
@@ -132,7 +142,7 @@ def _only(documents: set[str]) -> models.Filter:
     return models.Filter(must=[models.FieldCondition(key=DOCUMENT, match=match)])
 
 
-def _chunk(payload: dict[str, object]) -> Chunk:
+def chunk_of(payload: dict[str, object]) -> Chunk:
     document, text, variant = (cast(str, payload[key]) for key in (DOCUMENT, "text", "variant"))
     pages = cast(list[tuple[int, int]], payload["pages"])
     places = tuple((start, page) for start, page in pages)
