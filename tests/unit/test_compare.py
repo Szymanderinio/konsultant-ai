@@ -159,7 +159,7 @@ def benchmark(documents: dict[str, str]) -> Benchmark:
             source("allianz-ac", "Allianz", "ac"),
             source("pzu-auto", "PZU", "ac"),
         ],
-        documents={doc: [Block(text, is_heading=False)] for doc, text in documents.items()},
+        documents={doc: [Block(text, is_heading=False, page=1)] for doc, text in documents.items()},
         items=[ITEM, no_answer],
     )
 

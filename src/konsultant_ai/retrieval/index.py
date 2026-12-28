@@ -4,6 +4,7 @@ Qdrant computes BM25 from the `words` field, which holds the dictionary forms fr
 `retrieval/lemmas.py` split at spaces (decision 0014). The caller sets the deadline.
 """
 
+import uuid
 from collections.abc import Iterable, Sequence
 from itertools import batched
 from typing import cast
@@ -39,6 +40,7 @@ async def build(
                 DOCUMENT: chunk.document,
                 "text": chunk.text,
                 "variant": chunk.variant,
+                "pages": chunk.pages,
                 WORDS: " ".join(chunk_words),
             },
         )
@@ -66,6 +68,35 @@ async def build(
     )
     for batch in batched(points, BATCH, strict=False):
         await client.upsert(collection, list(batch), wait=True)
+
+
+async def replace(
+    client: AsyncQdrantClient,
+    alias: str,
+    chunks: Sequence[Chunk],
+    vectors: Sequence[Sequence[float]],
+    words: Iterable[list[str]],
+) -> None:
+    """Build a new index beside the old one, then give it the name that the service reads.
+
+    Qdrant changes aliases in one step, so a search always meets a whole index
+    (https://qdrant.tech/documentation/concepts/collections/#switch-collection).
+    """
+    new = f"{alias}-{uuid.uuid4().hex}"
+    try:
+        await build(client, new, chunks, vectors, words)
+    except BaseException:
+        await client.delete_collection(new)
+        raise
+    aliases = (await client.get_aliases()).aliases
+    old = [a.collection_name for a in aliases if a.alias_name == alias]
+    drop = models.DeleteAliasOperation(delete_alias=models.DeleteAlias(alias_name=alias))
+    take = models.CreateAlias(collection_name=new, alias_name=alias)
+    await client.update_collection_aliases(
+        [*([drop] if old else []), models.CreateAliasOperation(create_alias=take)]
+    )
+    for collection in old:
+        await client.delete_collection(collection)
 
 
 def by_meaning(vector: Sequence[float], documents: set[str], limit: int) -> models.Prefetch:
@@ -102,4 +133,5 @@ def _only(documents: set[str]) -> models.Filter:
 
 def _chunk(payload: dict[str, object]) -> Chunk:
     document, text, variant = (cast(str, payload[key]) for key in (DOCUMENT, "text", "variant"))
-    return Chunk(document, text, variant)
+    pages = cast(list[tuple[int, int]], payload["pages"])
+    return Chunk(document, text, variant, tuple((start, page) for start, page in pages))

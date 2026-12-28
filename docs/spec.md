@@ -104,11 +104,11 @@ Search code for M4 to use and a comparison of its variants; the service does not
 
 ### M4 Answering service
 
-- One function in `retrieval` gives the five chunks for a question and an insurer, in the way of decision 0017:
-  50 by meaning and 50 by words → 20 → reranker → 5. Today only `make compare-search` joins these steps. A
-  command builds the index that stays; the models run in threads.
-- `Chunk` gets the page of its text, from Docling's blocks to the payload in Qdrant: today it has the document,
-  the text and the variant.
+- `make index` builds the index that stays; while it runs, the old one answers (decision 0018).
+- `make test-integration`: `TermsSearch` gives the five chunks for a question in the way of decision 0017: 50 by
+  meaning and 50 by words → 20 → reranker → 5. The models stay off the event loop.
+- `make test-corpus`: a chunk knows the page of every place in its text, and the quotes of all 122 answerable
+  questions get the page that the golden set names.
 - The model that writes the answer reads the `variant` of each chunk (decision 0010). A question about the hired
   car in Allianz assistance "Plus" goes to a person: the terms contradict themselves (decision 0012).
 - An async endpoint streams tokens over SSE; every model call sits under `asyncio.timeout`;

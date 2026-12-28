@@ -28,7 +28,7 @@ Where things are, one place each:
 4. **Tests ship with the change** and follow `docs/testing.md`: each test asserts a real outcome and
    fails on the bug it guards. A bug fix starts with a test that reproduces it.
 5. **Async all the way.** Request paths are `async def` with async clients. A blocking call goes
-   through `asyncio.to_thread`. Every external call has a deadline (`asyncio.timeout`).
+   through `asyncio.to_thread`, a model through `TermsSearch`. Every external call has a deadline (`asyncio.timeout`).
 6. **Secrets stay in `.env`.** Never read, print or copy `.env`; the names are in `.env.example`.
    Code gets a key only as a `SecretStr` field of `Settings` (`src/konsultant_ai/config.py`).
    Errors that leave the process carry the exception type, not its message.
@@ -59,7 +59,7 @@ src/konsultant_ai/
   api/        FastAPI transport: app factory, lifespan, routes, status codes
   health/     dependency probes and the readiness runner
   corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`), text and tables
-  retrieval/  chunkers, embedding models, vectors (M2); words for BM25, hybrid search, reranker (M3)
+  retrieval/  chunkers, embedding models, vectors (M2); words for BM25, hybrid search, reranker (M3); `terms.py`, the search of the service (M4)
   evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the judge (M6)
   config.py   Settings from the environment and `.env` (read when present in the working dir)
 tests/
@@ -79,7 +79,7 @@ Imports go down only; import-linter checks the layers (`docs/architecture.md`).
 
 - `make install` (uv sync + git hooks) · `make up` / `make down` (Qdrant, Redis, Postgres)
 - `make ci`: lint (ruff, format, basedpyright, import-linter), docs check, audit clock, tests
-- `make corpus` · `make lemma-model` · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers)
+- `make corpus` · `make lemma-model` · `make index` (what the service searches) · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers)
 - `make test` (no services) · `make test-integration` (starts the services) · `make dev` (API :8000)
 
 ## Skills

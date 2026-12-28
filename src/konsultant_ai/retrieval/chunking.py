@@ -10,7 +10,7 @@ piece is: a word, a paragraph, or a paragraph within one section.
 
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import takewhile
 
 from konsultant_ai.corpus.blocks import CHAPTER_NUMBER, Block
@@ -34,11 +34,17 @@ class Chunk:
 
     It is kept beside the text: in the searched text it pushes out the paragraph that says who can
     buy the variant (decision 0010).
+    `pages` says where the text of each page starts: ((0, 4), (310, 5)) is page 4 for the first 310
+    characters. A citation needs the page of the quote, and a chunk can begin on the page before.
     """
 
     document: str
     text: str
     variant: str = ""
+    pages: tuple[tuple[int, int], ...] = ()
+
+    def page_at(self, position: int) -> int:
+        return [page for start, page in self.pages if start <= position][-1]
 
 
 def cut(
@@ -55,52 +61,61 @@ def cut(
 def chunks_to_index(
     documents: dict[str, list[Block]], count: CountTokens, overlap: int = OVERLAP
 ) -> list[Chunk]:
-    """The chunks of the best way of cutting (`by_heading`), each with its variant."""
+    """The chunks of the best way of cutting (`by_heading`), each with its variant and pages."""
     return [
-        Chunk(document, text, variant)
+        Chunk(document, _text(pieces), variant, _pages(pieces))
         for document, blocks in documents.items()
-        for text, variant in _with_variants(blocks, MAX_TOKENS, overlap, count)
+        for pieces, variant in _with_variants(blocks, MAX_TOKENS, overlap, count)
     ]
 
 
 def by_size(blocks: list[Block], size: int, overlap: int, count: CountTokens) -> list[str]:
     """Chunks of `size` tokens, blind to headings and paragraphs."""
-    words = " ".join(block.text for block in blocks).split()
-    return _pack(words, size, overlap, count)
+    return [_text(pieces) for pieces in _pack(_words(blocks), size, overlap, count)]
 
 
 def by_paragraph(blocks: list[Block], size: int, overlap: int, count: CountTokens) -> list[str]:
     """Whole neighbouring paragraphs; only a paragraph longer than a chunk is cut, by size."""
-    pieces: list[str] = []
-    for block in blocks:
-        fits = count(block.text) <= size
-        pieces += [block.text] if fits else _pack(block.text.split(), size, overlap, count)
-    return _pack(pieces, size, overlap, count)
+    return [_text(pieces) for pieces in _paragraphs(blocks, size, overlap, count)]
 
 
 def by_heading(blocks: list[Block], size: int, overlap: int, count: CountTokens) -> list[str]:
     """Like `by_paragraph`, but a chunk never holds text from two sections and starts with the title
     of its chapter: "tow up to 650 km" alone does not say for which variant (decision 0010)."""
-    return [text for text, _ in _with_variants(blocks, size, overlap, count)]
+    return [_text(pieces) for pieces, _ in _with_variants(blocks, size, overlap, count)]
+
+
+def _paragraphs(
+    blocks: list[Block], size: int, overlap: int, count: CountTokens
+) -> list[list[Block]]:
+    pieces: list[Block] = []
+    for block in blocks:
+        if count(block.text) <= size:
+            pieces.append(block)
+        else:
+            parts = _pack(_words([block]), size, overlap, count)
+            pieces += [replace(block, text=_text(part)) for part in parts]
+    return _pack(pieces, size, overlap, count)
 
 
 def _with_variants(
     blocks: list[Block], size: int, overlap: int, count: CountTokens
-) -> list[tuple[str, str]]:
-    chunks: list[tuple[str, str]] = []
-    title = part = variant = ""
+) -> list[tuple[list[Block], str]]:
+    chunks: list[tuple[list[Block], str]] = []
+    title: list[Block] = []
+    part = variant = ""
     for section in _sections(blocks):
         text = section
         headings = [block.text for block in takewhile(lambda block: block.is_heading, section)]
         if any(CHAPTER.search(heading) for heading in headings):
-            own = _title(headings)
-            title, text = " ".join(own), section[len(own) :]
+            own = len(_title(headings))
+            title, text = section[:own], section[own:]
             part = _name(headings, PART) or part
             variant = part
         variant = _name(headings, VARIANT) or variant
-        room = size - count(title)
-        cut_text = by_paragraph(text, room, min(overlap, room - 1), count)
-        chunks += [(f"{title} {chunk}".strip(), variant) for chunk in cut_text or [""]]
+        room = size - count(_text(title))
+        cut_text = _paragraphs(text, room, min(overlap, room - 1), count)
+        chunks += [([*title, *pieces], variant) for pieces in cut_text or [[]]]
     return chunks
 
 
@@ -145,20 +160,39 @@ def _is_chapter(block: Block) -> bool:
     return CHAPTER_NUMBER.fullmatch(block.text) is not None
 
 
-def _pack(pieces: list[str], size: int, overlap: int, count: CountTokens) -> list[str]:
+def _words(blocks: list[Block]) -> list[Block]:
+    return [replace(block, text=word) for block in blocks for word in block.text.split()]
+
+
+def _text(pieces: list[Block]) -> str:
+    return " ".join(piece.text for piece in pieces)
+
+
+def _pages(pieces: list[Block]) -> tuple[tuple[int, int], ...]:
+    """Where the text of each page starts in `_text(pieces)`."""
+    starts: list[tuple[int, int]] = []
+    position = 0
+    for piece in pieces:
+        if not starts or starts[-1][1] != piece.page:
+            starts.append((position, piece.page))
+        position += len(piece.text) + 1
+    return tuple(starts)
+
+
+def _pack(pieces: list[Block], size: int, overlap: int, count: CountTokens) -> list[list[Block]]:
     if overlap >= size:
         raise ValueError(f"overlap {overlap} must be smaller than the chunk size {size}")
-    costs = [count(piece) for piece in pieces]
+    costs = [count(piece.text) for piece in pieces]
     if costs and max(costs) > size:
         raise ValueError(f"a word of {max(costs)} tokens does not fit in a chunk of {size}")
-    chunks: list[str] = []
+    chunks: list[list[Block]] = []
     start = end = 0
     while end < len(pieces):
         used = sum(costs[start:end])
         while end < len(pieces) and used + costs[end] <= size:
             used += costs[end]
             end += 1
-        chunks.append(" ".join(pieces[start:end]))
+        chunks.append(pieces[start:end])
         start = end
         if end == len(pieces):
             break

@@ -1,0 +1,44 @@
+"""Eight questions at once: each model call in its own thread, or all in one (decision 0018).
+
+uv run --group embeddings python experiments/model_threads.py         # models loaded: the times
+uv run --group embeddings python experiments/model_threads.py cold    # nothing loaded
+
+The cold run crashes or never ends: stop it after a minute.
+"""
+
+import asyncio
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from time import perf_counter
+
+from konsultant_ai.evaluation.compare import load_benchmark
+from konsultant_ai.retrieval.chunking import chunks_to_index
+from konsultant_ai.retrieval.models import BGE_M3, encoder, token_counter
+from konsultant_ai.retrieval.rerank import BGE, reranker
+from konsultant_ai.retrieval.terms import FOUND
+
+AT_ONCE = 8
+
+
+async def main(cold: bool) -> None:
+    benchmark = load_benchmark()
+    texts = [chunk.text for chunk in chunks_to_index(benchmark.documents, token_counter())[:FOUND]]
+    questions = [item.question for item in benchmark.items[:AT_ONCE]]
+    encode, points = encoder(BGE_M3), reranker(BGE)
+    loop = asyncio.get_running_loop()
+
+    async def answer(question: str, threads: ThreadPoolExecutor) -> None:
+        await loop.run_in_executor(threads, encode, [question])
+        await loop.run_in_executor(threads, points, question, texts)
+
+    if not cold:
+        await answer(questions[0], ThreadPoolExecutor(1))
+    for threads in (AT_ONCE,) if cold else (1, AT_ONCE, 1, AT_ONCE):
+        start = perf_counter()
+        pool = ThreadPoolExecutor(threads)
+        await asyncio.gather(*(answer(question, pool) for question in questions))
+        print(f"threads: {threads}, all {AT_ONCE} questions: {perf_counter() - start:.1f} s")
+
+
+if __name__ == "__main__":
+    asyncio.run(main(cold=sys.argv[1:] == ["cold"]))

@@ -38,15 +38,13 @@ from konsultant_ai.retrieval.index import DBSF, RRF, Fusion, build, by_meaning, 
 from konsultant_ai.retrieval.lemmas import Lemmatize, lemmatizer, search_words
 from konsultant_ai.retrieval.models import BGE_M3, encoder, token_counter
 from konsultant_ai.retrieval.rerank import RERANKERS, Points, reranker, top
+from konsultant_ai.retrieval.terms import FOUND, LIST, QDRANT_TIMEOUT_S
 from konsultant_ai.retrieval.vectors import Encode
 
 START, END = "<!-- make compare-search: start -->", "<!-- make compare-search: end -->"
 BY_QUESTION = ROOT / "data" / "cache" / "compare-search.json"
 SHORT_QUERIES = ROOT / "eval" / "short-queries.jsonl"
-LIST = 50  # chunks from each list before they are joined
-FOUND = 20  # chunks that a search returns and a reranker reads
 WARM_UP = 2  # questions before the clock starts: the first calls of a model are slower
-QDRANT_TIMEOUT_S = 30
 
 MEANING = "by meaning"
 AS_WRITTEN = "+ BM25, words as written"

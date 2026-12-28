@@ -195,7 +195,7 @@ async def test_the_whole_run_asks_every_answerable_question_once(
         answer="Tego nie ma w warunkach.",
     )
     items = [no_answer, *(THEFT.model_copy(update={"id": f"q{n}"}) for n in range(100, 104))]
-    blocks = [Block("ROZDZIAŁ II PZU AUTO AC", True), Block(RIGHT.text, False)]
+    blocks = [Block("ROZDZIAŁ II PZU AUTO AC", True, 1), Block(RIGHT.text, False, 1)]
     phrases = tmp_path / "short.jsonl"
     phrases.write_text("".join(f'{{"id": "q{n}", "phrase": "auto"}}\n' for n in (101, 103, 102)))
     indexed: list[Chunk] = []

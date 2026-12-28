@@ -25,3 +25,4 @@ commits a record names are in its pull request on GitHub (`gh pr view <number> -
 | [0015 The reranker reads the variant in front of the text](0015-variant-for-the-reranker.md) | Accepted |
 | [0016 Token weights of bge-m3: its own layer on top of sentence-transformers](0016-token-weights-from-bge-m3.md) | Superseded by 0017 |
 | [0017 Which search the service uses](0017-search-for-the-service.md) | Accepted |
+| [0018 The models run in one thread, and a new index replaces the old one behind an alias](0018-search-in-the-service.md) | Proposed |
