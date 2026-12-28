@@ -129,6 +129,37 @@ def test_by_heading_changes_the_title_with_the_chapter() -> None:
     ]  # fmt: skip
 
 
+@pytest.mark.parametrize(
+    ("title", "first", "second"),
+    [
+        (["§ 9. Wypłata"], "Kradzież", "Szkoda całkowita"),
+        (["WYPŁATA", "§ 9"], "Kradzież", "Szkoda całkowita"),
+        (["Rozdział 12", "Świadczenia"], "1. Holowanie", "2. Nocleg"),
+    ],
+)
+def test_the_title_of_a_chapter_ends_before_its_first_subsection(
+    title: list[str], first: str, second: str
+) -> None:
+    blocks = [
+        *map(heading, title),
+        heading(first), paragraph("a"),
+        heading(second), paragraph("b"),
+    ]  # fmt: skip
+    chapter = " ".join(title)
+
+    assert by_heading(blocks, 10, 0, words) == [f"{chapter} {first} a", f"{chapter} {second} b"]
+
+
+def test_a_chapter_without_text_does_not_give_its_title_to_the_next_one() -> None:
+    blocks = [
+        heading("Rozdział 9"), heading("(pominięty)"),
+        heading("Rozdział 10"), heading("Przepisy końcowe"), paragraph("a"),
+    ]  # fmt: skip
+    assert by_heading(blocks, 10, 0, words) == [
+        "Rozdział 9 (pominięty)", "Rozdział 10 Przepisy końcowe a",
+    ]  # fmt: skip
+
+
 def test_a_chapter_without_text_keeps_its_title() -> None:
     assert by_heading([heading("§ 7"), heading("(uchylony)")], 10, 0, words) == ["§ 7 (uchylony)"]
 
@@ -158,6 +189,15 @@ def test_a_chunk_names_its_variant_beside_the_text_until_the_next_chapter() -> N
         ("WARIANT VIP", "Zakres § 3 Hotel 3 doby"),
         ("", "§ 4 wyłączenia"),
     ]
+
+
+def test_the_chunks_in_the_index_repeat_the_end_of_the_one_before() -> None:
+    sentences = [f"zdanie{n} " + "słowo " * 59 for n in range(10)]  # 60 words each
+
+    first, second = chunks_to_index({"uniqa": [paragraph(s.strip()) for s in sentences]}, words)
+
+    assert (first.text.split()[0], words(first.text)) == ("zdanie0", 420)
+    assert second.text.split()[0] == "zdanie6"  # the last of the first chunk: 60 of the 90 words
 
 
 def test_a_chunk_names_the_insurance_of_its_part_until_the_next_part() -> None:

@@ -51,6 +51,26 @@ def test_every_chunk_of_the_allianz_variants_says_which_one_it_is_about() -> Non
     assert [chunk[:60] for chunk in chunks if not any(name in chunk for name in names)] == []
 
 
+@pytest.mark.parametrize(
+    ("document", "chapter", "subsection"),
+    [
+        ("allianz-ac", "§ 9. Zasady ustalania", "odszkodowań w przypadku Kradzieży Ubezpieczonego"),
+        ("generali-assistance", "Rozdział 12 Świadczenia", "1. Holowanie pojazdu"),
+        ("oc-ustawa", "Rozdział 10 Przepisy epizodyczne", "Rozdział 9 Zmiany"),
+    ],
+)
+def test_a_chapter_title_does_not_name_a_subsection_or_another_chapter(
+    document: str, chapter: str, subsection: str
+) -> None:
+    blocks = load_benchmark().documents[document]
+
+    chunks = CHUNKERS["heading"](blocks, MAX_TOKENS, OVERLAP, token_counter())
+
+    of_chapter = [chunk for chunk in chunks if chunk.startswith(chapter)]
+    assert len(of_chapter) > 3
+    assert sum(subsection in chunk[:250] for chunk in of_chapter[1:]) <= 1
+
+
 def test_every_chunk_names_the_uniqa_variant_and_the_pzu_insurance_it_is_about() -> None:
     chunks = chunks_to_index(load_benchmark().documents, token_counter())
     uniqa = [c for c in chunks if c.document == "uniqa-assistance" and "Assistance § 3" in c.text]

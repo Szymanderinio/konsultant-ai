@@ -20,6 +20,7 @@ OVERLAP = 90
 
 # "§ 12. Wariant Plus", "Rozdział 3", "ROZDZIAŁ II"; the title can come first: "Zakres § 3"
 CHAPTER = re.compile(r"^(§ ?\d|rozdział \w)|§ ?\d+$", re.IGNORECASE)
+SUBSECTION = re.compile(r"\d+\. ")  # "1. Holowanie pojazdu", inside a chapter of Generali
 PART = re.compile(r"ROZDZIAŁ [IVX]+\b")  # one insurance of the PZU terms, many chapters
 VARIANT = re.compile(r"WARIANT\b")  # one variant of UNIQA, inside a chapter
 
@@ -90,7 +91,8 @@ def _with_variants(
         text = section
         headings = [block.text for block in takewhile(lambda block: block.is_heading, section)]
         if any(CHAPTER.search(heading) for heading in headings):
-            title, text = " ".join(headings), section[len(headings) :]
+            own = _title(headings)
+            title, text = " ".join(own), section[len(own) :]
             part = _name(headings, PART) or part
             variant = part
         variant = _name(headings, VARIANT) or variant
@@ -98,6 +100,16 @@ def _with_variants(
         cut_text = by_paragraph(text, room, min(overlap, room - 1), count)
         chunks += [(f"{title} {chunk}".strip(), variant) for chunk in cut_text or [""]]
     return chunks
+
+
+def _title(headings: list[str]) -> list[str]:
+    """The headings of the chapter itself. Its first subsection has a heading right after them, and
+    in the title it would tell every chunk of the chapter that it is about that subsection."""
+    number = max(n for n, heading in enumerate(headings) if CHAPTER.search(heading)) + 1
+    if "§" in headings[number - 1]:  # its title is before the number or in the same line
+        return headings[:number]
+    after = takewhile(lambda heading: not SUBSECTION.match(heading), headings[number:])
+    return [*headings[:number], *after]
 
 
 def _name(headings: list[str], pattern: re.Pattern[str]) -> str:
@@ -116,14 +128,19 @@ CHUNKERS: dict[str, Chunker] = {
 
 def _sections(blocks: list[Block]) -> list[list[Block]]:
     """A heading starts a section, unless only headings came before it: a chapter title stays with
-    its first section."""
+    its first section. A chapter with no text, "(pominięty)", ends where the next one starts."""
     sections: list[list[Block]] = []
     for block in blocks:
         in_text = bool(sections) and not all(b.is_heading for b in sections[-1])
-        if not sections or (block.is_heading and in_text):
+        next_chapter = bool(sections) and _is_chapter(block) and any(map(_is_chapter, sections[-1]))
+        if not sections or next_chapter or (block.is_heading and in_text):
             sections.append([])
         sections[-1].append(block)
     return sections
+
+
+def _is_chapter(block: Block) -> bool:
+    return CHAPTER_NUMBER.fullmatch(block.text) is not None
 
 
 def _pack(pieces: list[str], size: int, overlap: int, count: CountTokens) -> list[str]:
