@@ -125,6 +125,19 @@ def test_a_line_with_only_a_chapter_number_is_a_heading(text: str, *, is_heading
     assert blocks_of({"texts": [item(text, "text")]}) == [Block(text=text, is_heading=is_heading)]
 
 
+def test_the_line_after_a_part_number_is_its_title() -> None:
+    # PZU: the names of two of its ten parts are plain text for Docling.
+    doc: dict[str, object] = {
+        "texts": [
+            item("ROZDZIAŁ III", "section_header"),
+            item("UBEZPIECZENIE PZU AUTO OCHRONA", "text"),
+            item("Zakresem PAO objęte są szkody.", "text"),
+        ]
+    }
+
+    assert [block.is_heading for block in blocks_of(doc)] == [True, True, False]
+
+
 def test_a_centred_number_goes_over_the_short_title_beside_it() -> None:
     # Generali, page 6: neither the title nor the first point reaches the middle of the page, so
     # "Rozdział 3" landed inside its own chapter.

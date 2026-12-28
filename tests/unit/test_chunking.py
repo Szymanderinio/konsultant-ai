@@ -5,7 +5,14 @@ import random
 import pytest
 
 from konsultant_ai.corpus.blocks import Block
-from konsultant_ai.retrieval.chunking import CHUNKERS, by_heading, by_paragraph, by_size
+from konsultant_ai.retrieval.chunking import (
+    CHUNKERS,
+    Chunk,
+    by_heading,
+    by_paragraph,
+    by_size,
+    chunks_to_index,
+)
 
 
 def words(text: str) -> int:
@@ -129,6 +136,44 @@ def test_a_chapter_without_text_keeps_its_title() -> None:
 def test_a_chunk_that_mentions_its_chapter_still_gets_the_title() -> None:
     blocks = [heading("§ 8"), paragraph("a b c d"), paragraph("jak w § 8 ust. 2")]
     assert by_heading(blocks, 9, 0, words) == ["§ 8 a b c d", "§ 8 jak w § 8 ust. 2"]
+
+
+# what goes to the index: the same chunks, with the variant beside the text
+
+
+def test_a_chunk_names_its_variant_beside_the_text_until_the_next_chapter() -> None:
+    blocks = [
+        heading("Zakres § 3"), paragraph("wspólne"),
+        heading("WARIANT KOMFORT"), paragraph("4 dni"),
+        heading("WARIANT VIP"), paragraph("15 dni"), heading("Hotel"), paragraph("3 doby"),
+        heading("§ 4"), paragraph("wyłączenia"),
+    ]  # fmt: skip
+
+    chunks = chunks_to_index({"uniqa": blocks}, words)
+
+    assert [(chunk.variant, chunk.text) for chunk in chunks] == [
+        ("", "Zakres § 3 wspólne"),
+        ("WARIANT KOMFORT", "Zakres § 3 WARIANT KOMFORT 4 dni"),
+        ("WARIANT VIP", "Zakres § 3 WARIANT VIP 15 dni"),
+        ("WARIANT VIP", "Zakres § 3 Hotel 3 doby"),
+        ("", "§ 4 wyłączenia"),
+    ]
+
+
+def test_a_chunk_names_the_insurance_of_its_part_until_the_next_part() -> None:
+    blocks = [
+        heading("ROZDZIAŁ II"), heading("PZU AUTO AC"), heading("§ 7"), paragraph("a"),
+        heading("SUMA § 8"), paragraph("b"),
+        heading("ROZDZIAŁ III"), heading("OCHRONA"), heading("§ 21"), paragraph("c"),
+    ]  # fmt: skip
+
+    chunks = chunks_to_index({"pzu": blocks}, words)
+
+    assert chunks == [
+        Chunk("pzu", "ROZDZIAŁ II PZU AUTO AC § 7 a", "ROZDZIAŁ II PZU AUTO AC"),
+        Chunk("pzu", "SUMA § 8 b", "ROZDZIAŁ II PZU AUTO AC"),
+        Chunk("pzu", "ROZDZIAŁ III OCHRONA § 21 c", "ROZDZIAŁ III OCHRONA"),
+    ]
 
 
 # what holds for every way of cutting

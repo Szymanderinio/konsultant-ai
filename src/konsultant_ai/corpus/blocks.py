@@ -18,6 +18,8 @@ from konsultant_ai.corpus.tables import table_rows
 INVISIBLE = re.compile("\xad ?|\x07")
 # Docling takes 32 of these lines for plain text (PZU and Generali).
 CHAPTER_NUMBER = re.compile(r"§ ?\d+|Rozdział \d+")
+# The line after "ROZDZIAŁ III" is its title; Docling takes two of the ten for plain text (PZU).
+PART_NUMBER = re.compile(r"ROZDZIAŁ [IVX]+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,7 +48,11 @@ def blocks_of(
     for index, item in enumerate(texts):
         blocks += rows_before.get(index, [])
         text = INVISIBLE.sub("", cast(str, item["text"]))
-        is_heading = item["label"] == "section_header" or bool(CHAPTER_NUMBER.fullmatch(text))
+        is_heading = (
+            item["label"] == "section_header"
+            or CHAPTER_NUMBER.fullmatch(text) is not None
+            or (bool(blocks) and PART_NUMBER.fullmatch(blocks[-1].text) is not None)
+        )
         blocks.append(Block(text=text, is_heading=is_heading))
     return blocks + rows_before.get(len(texts), [])
 

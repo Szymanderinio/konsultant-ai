@@ -87,8 +87,13 @@ their variant, and the questions with the answer in the first 5, of 81, are:
 
 ## Consequences
 
-- Open: a UNIQA chunk of § 3 mostly does not name its variant, and 84 of the 191 PZU chunks name none of
-  the insurances the document holds together. The model that answers has to get both next to the text (M4).
+- The name of the variant is kept beside the text, in the field `variant` (agreed with the owner on
+  2026-12-28): the search does not read it, the model that writes the answer will (M4). It is the
+  "WARIANT" heading of UNIQA (33 of the 39 chunks of § 3 do not say it in the text) or the "ROZDZIAŁ" of
+  PZU, which joins eight insurances in one document (46 of the 107 chunks about one of them do not say
+  which: "Suma ubezpieczenia wynosi 4 000 000").
+- Open: 9 of the 56 Generali chunks about one of its four insurances do not name it. Two of the four names
+  are plain text for Docling, so a rule for them needs its own look.
 - One question of 75 is 1.3 percentage points: a difference of one or two questions is a tie.
 - The overlap was chosen on the same 75 questions the README table reports, and no questions are held
   out: read the table as a comparison of the variants, not as the accuracy on new questions.
