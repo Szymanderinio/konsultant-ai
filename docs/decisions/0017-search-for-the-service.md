@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (2026-12-28): the rule, before the run of `make compare-search`. The result is below the rule.
+Accepted (2026-12-28): the rule, before the run of `make compare-search`. The result is below the rule, and what
+was measured after it is in "Checked afterwards".
 
 ## Context
 
@@ -73,10 +74,33 @@ What this does not prove:
 - With six comparisons at p < 0.05 one could pass by chance, and 0.021 would not pass a limit divided by six
   (0.008). The same reranker on the chosen hybrid search, not one of the six, gained 23 and lost 3.
 - The 122 questions are the ones the variants were compared on, so 107 is not a promise for new questions.
-- The 31 and 20 of 32 paragraph questions are from chunks without chapter titles.
 
 The throwaway script gave the hybrid 89, this run 87. In q063 and q122 two chunks tie for the fifth place, and
 Qdrant puts the other one first.
+
+### Checked afterwards (2026-12-28)
+
+Throwaway scripts on the project's own functions, the chosen search, answers in the first 5, more is better.
+
+- **The reason for BM25 holds on today's chunks.** On the 32 questions that name a paragraph, both with the
+  reranker: by meaning 14, with BM25 26 (12 gained, 0 lost, p < 0.001). The 31 and 20 above were on chunks without
+  chapter titles.
+- **20 chunks for the reranker stay.** Rule written first: 30 or 50 replace 20 only if better with p < 0.05.
+
+  | Chunks the reranker reads | 5 | 10 | 15 | 20 | 30 | 50 |
+  |---|---|---|---|---|---|---|
+  | answers in the first 5, of 122 | 89 | 102 | 105 | 107 | 108 | 108 |
+  | the right chunk is among them, of 122 | 89 | 105 | 108 | 111 | 115 | 120 |
+
+  With 50 the reranker sees 9 more right chunks and puts one more into the first 5.
+- **How large systems do it,** pages read that day: the same two steps, and more chunks for the reranker.
+  [Azure AI Search](https://learn.microsoft.com/en-us/azure/search/semantic-search-overview) gives it the first 50,
+  [Anthropic](https://www.anthropic.com/engineering/contextual-retrieval) 150 and keeps 20,
+  [Vespa](https://docs.vespa.ai/en/ranking/cross-encoders.html) 25 in its examples.
+- **The two seconds are of the laptop.** Vespa recommends a GPU for models over 30–40 million parameters; ours has
+  568 million. [A published benchmark](https://arxiv.org/html/2612.08384) (table 9) gives this model 208 pairs a second
+  on an RTX 3090, so 20 chunks would take about 0.1 s. That is arithmetic on somebody else's measurement: M9 measures
+  20 and 50 chunks on our GPU, the time and whether the answers stay the same.
 
 ## Alternatives
 

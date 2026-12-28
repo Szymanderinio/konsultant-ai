@@ -95,7 +95,8 @@ Search code for M4 to use and a comparison of its variants; the service does not
   - Fusion in Qdrant: RRF with k=2 and DBSF.
   - Rerankers: `BAAI/bge-reranker-v2-m3` and `Qwen/Qwen3-Reranker-0.6B`, the first 20 candidates → 5.
   - p95: one question at a time from its text to the 5 chunks, models loaded, on the owner's Mac (M3 Pro).
-- The overlap is measured again on the best variant (decision 0010).
+- The overlap is measured again on the search that decision 0017 chose, and 90 stays unless 0 or 180 is better
+  with p < 0.05 (decision 0010).
 - What computes each list: the Qdrant client and BM25 are decision 0014. What the service uses is decision 0017:
   by meaning + BM25 on lemmas, RRF, `bge-reranker-v2-m3`.
 
@@ -148,6 +149,8 @@ Search code for M4 to use and a comparison of its variants; the service does not
   NVFP4; quality on the golden set,
   time to first token and p95 at 1, 8 and 32 concurrent requests; memory per variant.
 - TEI serves bge-m3 and the reranker: batch size against latency.
+- The reranker with 20 and with 50 chunks: p95, and whether the first 5 are the same as on the laptop
+  (decision 0017).
 
 ### M10 Demo
 

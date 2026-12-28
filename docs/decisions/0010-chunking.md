@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted (2026-12-26, reviewed with the owner). To be measured again in M3, when hybrid search and a
-reranker change which chunks reach the first 5. Tables: changed by
+Accepted (2026-12-26, reviewed with the owner). The overlap was measured again on 2026-12-28 on the search of
+the service, and 90 stays (below). Tables: changed by
 [0012](0012-tables-in-chunks.md), so the counts below are from before it. Docling's order: since
 2026-12-28 a heading it read too late goes back to its place on the page (nine in the Generali terms).
 Changed on 2026-12-28 with the owner: cut by heading, every chunk starts with the title of its chapter
@@ -74,6 +74,43 @@ their variant, and the questions with the answer in the first 5, of 81, are:
 - Only UNIQA names its variants in subheadings of one chapter (§ 3), so 6 of the 39 chunks there name
   one. With the name in the searched text, a question like "can I buy VIP Extra?" brings five
   descriptions of VIP and pushes out the paragraph that says who can buy it (q072, q074, both models).
+
+### The title is only the title (2026-12-28, found by the audit of M3)
+
+31 of the 634 chunks had more than their chapter in the title. "§ 9" of Allianz AC opens with a subsection
+about theft, so every chunk of it, also about total loss, started with "in case of theft"; chapter 12 of
+Generali said "towing" everywhere, and chapter 10 of the statute started with the title of chapter 9, which
+has no text. Now the title of a "§" ends at the line with its number, the title of a "Rozdział" ends before the
+first numbered subsection, and a chapter without text is a chunk of its own.
+
+Measured on the search of decision 0017 with the reranker, answers in the first 5 of 122, more is better. The
+rule was written first: the repair goes in because the title was false; the third row only if better than the
+second with p < 0.05.
+
+| Title | first 5 |
+|---|---|
+| before the repair | 107 |
+| repaired | **108** (1 gained, 0 lost) |
+| repaired, and the name of the subsection in each of its chunks | 105 (1 gained, 4 lost against the repair) |
+
+[Docling's own chunker](https://github.com/docling-project/docling/blob/main/docs/concepts/chunking.md) puts all
+headings above a chunk into its text, which is the third row. On these documents it finds no more, here and in
+the table above.
+
+### The overlap on the search of the service (2026-12-28)
+
+The first measurement was on 75 questions and the embeddings alone, before the tables and the titles. Again on
+the search of decision 0017 with the reranker, 122 questions, before the repair of the titles. Rule written
+first: 90 stays unless 0 or 180 is better with p < 0.05 (exact sign test).
+
+| Overlap | Chunks | Quotes cut | first 5 | Against 90 |
+|---|---|---|---|---|
+| 0 | 598 | 2 (q005, q030) | 101 | 0 gained, 6 lost, p = 0.031 |
+| 90 | 634 | 0 | **107** | |
+| 180 | 732 | 0 | 104 | 0 gained, 3 lost, p = 0.25 |
+
+90 stays: without an overlap the search finds clearly less, and a longer one finds no more. These numbers come from
+a throwaway script on the project's own functions.
 
 ## Alternatives
 
