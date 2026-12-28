@@ -5,6 +5,8 @@ import re
 
 import pytest
 
+from konsultant_ai.answering.reply import cited
+from konsultant_ai.answering.sentences import numbered
 from konsultant_ai.evaluation.compare import holds_answer, load_benchmark
 from konsultant_ai.evaluation.golden import GoldenItem, normalize
 from konsultant_ai.retrieval.chunking import CHUNKERS, MAX_TOKENS, OVERLAP, chunks_to_index, cut
@@ -39,6 +41,16 @@ def test_every_quote_has_its_page_in_the_index() -> None:
         return {chunk.page_at(place.start()) for chunk, place in found if place}
 
     assert {item.id: item.page for item in answerable if item.page not in pages(item)} == {}
+
+
+def test_every_quote_that_can_be_given_is_one_piece_of_its_document() -> None:
+    documents = load_benchmark().documents
+    whole = {name: " ".join(block.text for block in blocks) for name, blocks in documents.items()}
+    chunks = chunks_to_index(documents, token_counter())
+    quotes = [quote for c in chunks for n in numbered([c]) for quote in cited([n], [c]) or []]
+
+    assert len(quotes) > len(chunks)
+    assert [quote.text for quote in quotes if quote.text not in whole[quote.document]] == []
 
 
 def test_a_question_whose_quote_is_in_two_variants_names_one_of_them() -> None:

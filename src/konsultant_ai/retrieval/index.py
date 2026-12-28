@@ -41,6 +41,7 @@ async def build(
                 "text": chunk.text,
                 "variant": chunk.variant,
                 "pages": chunk.pages,
+                "title": chunk.title,
                 WORDS: " ".join(chunk_words),
             },
         )
@@ -134,4 +135,5 @@ def _only(documents: set[str]) -> models.Filter:
 def _chunk(payload: dict[str, object]) -> Chunk:
     document, text, variant = (cast(str, payload[key]) for key in (DOCUMENT, "text", "variant"))
     pages = cast(list[tuple[int, int]], payload["pages"])
-    return Chunk(document, text, variant, tuple((start, page) for start, page in pages))
+    places = tuple((start, page) for start, page in pages)
+    return Chunk(document, text, variant, places, cast(int, payload["title"]))

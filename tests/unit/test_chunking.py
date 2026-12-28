@@ -211,10 +211,16 @@ def test_a_chunk_names_the_insurance_of_its_part_until_the_next_part() -> None:
 
     page_1 = ((0, 1),)
     assert chunks == [
-        Chunk("pzu", "ROZDZIAŁ II PZU AUTO AC § 7 a", "ROZDZIAŁ II PZU AUTO AC", page_1),
-        Chunk("pzu", "SUMA § 8 b", "ROZDZIAŁ II PZU AUTO AC", page_1),
-        Chunk("pzu", "ROZDZIAŁ III OCHRONA § 21 c", "ROZDZIAŁ III OCHRONA", page_1),
+        Chunk("pzu", "ROZDZIAŁ II PZU AUTO AC § 7 a", "ROZDZIAŁ II PZU AUTO AC", page_1, 28),
+        Chunk("pzu", "SUMA § 8 b", "ROZDZIAŁ II PZU AUTO AC", page_1, 9),
+        Chunk("pzu", "ROZDZIAŁ III OCHRONA § 21 c", "ROZDZIAŁ III OCHRONA", page_1, 26),
     ]
+    assert [chunk.text[chunk.title :] for chunk in chunks] == ["a", "b", "c"]
+
+
+def test_a_chapter_without_a_text_has_no_text_after_its_title() -> None:
+    [chunk] = chunks_to_index({"pzu": [heading("§ 7 Uchylony")]}, words)
+    assert (chunk.text, chunk.title) == ("§ 7 Uchylony", 0)
 
 
 def test_a_chunk_knows_the_page_of_every_place_in_its_text() -> None:

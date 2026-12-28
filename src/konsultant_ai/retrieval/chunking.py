@@ -36,12 +36,15 @@ class Chunk:
     buy the variant (decision 0010).
     `pages` says where the text of each page starts: ((0, 4), (310, 5)) is page 4 for the first 310
     characters. A citation needs the page of the quote, and a chunk can begin on the page before.
+    `title` is where the text begins after the title of its chapter. Most chunks come from the
+    middle of a chapter, where the document has no title: a quote starts after it.
     """
 
     document: str
     text: str
     variant: str = ""
     pages: tuple[tuple[int, int], ...] = ()
+    title: int = 0
 
     def page_at(self, position: int) -> int:
         return [page for start, page in self.pages if start <= position][-1]
@@ -63,9 +66,15 @@ def chunks_to_index(
 ) -> list[Chunk]:
     """The chunks of the best way of cutting (`by_heading`), each with its variant and pages."""
     return [
-        Chunk(document, _text(pieces), variant, _pages(pieces))
+        Chunk(
+            document,
+            _text([*title, *pieces]),
+            variant,
+            _pages([*title, *pieces]),
+            len(_text(title)) + 1 if title and pieces else 0,
+        )
         for document, blocks in documents.items()
-        for pieces, variant in _with_variants(blocks, MAX_TOKENS, overlap, count)
+        for title, pieces, variant in _with_variants(blocks, MAX_TOKENS, overlap, count)
     ]
 
 
@@ -82,7 +91,10 @@ def by_paragraph(blocks: list[Block], size: int, overlap: int, count: CountToken
 def by_heading(blocks: list[Block], size: int, overlap: int, count: CountTokens) -> list[str]:
     """Like `by_paragraph`, but a chunk never holds text from two sections and starts with the title
     of its chapter: "tow up to 650 km" alone does not say for which variant (decision 0010)."""
-    return [_text(pieces) for pieces, _ in _with_variants(blocks, size, overlap, count)]
+    return [
+        _text([*title, *pieces])
+        for title, pieces, _ in _with_variants(blocks, size, overlap, count)
+    ]
 
 
 def _paragraphs(
@@ -100,8 +112,9 @@ def _paragraphs(
 
 def _with_variants(
     blocks: list[Block], size: int, overlap: int, count: CountTokens
-) -> list[tuple[list[Block], str]]:
-    chunks: list[tuple[list[Block], str]] = []
+) -> list[tuple[list[Block], list[Block], str]]:
+    """The title, the text and the variant of each chunk."""
+    chunks: list[tuple[list[Block], list[Block], str]] = []
     title: list[Block] = []
     part = variant = ""
     for section in _sections(blocks):
@@ -115,7 +128,7 @@ def _with_variants(
         variant = _name(headings, VARIANT) or variant
         room = size - count(_text(title))
         cut_text = _paragraphs(text, room, min(overlap, room - 1), count)
-        chunks += [([*title, *pieces], variant) for pieces in cut_text or [[]]]
+        chunks += [(title, pieces, variant) for pieces in cut_text or [[]]]
     return chunks
 
 

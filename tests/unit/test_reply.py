@@ -45,6 +45,18 @@ def test_neighbours_become_one_quote_but_never_across_two_passages() -> None:
     ]
 
 
+def test_a_quote_leaves_out_the_title_put_in_front_of_the_text() -> None:
+    title = "§ 5. Wyłączenia "  # from page 4, and the text from page 5
+    chunk = Chunk("ac", f"{title}AC nie obejmuje rajdów.", "", ((0, 4), (16, 5)), len(title))
+    assert cited([1], [chunk]) == [Citation("ac", "", 5, "AC nie obejmuje rajdów.")]
+
+
+def test_a_title_alone_is_quoted_as_it_is() -> None:
+    title = "§ 5. Rajdy są wyłączone z AC. "
+    chunk = Chunk("ac", f"{title}Nie obejmuje też jazd próbnych.", "", ((0, 4),), len(title))
+    assert cited([1], [chunk]) == [Citation("ac", "", 4, title.strip())]
+
+
 @pytest.mark.parametrize("number", [0, 5, -1])
 def test_a_number_that_no_sentence_has_is_not_cited(number: int) -> None:
     assert cited([1, number], PASSAGES) is None

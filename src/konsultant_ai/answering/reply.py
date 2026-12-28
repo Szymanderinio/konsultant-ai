@@ -53,12 +53,14 @@ def cited(numbers: Sequence[int], passages: Sequence[Chunk]) -> list[Citation] |
         if runs and runs[-1].passage is sentence.passage and runs[-1].end == sentence.start:
             sentence = Sentence(sentence.passage, runs.pop().start, sentence.end)
         runs.append(sentence)
-    return [
-        Citation(
-            run.passage.document, run.passage.variant, run.passage.page_at(run.start), run.text
-        )
-        for run in runs
-    ]
+    return [_quote(run) for run in runs]
+
+
+def _quote(run: Sentence) -> Citation:
+    passage = run.passage
+    if run.start < passage.title < run.end:
+        run = Sentence(passage, passage.title, run.end)
+    return Citation(passage.document, passage.variant, passage.page_at(run.start), run.text)
 
 
 class CheckedReply:
