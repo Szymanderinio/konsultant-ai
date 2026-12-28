@@ -48,6 +48,6 @@ alias `terms` to it and deletes the old collection; when the build fails, the ol
 
 - The search gives the same five chunks as the row that `make compare-search` measured: 108 of 122, no question
   with its answer in another place (2026-12-28).
-- Customers wait in a queue for the models: one question has a p95 of 1.65 s on this Mac, eight at once took
-  11.9 s. The GPU session (M9) measures how far a card shortens it.
+- Customers wait in a queue for the models. Eight questions at once took 11.8 s on this Mac, and a search has 10 s
+  (`SEARCH_S`), so the last ones would hear "I can't answer right now". The GPU session (M9) measures how far a card shortens it.
 - During a rebuild Qdrant holds two indexes: 634 chunks twice.

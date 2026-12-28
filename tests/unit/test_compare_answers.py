@@ -1,10 +1,14 @@
 """The marks and the summary of `make compare-answers`, on answers written by hand."""
 
+from collections.abc import AsyncGenerator
 from pathlib import Path
 
 import pytest
 
-from konsultant_ai.answering.reply import Citation
+from konsultant_ai.answering.gateway import AnswerModel, Call
+from konsultant_ai.answering.prompt import Message
+from konsultant_ai.answering.reply import Citation, Reply
+from konsultant_ai.evaluation import compare_answers as comparison
 from konsultant_ai.evaluation.compare_answers import (
     Outcome,
     Question,
@@ -13,8 +17,13 @@ from konsultant_ai.evaluation.compare_answers import (
     is_good,
     kind_of,
     known_records,
+    long_sentence,
     not_good,
+    records_file,
+    run_model,
+    split_line,
     step_line,
+    summary,
     table_row,
 )
 from konsultant_ai.evaluation.golden import GoldenItem
@@ -134,6 +143,49 @@ def test_the_formal_address_is_counted_in_the_polish_answers_only() -> None:
     assert formal(questions, records) == "2 of 3"
 
 
+def test_an_answer_with_one_long_sentence_is_counted() -> None:
+    long = " ".join(["słowo"] * 31) + "."
+    given = [
+        record(answer=f"Tak. {long}"),
+        record(answer=long.replace("słowo ", "", 1)),
+        record("not_in_terms", answer=long),
+    ]
+    assert long_sentence(given) == "1 of 2"
+
+
+def test_the_split_counts_what_the_terms_answer_apart_from_what_the_search_found() -> None:
+    questions = [FOUND, FOUND, FOUND, MISSED, MISSED, NOT_THERE, NOT_THERE]
+    records = [
+        record(),
+        record("not_in_terms"),
+        record(quote="Składka jest płatna z góry."),
+        record("not_in_terms"),
+        record(quote="Składka jest płatna z góry."),
+        record("not_in_terms"),
+        record(),
+    ]
+    assert split_line("haiku", questions, records) == (
+        "- haiku: of 5 questions that the terms answer, 1 answered from the right sentence, "
+        "2 not found, 2 answered from another; of 2 that they do not answer, 1 not found"
+    )
+
+
+def test_every_further_model_is_compared_with_the_first() -> None:
+    questions = [FOUND, NOT_THERE]
+    good, bad = [record(), record("not_in_terms")], [record(), record()]
+    few = (questions[:1], good[:1])
+    lines = summary(questions, {"A": bad, "B": good, "C": bad}, few)
+    assert [line for line in lines if "instead of" in line] == [
+        "- B instead of A: 1 questions gained, 0 lost, p = 1.000",
+        "- C instead of A: 0 questions gained, 0 lost, p = 1.000",
+    ]
+    counts = "A 0 of 2, B 0 of 1, C 0 of 2, Bielik 7B, on a laptop 0 of 1"
+    assert lines[-2:] == [
+        f'- "Pan" or "Pani" in the Polish answers: {counts}',
+        f"- a sentence over 30 words in the answers: {counts}",
+    ]
+
+
 def test_a_wrong_answer_is_listed_next_to_the_right_one() -> None:
     lines = not_good([FOUND, FOUND], [record(), record(quote="Składka jest płatna z góry.")])
     assert len(lines) == 1
@@ -145,3 +197,30 @@ def test_a_paid_answer_is_used_again_only_for_the_same_request(tmp_path: Path) -
     file.write_text(record().model_dump_json() + "\n", encoding="utf-8")
     assert list(known_records(file)) == ["r"]
     assert known_records(tmp_path / "none.jsonl") == {}
+
+
+async def test_a_kept_answer_is_not_paid_again_and_its_quote_is_read_by_the_code_of_today(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+
+    async def reply(
+        model: AnswerModel, messages: list[Message], key: object, call: Call, shape: object
+    ) -> AsyncGenerator[str]:
+        assert (model.name, key, shape) == ("local/model", None, Reply)
+        asked.append(messages[-1]["content"])
+        yield '{"sentences":[3],'
+        yield '"answer":"Masz siedem dni."}'
+        call.usd = 0.5
+
+    monkeypatch.setattr(comparison, "reply_pieces", reply)
+    monkeypatch.setattr(comparison, "RECORDS", tmp_path)
+    model = AnswerModel("local/model", 5, api_base="http://127.0.0.1:1")
+    [first] = await run_model(model, [FOUND], {"oc": "Ustawa"})
+    assert (first.outcome, first.answer, first.usd) == ("answered", "Masz siedem dni.", 0.5)
+    assert [citation.text for citation in first.citations] == [QUOTE]
+
+    file = records_file(model, "service")
+    _ = file.write_text(file.read_text().replace(QUOTE, "an older cut"))
+    assert await run_model(model, [FOUND], {"oc": "Ustawa"}) == [first]
+    assert len(asked) == 1

@@ -61,8 +61,9 @@ PASSAGES = ROOT / "data" / "cache" / "passages.json"
 RECORDS = ROOT / "data" / "cache" / "answers"
 DEADLINE_S = 60
 
-AT_ONCE = 4  # questions to one Claude model; the times are the same as one by one (decision 0019)
+AT_ONCE = 4  # questions to one Claude model; one by one is no faster (decision 0019)
 CLAUDE = {"Claude Haiku 5.5": HAIKU, "Claude Sonnet 5.6": SONNET}
+CHOSEN = "Claude Sonnet 5.6"
 BACKUP = "Bielik 7B, on a laptop"
 EVERY = 5  # the backup answers every fifth question
 START, END = "<!-- make compare-answers: start -->", "<!-- make compare-answers: end -->"
@@ -295,6 +296,10 @@ def step_line(
 _FORMAL = re.compile(r"\b(Pan|Pana|Panu|Panem|Pani|Panią|Państwo|Państwa|Państwu)\b")
 
 
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+LONG = 30
+
+
 def formal(questions: Sequence[Question], records: Sequence[Record]) -> str:
     """Polish answers that say "Pan" or "Pani"; the spec wants "ty"."""
     polish = [
@@ -303,6 +308,27 @@ def formal(questions: Sequence[Question], records: Sequence[Record]) -> str:
         if question.item.lang == "pl" and record.outcome == "answered"
     ]
     return f"{sum(bool(_FORMAL.search(answer)) for answer in polish)} of {len(polish)}"
+
+
+def long_sentence(records: Sequence[Record]) -> str:
+    """Answers with a sentence over `LONG` words; the spec wants short ones."""
+    said = [_SENTENCE_END.split(r.answer) for r in records if r.outcome == "answered"]
+    long = [any(len(sentence.split()) > LONG for sentence in answer) for answer in said]
+    return f"{sum(long)} of {len(long)}"
+
+
+def split_line(name: str, questions: Sequence[Question], records: Sequence[Record]) -> str:
+    """What the customers get, whoever is to blame: the search or the model."""
+    pairs = list(zip(questions, records, strict=True))
+    held = [(q, r) for q, r in pairs if q.item.kind == "answerable"]
+    right = sum(kind_of(q) == "answerable" and is_good(q, r) for q, r in held)
+    silent = sum(r.outcome != "answered" for _, r in held)
+    others = [r.outcome != "answered" for q, r in pairs if q.item.kind == "unanswerable"]
+    return (
+        f"- {name}: of {len(held)} questions that the terms answer, {right} answered from the "
+        f"right sentence, {silent} not found, {len(held) - right - silent} answered from another; "
+        f"of {len(others)} that they do not answer, {sum(others)} not found"
+    )
 
 
 def not_good(questions: Sequence[Question], records: Sequence[Record]) -> list[str]:
@@ -345,39 +371,52 @@ async def run_model(
     name = model.name.split("/")[-1]
     parts = [answers(name, questions[start::at_once], ask) for start in range(at_once)]
     given = {record.id: record for part in await asyncio.gather(*parts) for record in part}
-    return [given[question.item.id] for question in questions]
+    return [_checked_again(question, given[question.item.id]) for question in questions]
+
+
+def _checked_again(question: Question, record: Record) -> Record:
+    """A kept reply with the quotes that the service would take from it today."""
+    checked = CheckedReply(question.passages)
+    outcome, _ = _read(lambda: checked.add(record.raw))
+    if outcome == "answered":
+        outcome, _ = _read(checked.end)
+    now = {"outcome": outcome, "citations": checked.citations, "answer": checked.answer}
+    return record.model_copy(update=now)
+
+
+def summary(
+    questions: Sequence[Question],
+    of_claude: Mapping[str, Sequence[Record]],
+    backup: tuple[Sequence[Question], Sequence[Record]],
+) -> list[str]:
+    """Every further model is compared with the first one."""
+    runs = {**{name: (questions, r) for name, r in of_claude.items()}, BACKUP: backup}
+    (cheapest, simpler), *others = of_claude.items()
+    said = ", ".join(f"{name} {formal(*run)}" for name, run in runs.items())
+    long = ", ".join(f"{name} {long_sentence(run[1])}" for name, run in runs.items())
+    return [
+        *HEADER,
+        *(table_row(name, *run) for name, run in runs.items()),
+        "",
+        *(split_line(name, *run) for name, run in runs.items()),
+        *(step_line(f"{n} instead of {cheapest}", questions, simpler, r) for n, r in others),
+        f'- "Pan" or "Pani" in the Polish answers: {said}',
+        f"- a sentence over {LONG} words in the answers: {long}",
+    ]
 
 
 async def measure(first: int | None) -> tuple[str, list[str]]:
     """The text for the README, and the answers of the chosen model that are not good."""
     questions, titles = await load_questions(first)
     few = questions[::EVERY]
-    backup, *of_claude = await asyncio.gather(
+    backup, *others = await asyncio.gather(
         run_model(BIELIK, few, titles),
         *(run_model(model, questions, titles, AT_ONCE) for model in CLAUDE.values()),
     )
-    rows = [
-        table_row(name, questions, records) for name, records in zip(CLAUDE, of_claude, strict=True)
-    ]
-    haiku, sonnet = of_claude
-    said = [
-        f"Haiku {formal(questions, haiku)}",
-        f"Sonnet {formal(questions, sonnet)}",
-        f"Bielik {formal(few, backup)}",
-    ]
-    table = "\n".join(
-        [
-            f"`make compare-answers`, {date.today().isoformat()}:",
-            "",
-            *HEADER,
-            *rows,
-            table_row(BACKUP, few, backup),
-            "",
-            step_line("Sonnet instead of Haiku", questions, haiku, sonnet),
-            f'- "Pan" or "Pani" in the Polish answers: {", ".join(said)}',
-        ]
-    )
-    return table, not_good(questions, sonnet)
+    of_claude = dict(zip(CLAUDE, others, strict=True))
+    lines = summary(questions, of_claude, (few, backup))
+    table = "\n".join([f"`make compare-answers`, {date.today().isoformat()}:", "", *lines])
+    return table, not_good(questions, of_claude[CHOSEN])
 
 
 def main(argv: list[str]) -> int:
@@ -385,7 +424,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--first", type=int, help="only this many questions, and only print")
     first = cast(int | None, parser.parse_args(argv).first)
     table, wrong = asyncio.run(measure(first))
-    print(table, "", "Sonnet, not good:", *wrong, sep="\n")
+    print(table, "", f"{CHOSEN}, not good:", *wrong, sep="\n")
     if first is None:
         readme = README.read_text(encoding="utf-8")
         README.write_text(put_table(readme, table, START, END), encoding="utf-8")

@@ -70,13 +70,16 @@ README (`make compare-answers`).
   other (q013) misleads the customer about driving abroad.
 - **Sonnet or Haiku.** Sonnet with copied quotes is better than both runs of Haiku: 7 and 8 gained, 0 lost,
   p = 0.016 and 0.008. With numbers it was 7 and 8 gained, 2 lost, p = 0.18 and 0.11: not proven when the owner
-  chose, who took numbers for the first words, 2.6 s instead of 5.1 s, at 13 times the price. In the finished service
-  both models have the same prompt with numbers: 9 gained, 1 lost, p = 0.02, one run each.
+  chose, who took numbers for the first words, 2.6 s instead of 5.1 s, at 13 times the price of that Haiku (17 times
+  with the same prompt). In the finished service both models have the same prompt with numbers: 9 gained, 1 lost,
+  p = 0.02, one run each.
 - **The form of address.** The rule was: the sentence in the prompt that asks for "ty" stays if fewer answers say "Pan"
-  or "Pani" and the count of good ones is not worse with p < 0.05. Before it 30 of 97 Polish answers did, after it
-  0 of 96, with one more good answer than two of three runs before.
-- **Streaming.** Bielik on the owner's Mac answers 28 questions with the first words after 16.9 s and the end after
-  23.7 s (medians), so the customer reads 7 seconds sooner. With Sonnet it is 0.1 s.
+  or "Pani" and the count of good ones is not worse with p < 0.05. Before it 30, 37 and 32 of 96 Polish answers did in
+  the three runs, after it 0 of 96, with one more good answer than two of three runs before.
+- **Four at once.** The script asks Claude four questions at once. One by one the first words of Sonnet came after
+  2.55 s, four at once after 2.35 s (medians on the same 17 questions, from the traces, 2026-12-28).
+- **Streaming.** Bielik on the owner's Mac answers 28 questions with the first words after 17.1 s and the end after
+  24.0 s (medians), so the customer reads 7 seconds sooner. With Sonnet it is 0.1 s.
 - **Fallback.** Two fake models, the first breaks off after a piece that the customer does not see
   (`experiments/router_or_loop.py`). The router of LiteLLM 1.114.2 raises an error, also with its setting for a
   break in mid-stream; our loop gives the answer of the second one.
@@ -90,7 +93,7 @@ unknown driver the phone number of an insurer. The count over all
 
 ## Alternatives
 
-- Haiku 5.5: 13 times cheaper. It stays in `make compare-answers`, and the choice is one line in `open_answerer`.
+- Haiku 5.5: 17 times cheaper with the same prompt. It stays in `make compare-answers`, and the choice is one line in `open_answerer`.
 - Haiku without thinking: the fastest, and it answers without a basis three times as often as Sonnet.
 - The router of LiteLLM: less code, and it has a breaker of its own, but see the evidence on fallback.
 - A second provider of the same Sonnet (Amazon Bedrock, Google Cloud) before another model, as Intercom does:
@@ -101,7 +104,14 @@ unknown driver the phone number of an insurer. The count over all
 - LiteLLM 1.114.2 does not know `claude-sonnet-5-6`: it asks for JSON through a tool call, without the promise about
   the order, and counts the call as free. `answering/gateway.py` registers it with the data of Sonnet 5.5; remove
   that when an upgrade knows it.
-- Bielik on a laptop is a backup in name: 19 of 28 good, first words after 17 s. M9 measures a larger one on a GPU.
-- While Claude hangs, customers wait until the deadline of 15 s, until three of them have failed.
+- Bielik on a laptop is a backup in name: 20 of 28 good, first words after 17 s. M9 measures a larger one on a GPU.
+- While Claude hangs, a customer waits until the deadline of 15 s and then for Bielik (17 s on a laptop), until three
+  questions have failed.
+- A reply that is stopped halfway has no price in its trace: a disputed sentence, a number that does not exist, a
+  customer who left. The provider counts the tokens in the last piece of the stream.
+- A quote is the text of the document in one piece. The title that decision 0010 puts in front of a chunk is left
+  out: with it 420 of the 4846 quotes that can be given were not one piece, and 55 chunks have their title on an
+  earlier page.
+- "I can't find it" is not free of harm: it is also the reply to 11 questions that the terms do answer.
 - The breaker is in the memory of one process. Several processes would each learn it for themselves.
 - The marks look at the quote. Whether the words of the answer say what the quote says is measured in M6.

@@ -8,34 +8,40 @@ summary. Every claim about quality, cost and latency is a number from a script i
 
 > **Status:** M0–M3 are done and M4 is built and measured, its audit is next. `POST /answers` finds the passages,
 > streams an answer in plain sentences with the quote, the document and the page under it, and says so when it finds
-> no answer. For 134 of 137 test questions it did the right one of the two. The agent that checks a policy, opens a
-> claim and hands the case over comes after that (M5). The milestones, M0 to M10, are in
+> no answer. Of 137 test questions it answered 108 from the right sentence, said "I can't find it" to 26 and
+> answered 3 from a wrong place. The agent that checks a policy, opens a claim and hands the case over comes after
+> that (M5). The milestones, M0 to M10, are in
 > [`docs/status.md`](docs/status.md).
 
 ## Results so far
 
 ### The answers
 
-137 questions in a customer's words went through the search and then to each model. A reply is good when it rests on
-the right quote, or, where the passages found do not hold the answer (29 questions), when the assistant says that it
-does not find one. More is better in the second column, less in the next two.
+137 questions in a customer's words went through the search and then to each model. For 108 of them the passages found
+hold the answer; there a reply is good when it rests on the right quote. For the other 29 a reply is good when the
+assistant says that it does not find an answer: 15 ask for something the terms do not say, and for 14 the search missed
+the passage. More is better in the second column, less in the next two.
 
 | Model | Good replies | Seconds to the first words (median) | USD per 1000 questions |
 |---|---|---|---|
-| Claude Sonnet 5.6 (chosen) | 134 of 137 | 2.5 | 12.30 |
+| Claude Sonnet 5.6 (chosen) | 134 of 137 | 2.6 | 12.31 |
 | Claude Haiku 5.5 | 126 of 137 | 3.4 | 0.72 |
 
+- **What the customer gets with Sonnet.** Of the 122 questions that the terms answer: 108 answers from the right
+  sentence, 11 times "I can't find it", 3 answers from a wrong place. Of the 15 that they do not answer: 15 times "I
+  can't find it". The marks look at the quote; whether the words of the answer say the same is measured in M6.
 - **A quote cannot be made up.** Every sentence of the passages has a number; the model names the numbers, and code
   puts the text of the terms in. The customer sees the first word only after that
   ([decision 0019](docs/decisions/0019-answering.md)).
-- **What still goes wrong:** in 3 of the 29 questions without a basis it answered from a passage about something
-  close, such as another kind of cover. The search had missed the right passage for all three.
+- **What still goes wrong starts in the search:** it had missed the right passage for all 3 wrong answers, and the
+  model took one about something close, such as another kind of cover.
 - **When Claude does not answer,** a local Polish model does, as long as the customer has seen nothing. On a laptop
-  it is a weak backup: 19 of 28 good, with the first words after 16.9 seconds.
+  it is a weak backup: 20 of 28 good (every fifth question), with the first words after 17.1 seconds.
 - **Sonnet costs 17 times as much as Haiku.** For that 9 questions are won and 1 is lost, p = 0.02 (exact sign test,
   one run each).
-- **The customer waits 4.3 seconds** for the first text (median of 18 answers, slowest 6.5), with the search on a
-  laptop included: `experiments/over_http.py`, 2026-12-28. The table above is the model alone.
+- **The customer waits 4.3 seconds** for the first text (20 questions one by one, median of the 18 that got an
+  answer, slowest 6.5), with the search on a laptop included: `experiments/over_http.py`, 2026-12-28. The table above
+  is the model alone.
 
 ### The search
 
@@ -84,11 +90,11 @@ because both are turned into the dictionary form. The passage stays first after 
 ## In it today
 
 - **Answers over SSE that stop when they should.** Every step has a deadline; a customer who leaves stops the model;
-  a model that fails three times in a row is left alone for 30 seconds; terms that contradict themselves are not
-  quoted, and the assistant offers a consultant. Every answer leaves a trace in Langfuse with the passages, the raw
-  reply, the price and the exact quote.
+  a model that fails three times in a row is left alone for 30 seconds. A sentence marked by hand as contradicted
+  elsewhere in the same terms is not quoted: the assistant offers a consultant. With Langfuse keys every question
+  leaves a trace: the passages, the raw reply, the quote, and the price of each reply that was read to its end.
 - **A search measured before it is built into a service.** Six public documents, each refused if its
-  hash changed; 122 questions with the exact quote that answers them, and 15 that nothing answers, for M6;
+  hash changed; 122 questions with the exact quote that answers them, and 15 that nothing answers;
   `make compare` and `make compare-search` score every variant on the 122 ([measurements](#measurements)).
 - **Tables a search can use.** Each row is one line with its column names, placed under the sentence that
   announces it. With `bge-m3` cut by heading, all six questions about tables have their answer in the
@@ -144,10 +150,10 @@ code goes.
 
 | Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps | 321 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps | 328 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 296 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by two lists joined in Qdrant, never outside the insurer's documents; the four searches that are compared; the search of the service, with its models off the event loop; a new index replaces the old one only when it is whole | 20 |
-| Corpus | on the real documents, locally: every quote on its page and whole in a chunk that knows the page, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the sentences marked as contradicted, the real Polish model | 32 |
+| Corpus | on the real documents, locally: every quote on its page and whole in a chunk that knows the page, every citation one piece of its document, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the sentences marked as contradicted, the real Polish model | 33 |
 
 Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`;
 `make docs-check` fails when a number here differs from that count.
@@ -203,13 +209,16 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 |---|---|---|
 | Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (96 and 92 of 122), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | a reranker: from 96 to 107 of 122; BM25 beside it: a tie, with or without lemmatisation (108 and 106), table below |
-| Does the hand-off summary spare the consultant a question back to the customer? | M5 | not measured yet |
-| How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 134 of 137; first words after 2.5 s; 12.30 USD per 1000 questions, table below |
+| Does the hand-off summary spare the consultant a question back to the customer? | M6 | not measured yet |
+| How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 134 of 137; the model's first words after 2.6 s; 12.31 USD per 1000 questions, table below |
 | Do the words of the answer say what its quote says? | M6 | not measured yet |
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
 
 ### Answers (M4)
+
+More is better in "good" and "right quote", less in the other columns. The seconds are of the model alone, without the
+search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth question.
 
 <!-- make compare-answers: start -->
 
@@ -217,12 +226,16 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 
 | Model | good | right quote | answered without a basis | first words, s (median, p95) | whole answer, s (median, p95) | USD per 1000 questions |
 |---|---|---|---|---|---|---|
-| Claude Haiku 5.5 | 126 of 137 | 104 of 108 | 7 of 29 | 3.4, 5.9 | 3.4, 5.9 | 0.72 |
-| Claude Sonnet 5.6 | 134 of 137 | 108 of 108 | 3 of 29 | 2.5, 4.0 | 2.7, 4.2 | 12.30 |
-| Bielik 7B, on a laptop | 19 of 28 | 13 of 22 | 0 of 6 | 16.9, 21.2 | 23.7, 31.1 | 0.00 |
+| Claude Haiku 5.5 | 126 of 137 | 104 of 108 | 7 of 29 | 3.4, 6.1 | 3.4, 6.1 | 0.72 |
+| Claude Sonnet 5.6 | 134 of 137 | 108 of 108 | 3 of 29 | 2.6, 4.5 | 2.7, 4.6 | 12.31 |
+| Bielik 7B, on a laptop | 20 of 28 | 14 of 22 | 0 of 6 | 17.1, 23.5 | 24.0, 31.3 | 0.00 |
 
-- Sonnet instead of Haiku: 9 questions gained, 1 lost, p = 0.021
-- "Pan" or "Pani" in the Polish answers: Haiku 0 of 99, Sonnet 0 of 96, Bielik 0 of 18
+- Claude Haiku 5.5: of 122 questions that the terms answer, 104 answered from the right sentence, 10 not found, 8 answered from another; of 15 that they do not answer, 14 not found
+- Claude Sonnet 5.6: of 122 questions that the terms answer, 108 answered from the right sentence, 11 not found, 3 answered from another; of 15 that they do not answer, 15 not found
+- Bielik 7B, on a laptop: of 25 questions that the terms answer, 14 answered from the right sentence, 7 not found, 4 answered from another; of 3 that they do not answer, 3 not found
+- Claude Sonnet 5.6 instead of Claude Haiku 5.5: 9 questions gained, 1 lost, p = 0.021
+- "Pan" or "Pani" in the Polish answers: Claude Haiku 5.5 0 of 99, Claude Sonnet 5.6 0 of 96, Bielik 7B, on a laptop 0 of 18
+- a sentence over 30 words in the answers: Claude Haiku 5.5 11 of 113, Claude Sonnet 5.6 16 of 111, Bielik 7B, on a laptop 6 of 18
 
 <!-- make compare-answers: end -->
 
@@ -321,11 +334,16 @@ Needs [uv](https://docs.astral.sh/uv/), `make` and Docker.
 ```sh
 make install          # Python env, dev tools, git hooks
 make up               # Qdrant, Redis, Postgres (healthy before it returns)
-make dev              # the API on :8000
+make corpus           # download the six documents and convert them with Docling
+make index            # the index of the service; the first run downloads two models, about 6.4 GB
+make dev              # the API on :8000; answers need ANTHROPIC_API_KEY in .env
 curl localhost:8000/health/ready
 curl -N localhost:8000/answers -H 'content-type: application/json' \
-  -d '{"question": "Ile mam dni na zgłoszenie szkody?", "insurer": "PZU"}'   # after `make index`
+  -d '{"question": "Ile mam dni na zgłoszenie szkody?", "insurer": "PZU"}'
 ```
+
+The backup model is optional and runs in [Ollama](https://ollama.com):
+`ollama pull SpeakLeash/bielik-minitron-7B-v3.0-instruct:Q4_K_M` (4.5 GB).
 
 ```sh
 make ci                 # everything a commit must pass
@@ -333,14 +351,14 @@ make test-integration   # against the running services
 ```
 
 ```sh
-make corpus             # download the six documents and convert them with Docling
 make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
 make compare-search     # score 4 searches, each without a reranker and with two (25 minutes on an M3 Pro)
 make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
                         # Polish spaCy model, 27 MB, GPL-3.0 (see License)
 ```
 
-Copy `.env.example` to `.env` for API keys; it says which milestone needs which key.
+Copy `.env.example` to `.env` for API keys; it says which milestone needs which key. With Langfuse keys the questions go
+to Langfuse Cloud as they were written: personal data is not masked before M7, so ask only test questions.
 
 ## Where to read next
 

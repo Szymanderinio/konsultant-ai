@@ -27,7 +27,7 @@ What makes it worth showing:
   their URLs and a download script. Customer data in tests is synthetic, with valid checksums.
 - **Costs:** GPU time, Batch API runs and evaluations over ~1 USD start after the user approved a
   written estimate (`CLAUDE.md`, rule 7). Budgets: GPU at most 20 USD (prepaid credit), Claude API
-  at most 80 PLN.
+  at most 200 USD (raised by the owner on 2026-12-28; the kept answers of M4 cost 14.57 USD).
 - **Models:** each model id below was checked on Hugging Face on 2026-12-21 (exists; gate; license).
   A gated model is noted; a non-commercial or copyleft license is noted where it constrains use.
 
@@ -110,13 +110,13 @@ Search code for M4 to use and a comparison of its variants; the service does not
 - `make test-corpus`: a chunk knows the page of every place in its text, and the quotes of all 122 answerable
   questions get the page that the golden set names.
 - The model that writes the answer reads the `variant` of each chunk (decision 0010). A question that needs a
-  sentence marked as `disputed` in `data/sources.toml` goes to a person: the terms contradict themselves, as on
+  sentence marked as `disputed` in `data/sources.toml` gets no answer but the offer of a consultant: the terms contradict themselves, as on
   the hired car after an accident in Allianz assistance "Plus" (decision 0012).
 - An async endpoint streams tokens over SSE; every model call sits under `asyncio.timeout`;
   a client disconnect cancels the work, except a model already running in a thread: its result is dropped.
 - The customer reads short, full sentences in plain language, in the second person ("zgłoś", not "klient
-  zgłasza"), never a pasted clause. The document and the page are shown under the answer; the exact quote
-  is stored with it, so a person or a test can check it.
+  zgłasza"), never a pasted clause. The document, the page and the exact quote are shown under the
+  answer, so the customer or a test can check it.
 - Without a quote from the retrieved text there is no answer: the assistant says that it does not find one in the
   terms and asks whether to connect the customer with a consultant. It never turns silence of the terms into "not covered".
 - LiteLLM (version pinned with hashes) calls Claude and a local Bielik through Ollama. Our own loop changes the

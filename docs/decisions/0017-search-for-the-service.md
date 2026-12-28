@@ -26,7 +26,8 @@ Read on 2026-12-28, each on its own data and with its own measure:
   customer data, NDCG@3 from 0 to 100, more is better: vectors 43.8, hybrid 48.4, hybrid and a reranker 60.1.
   On queries of a few keywords: 11.7, 61.0 and 66.9.
 - [Anthropic](https://www.anthropic.com/engineering/contextual-retrieval), answers missing from the first 20,
-  less is better: embeddings 3.7%, with BM25 2.9%, and a reranker 1.9%.
+  less is better: embeddings 5.7%; embeddings of chunks with a sentence of context 3.7%, with BM25 2.9%, and a
+  reranker 1.9%.
 - [PIRB](https://arxiv.org/abs/2402.13350), 41 Polish tasks, NDCG@10, more is better: e5-large 57.4, with BM25
   58.5. The gain is mainly on names and special terms.
 
