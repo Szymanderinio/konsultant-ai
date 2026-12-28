@@ -76,7 +76,9 @@ questions gained than lost, with p < 0.05 in the exact sign test on the 123.
    least 1 second sooner at the median, and Sonnet is not better than it with p < 0.05.
    Neither went in: *reasoned* has 121 (6 gained, 13 lost), *checked* 92 (3 gained, 39 lost). What is left to try
    is Sonnet with numbers, written down before it was asked: every fifth question (28) for the time, against the
-   copied quotes of Sonnet on the same questions. All 137 cost about 2 USD, so that is for the owner to say.
+   copied quotes of Sonnet on the same questions. The first words came after 2.5 seconds instead of 5.0, with no
+   question gained or lost, so the other 109 are asked too. Numbers go in for Sonnet when over all 137 they lose no
+   more than they gain against its copied quotes, and the first words come at least 1 second sooner at the median.
 2. **When.** No text before its quotes are checked, whatever the time. Then the answer is streamed if that saves the
    customer at least 1 second at the median, with Claude or with Bielik; otherwise it is sent whole, because a
    whole answer cannot break off in the middle. One second is
