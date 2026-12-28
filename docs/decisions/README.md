@@ -23,4 +23,4 @@ misses one of the template's sections or this index.
 | [0014 Qdrant through qdrant-client, BM25 from its text index](0014-qdrant-client-and-bm25.md) | Accepted |
 | [0015 The reranker reads the variant in front of the text](0015-variant-for-the-reranker.md) | Accepted |
 | [0016 Token weights of bge-m3: its own layer on top of sentence-transformers](0016-token-weights-from-bge-m3.md) | Accepted |
-| [0017 Which search the service uses](0017-search-for-the-service.md) | Proposed |
+| [0017 Which search the service uses](0017-search-for-the-service.md) | Accepted |

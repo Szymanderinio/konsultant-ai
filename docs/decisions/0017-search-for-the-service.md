@@ -2,8 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-28). The rule below is written before the run of `make compare-search`; the owner has to
-accept it before that run.
+Accepted (2026-12-28): the rule, before the run of `make compare-search`. The result goes below the rule.
 
 ## Context
 
@@ -20,6 +19,18 @@ Known before the run, from throwaway scripts:
   (2026-12-27, chunks before the chapter titles).
 - The golden set has no such question, and customers hardly ever ask one (docs/status.md, open items).
 
+Read on 2026-12-28, each on its own data and with its own measure:
+
+- [Microsoft](https://techcommunity.microsoft.com/blog/azure-ai-foundry-blog/azure-ai-search-outperforming-vector-search-with-hybrid-retrieval-and-reranking/3929167),
+  customer data, NDCG@3 from 0 to 100, more is better: vectors 43.8, hybrid 48.4, hybrid and a reranker 60.1.
+  On queries of a few keywords: 11.7, 61.0 and 66.9.
+- [Anthropic](https://www.anthropic.com/engineering/contextual-retrieval), answers missing from the first 20,
+  less is better: embeddings 3.7%, with BM25 2.9%, and a reranker 1.9%.
+- [PIRB](https://arxiv.org/abs/2402.13350), 41 Polish tasks, NDCG@10, more is better: e5-large 57.4, with BM25
+  58.5. The gain is mainly on names and special terms.
+
+The shortest question of the golden set has 7 words, so queries of a few keywords are not in it either.
+
 ## Decision
 
 What decides is the number of answers in the first 5, since the answering model reads five chunks. "Better"
@@ -32,6 +43,9 @@ means more questions gained than lost, with p < 0.05 in the exact sign test.
    Otherwise the code of the token weights is removed.
 4. The time does not decide: this machine is not the one the service will run on. The table shows it, and M9
    measures the reranker on a GPU.
+
+5. After this run about 30 queries of a few keywords are written and measured, and reported apart. They do not
+   change the choice by themselves: if they disagree with it, the owner decides with both numbers.
 
 If the reranker does not pass the first point, the other steps say nothing about the service, and a new
 comparison is written down first.

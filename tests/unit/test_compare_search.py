@@ -1,17 +1,23 @@
 """The comparison on two questions: the searches, the rerankers and the clock are made by hand."""
 
+import json
 from collections.abc import Awaitable, Callable, Iterator
+from pathlib import Path
+from typing import cast
 
 import pytest
 
 from konsultant_ai.corpus.sources import Source
 from konsultant_ai.evaluation import compare_search as module
+from konsultant_ai.evaluation.compare import score
 from konsultant_ai.evaluation.compare_search import (
     COLUMNS,
     NO_RERANKER,
+    Result,
     Row,
     Step,
     compare,
+    main,
     p95,
     step_line,
     table_row,
@@ -118,7 +124,7 @@ async def test_a_table_row_has_the_statute_apart_and_the_slowest_five_in_a_hundr
     results = await compare([THEFT, STATUTE], SOURCES, searches, {})
     row = Row("one", NO_RERANKER)
     timed = [
-        module.Result(result.score, seconds)
+        Result(result.score, seconds)
         for result, seconds in zip(results[row], (0.5, 1.25), strict=True)
     ]
     cells = "1.00 (2 of 2) | 0.50 | 1 of 1 | 1 of 1 | 2 of 2 | 1.25"
@@ -154,3 +160,28 @@ def test_every_step_compares_rows_that_the_table_has() -> None:
     }
     assert {row for step in module.STEPS for row in (step.simpler, step.other)} <= rows
     assert all(step.simpler != step.other for step in module.STEPS)
+
+
+def test_only_the_whole_run_writes_the_readme_and_the_place_of_every_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    async def fake_measure(_first: int | None) -> dict[Row, list[Result]]:
+        rows = {row for step in module.STEPS for row in (step.simpler, step.other)}
+        return {row: [Result(score(THEFT, [WRONG[0], RIGHT]), 1.5)] for row in rows}
+
+    readme, places = tmp_path / "README.md", tmp_path / "places.json"
+    before = f"{module.START}\n\nold\n\n{module.END}\n"
+    readme.write_text(before)
+    monkeypatch.setattr(module, "README", readme)
+    monkeypatch.setattr(module, "BY_QUESTION", places)
+    monkeypatch.setattr(module, "measure", fake_measure)
+
+    assert main(["--first", "5"]) == 0
+    assert (readme.read_text(), places.exists()) == (before, False)
+    capsys.readouterr()
+
+    assert main([]) == 0
+    table = capsys.readouterr().out.strip()
+    assert readme.read_text() == f"{module.START}\n\n{table}\n\n{module.END}\n"
+    saved = cast(dict[str, dict[str, list[float]]], json.loads(places.read_text()))
+    assert saved["by meaning | none"] == {"q001": [0.5, 1.5]}

@@ -12,6 +12,7 @@ The first run downloads the models (several GB). The times are of the machine it
 
 import argparse
 import asyncio
+import json
 import sys
 import uuid
 from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
@@ -26,6 +27,7 @@ from qdrant_client import AsyncQdrantClient
 from qdrant_client.models import Prefetch
 
 from konsultant_ai.config import Settings
+from konsultant_ai.corpus.build import ROOT
 from konsultant_ai.corpus.sources import Source
 from konsultant_ai.evaluation.compare import README, Score, load_benchmark, put_table, score
 from konsultant_ai.evaluation.golden import GoldenItem, search_scope
@@ -51,6 +53,7 @@ from konsultant_ai.retrieval.models import (
 from konsultant_ai.retrieval.rerank import BGE, QWEN3, Points, reranker, top
 
 START, END = "<!-- make compare-search: start -->", "<!-- make compare-search: end -->"
+BY_QUESTION = ROOT / "data" / "cache" / "compare-search.json"
 LIST = 50  # chunks from each list before they are joined
 FOUND = 20  # chunks that a search returns and a reranker reads
 WARM_UP = 2  # questions before the clock starts: the first calls of a model are slower
@@ -254,8 +257,7 @@ def step_line(step: Step, results: dict[Row, list[Result]]) -> str:
     return f"- {step.name}: {gained} questions gained, {lost} lost, p = {p:.3f}"
 
 
-async def run(first: int | None) -> str:
-    """The text for the README: the table and the steps."""
+async def measure(first: int | None) -> dict[Row, list[Result]]:
     benchmark = load_benchmark()
     items = [item for item in benchmark.items if item.kind == "answerable"][:first]
     chunks = chunks_to_index(benchmark.documents, token_counter())
@@ -265,9 +267,13 @@ async def run(first: int | None) -> str:
         encode, lemmatize = encoder_with_token_weights(), lemmatizer()
         async with qdrant_searches(client, chunks, encode, lemmatize) as searches:
             await compare(items[:WARM_UP], benchmark.sources, searches, rerankers)
-            results = await compare(items, benchmark.sources, searches, rerankers)
+            return await compare(items, benchmark.sources, searches, rerankers)
     finally:
         await client.close()
+
+
+def report(results: dict[Row, list[Result]]) -> str:
+    """The text for the README: the table and the steps."""
     return "\n".join(
         [
             f"`make compare-search`, {date.today().isoformat()}:",
@@ -282,13 +288,26 @@ async def run(first: int | None) -> str:
     )
 
 
+def by_question(results: dict[Row, list[Result]]) -> str:
+    """For every row and question: 1 / place of the answer in the first 5, and the seconds."""
+    places = {
+        f"{row.search} | {row.reranker}": {
+            r.score.item.id: [r.score.reciprocal_rank, r.seconds] for r in of_row
+        }
+        for row, of_row in results.items()
+    }
+    return json.dumps(places, ensure_ascii=False)
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Compare the ways to search.")
     parser.add_argument("--first", type=int, help="only this many questions, and only print")
     first = cast(int | None, parser.parse_args(argv).first)
-    table = asyncio.run(run(first))
+    results = asyncio.run(measure(first))
+    table = report(results)
     print(table)
     if first is None:
+        BY_QUESTION.write_text(by_question(results), encoding="utf-8")
         readme = README.read_text(encoding="utf-8")
         README.write_text(put_table(readme, table, START, END), encoding="utf-8")
     return 0
