@@ -50,5 +50,5 @@ were completed.
   q002 (the policy does not renew if the premium is unpaid, statute p. 12), q040 (a local tow is
   refunded on a motorway, PZU p. 16), q092 (the hourly rate, Allianz AC p. 9), q094 (twice in the policy
   period, Generali p. 9), q095 and q096 (the conditions and what is not paid, Generali p. 11).
-- A hit means the quote was found, not that the chunk says whom it is for: only 3 of the 35 chunks of
-  Allianz assistance § 10–12 name their variant (q048).
+- Only 6 of the 26 questions about UNIQA and PZU name a variant (decision
+  [0015](../docs/decisions/0015-variant-for-the-reranker.md)).
