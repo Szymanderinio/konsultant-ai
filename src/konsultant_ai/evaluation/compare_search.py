@@ -6,6 +6,7 @@ bge-m3, the best row of `make compare`.
 
     make compare-search            # the README table
     make compare-search FIRST=5    # five questions, print only
+    make compare-search SHORT=1    # the queries of a few keywords, print only
 
 The first run downloads the models (several GB). The times are of the machine it runs on.
 """
@@ -54,6 +55,7 @@ from konsultant_ai.retrieval.rerank import BGE, QWEN3, Points, reranker, top
 
 START, END = "<!-- make compare-search: start -->", "<!-- make compare-search: end -->"
 BY_QUESTION = ROOT / "data" / "cache" / "compare-search.json"
+SHORT_QUERIES = ROOT / "eval" / "short-queries.jsonl"
 LIST = 50  # chunks from each list before they are joined
 FOUND = 20  # chunks that a search returns and a reranker reads
 WARM_UP = 2  # questions before the clock starts: the first calls of a model are slower
@@ -257,9 +259,19 @@ def step_line(step: Step, results: dict[Row, list[Result]]) -> str:
     return f"- {step.name}: {gained} questions gained, {lost} lost, p = {p:.3f}"
 
 
-async def measure(first: int | None) -> dict[Row, list[Result]]:
+def of_a_few_words(items: list[GoldenItem], lines: str) -> list[GoldenItem]:
+    """The questions that have a short query, each asked with it; the right answer stays."""
+    by_id = {item.id: item for item in items}
+    queries = [cast(dict[str, str], json.loads(line)) for line in lines.splitlines()]
+    return [by_id[q["id"]].model_copy(update={"question": q["phrase"]}) for q in queries]
+
+
+async def measure(first: int | None, short: bool) -> dict[Row, list[Result]]:
     benchmark = load_benchmark()
-    items = [item for item in benchmark.items if item.kind == "answerable"][:first]
+    items = [item for item in benchmark.items if item.kind == "answerable"]
+    if short:
+        items = of_a_few_words(items, SHORT_QUERIES.read_text(encoding="utf-8"))
+    items = items[:first]
     chunks = chunks_to_index(benchmark.documents, token_counter())
     rerankers = {name: reranker(model) for name, model in RERANKERS.items()}
     client = AsyncQdrantClient(url=Settings().qdrant_url, timeout=QDRANT_TIMEOUT_S)
@@ -302,11 +314,13 @@ def by_question(results: dict[Row, list[Result]]) -> str:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Compare the ways to search.")
     parser.add_argument("--first", type=int, help="only this many questions, and only print")
-    first = cast(int | None, parser.parse_args(argv).first)
-    results = asyncio.run(measure(first))
+    parser.add_argument("--short", action="store_true", help="the short queries, and only print")
+    args = parser.parse_args(argv)
+    first, short = cast(int | None, args.first), cast(bool, args.short)
+    results = asyncio.run(measure(first, short))
     table = report(results)
     print(table)
-    if first is None:
+    if first is None and not short:
         BY_QUESTION.write_text(by_question(results), encoding="utf-8")
         readme = README.read_text(encoding="utf-8")
         README.write_text(put_table(readme, table, START, END), encoding="utf-8")

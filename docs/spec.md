@@ -102,9 +102,9 @@ Search code for M4 to use and a comparison of its variants; the service does not
 
 - An async endpoint streams tokens over SSE; every model call sits under `asyncio.timeout`;
   a client disconnect cancels the work.
-- The customer reads short, full sentences in plain language, never a pasted clause. The document and
-  the page are shown under the answer; the exact quote is stored with it, so a person or a test can
-  check it.
+- The customer reads short, full sentences in plain language, in the second person ("zgłoś", not "klient
+  zgłasza"), never a pasted clause. The document and the page are shown under the answer; the exact quote
+  is stored with it, so a person or a test can check it.
 - Without a quote from the retrieved text there is no answer: it hands off.
 - LiteLLM (version pinned with hashes) routes Claude and a local Bielik through Ollama; Langfuse traces.
 - Output: time to first token, p95, cost per question.

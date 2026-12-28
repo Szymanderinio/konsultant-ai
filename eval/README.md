@@ -62,10 +62,26 @@ Two of the 43 are not in the set, because their quote does not say what it is ab
 replacement car after a breakdown, Komfort Extra) and p23 (the cost of a lawyer in a speeding case). The
 quote is one point of a long list, and the whole list does not fit in one chunk of every chunker.
 
+## 30 short queries (2026-12-28)
+
+The shortest question of the set has 7 words. [`short-queries.jsonl`](short-queries.jsonl) asks 30 of the
+same questions the way people type into a search box ("zgubiony kluczyk co zrobić"); the quote that answers
+stays. They are not part of the 137, and `make compare-search SHORT=1` measures them apart (decision
+[0017](../docs/decisions/0017-search-for-the-service.md)).
+
+- Which questions: every third of the 107 Polish ones with an answer, so nobody picked them. That is 36.
+- Who wrote them: an agent that saw only the questions, neither the documents nor the purpose. A phrase
+  copied from the terms would help the search by words.
+- What fell out: another agent dropped 5 phrases that ask about something else once shortened (q056, q062,
+  q091, q118, q130) and doubted q094. The table of the document has two limits for that phrase, so it is out.
+- The list was closed before the first search with it.
+
 ## Limits
 
-- The reviews were done by agents. The owner decided the insurer rule; no person has read all 137
-  items against the documents yet.
+- The reviews were done by agents. The owner decided the insurer rule and read 10 items with their quotes on
+  2026-12-28: every second one about tables (q091, q093, q095) and every sixth about variants (q097 to q133).
+  The one remark: an answer should speak to the customer, so three answers (q092, q094, q095) changed their
+  wording. No person has read the other 127 against the documents.
 - The questions are not spread evenly: 34 of the 122 with an answer are about PZU, 33 UNIQA, 25 Allianz,
   15 Generali and 15 the statute.
 - 7 of the 41 quotes about variants are word for word under another variant too. The chunks of the index know

@@ -18,6 +18,7 @@ from konsultant_ai.evaluation.compare_search import (
     Step,
     compare,
     main,
+    of_a_few_words,
     p95,
     step_line,
     table_row,
@@ -165,7 +166,7 @@ def test_every_step_compares_rows_that_the_table_has() -> None:
 def test_only_the_whole_run_writes_the_readme_and_the_place_of_every_answer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    async def fake_measure(_first: int | None) -> dict[Row, list[Result]]:
+    async def fake_measure(_first: int | None, _short: bool) -> dict[Row, list[Result]]:
         rows = {row for step in module.STEPS for row in (step.simpler, step.other)}
         return {row: [Result(score(THEFT, [WRONG[0], RIGHT]), 1.5)] for row in rows}
 
@@ -176,7 +177,7 @@ def test_only_the_whole_run_writes_the_readme_and_the_place_of_every_answer(
     monkeypatch.setattr(module, "BY_QUESTION", places)
     monkeypatch.setattr(module, "measure", fake_measure)
 
-    assert main(["--first", "5"]) == 0
+    assert main(["--first", "5"]) == main(["--short"]) == 0
     assert (readme.read_text(), places.exists()) == (before, False)
     capsys.readouterr()
 
@@ -185,3 +186,14 @@ def test_only_the_whole_run_writes_the_readme_and_the_place_of_every_answer(
     assert readme.read_text() == f"{module.START}\n\n{table}\n\n{module.END}\n"
     saved = cast(dict[str, dict[str, list[float]]], json.loads(places.read_text()))
     assert saved["by meaning | none"] == {"q001": [0.5, 1.5]}
+
+
+def test_a_short_query_replaces_the_question_and_keeps_its_answer() -> None:
+    lines = '{"id": "q002", "phrase": "termin umowy"}\n'
+    [item] = of_a_few_words([THEFT, STATUTE], lines)
+    assert item == STATUTE.model_copy(update={"question": "termin umowy"})
+
+
+def test_a_short_query_for_an_unknown_question_is_an_error() -> None:
+    with pytest.raises(KeyError):
+        of_a_few_words([THEFT], '{"id": "q999", "phrase": "termin umowy"}\n')
