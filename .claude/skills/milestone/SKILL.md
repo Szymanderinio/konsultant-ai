@@ -28,7 +28,8 @@ allowed-tools: Read, Glob, Grep, Edit, Write, Bash
    with explicit paths.
 7. When a criterion passes, update its row in `docs/status.md` with the evidence (command, date,
    commit). A measured number goes to its results table with the command, the date and the model id.
-
+   After a change of the chunks, the questions or a model, every number from before it is measured again
+   or marked as old where it is quoted (`rg` for it).
 8. All criteria pass: run the `audit` skill with an agent that did not write the code, link its report
    in the milestone's row of `docs/status.md`, and update the Status block of the README (`make ci`
    fails without both). Then the pull request (`docs/contributing.md`, step 5).
