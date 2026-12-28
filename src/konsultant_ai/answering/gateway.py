@@ -1,12 +1,12 @@
 """The door to the answering models: one call through LiteLLM, whoever the provider is."""
 
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Literal, cast
 
 import litellm
-from pydantic import SecretStr
+from pydantic import BaseModel, SecretStr
 
 from konsultant_ai.answering.prompt import Message
 from konsultant_ai.answering.reply import Reply
@@ -24,6 +24,16 @@ litellm.register_model(
 class AnswerModel:
     name: str  # as LiteLLM writes it: provider/model
     effort: Literal["low", "medium"] | None = None
+    api_base: str | None = None
+    context: int | None = None  # tokens; Ollama cuts a longer prompt without a word
+
+
+HAIKU = AnswerModel("anthropic/claude-haiku-5-5", "low")
+BIELIK = AnswerModel(
+    "ollama_chat/SpeakLeash/bielik-minitron-7B-v3.0-instruct:Q4_K_M",
+    api_base="http://127.0.0.1:11434",
+    context=16_384,
+)
 
 
 @dataclass(slots=True)
@@ -35,17 +45,23 @@ class Call:
 
 
 async def reply_pieces(
-    model: AnswerModel, messages: Sequence[Message], key: SecretStr | None, call: Call
+    model: AnswerModel,
+    messages: Sequence[Message],
+    key: SecretStr | None,
+    call: Call,
+    shape: type[BaseModel] = Reply,
 ) -> AsyncGenerator[str]:
-    """The reply as the model writes it: JSON in the shape of `Reply`. The caller sets the deadline
-    and closes the generator, which closes the connection."""
-    schema = {"name": "reply", "schema": Reply.model_json_schema(), "strict": True}
+    """The reply as the model writes it: JSON in the given shape. The caller sets the deadline and
+    closes the generator, which closes the connection."""
+    schema = {"name": "reply", "schema": shape.model_json_schema(), "strict": True}
     response = await litellm.acompletion(
         model=model.name,
         messages=list(messages),
         response_format={"type": "json_schema", "json_schema": schema},
         reasoning_effort=model.effort,
         max_tokens=MAX_TOKENS,
+        api_base=model.api_base,
+        num_ctx=model.context,
         api_key=key.get_secret_value() if key else None,
         stream=True,
         stream_options={"include_usage": True},
@@ -58,3 +74,9 @@ async def reply_pieces(
                     yield choice.delta.content
             usage = cast(object, getattr(chunk, "usage", None))
             call.usd = cast(float | None, getattr(usage, "cost", None)) or call.usd
+
+
+def writer(
+    model: AnswerModel, key: SecretStr | None
+) -> Callable[[Sequence[Message]], AsyncGenerator[str]]:
+    return lambda messages: reply_pieces(model, messages, key, Call())
