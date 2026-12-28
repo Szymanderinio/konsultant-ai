@@ -82,6 +82,8 @@ class CheckedReply:
             reply = Reply.model_validate(read)
         except ValidationError as error:
             raise NoAnswerError("broken") from error
+        if not reply.sentences and not reply.answer.strip():
+            return ""  # read to the end: the provider counts the tokens in the last piece
         if not self.citations:
             self.citations = self._check(reply.sentences)
         new = reply.answer[len(self.answer) :]
@@ -91,9 +93,11 @@ class CheckedReply:
     def end(self) -> None:
         """The stream is over: a reply that was cut off is not an answer."""
         try:
-            _ = Reply.model_validate_json(self.raw)
+            reply = Reply.model_validate_json(self.raw)
         except ValidationError as error:
             raise NoAnswerError("broken") from error
+        if not reply.sentences:
+            raise NoAnswerError("not_in_terms")
         if not self.answer.strip():
             raise NoAnswerError("broken")
 

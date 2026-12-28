@@ -14,7 +14,7 @@ down:  ## stop the services (data volumes stay)
 	docker compose down
 
 dev: up lemma-model  ## the API on :8000 (needs `make index` once)
-	uv run --group embeddings --group lemmas uvicorn konsultant_ai.api.app:create_app --factory --reload --port 8000
+	uv run --group embeddings --group lemmas uvicorn konsultant_ai.api.app:create_app --factory --reload --reload-dir src --port 8000
 
 format:  ## apply ruff formatting and safe fixes
 	uv run ruff format .

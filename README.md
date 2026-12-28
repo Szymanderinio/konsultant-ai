@@ -33,7 +33,9 @@ does not find one. More is better in the second column, less in the next two.
 - **When Claude does not answer,** a local Polish model does, as long as the customer has seen nothing. On a laptop
   it is a weak backup: 19 of 28 good, with the first words after 16.9 seconds.
 - **Sonnet costs 17 times as much as Haiku.** For that 9 questions are won and 1 is lost, p = 0.02 (exact sign test,
-  one run each). The times leave out the search, which is measured below.
+  one run each).
+- **The customer waits 4.3 seconds** for the first text (median of 18 answers, slowest 6.5), with the search on a
+  laptop included: `experiments/over_http.py`, 2026-12-28. The table above is the model alone.
 
 ### The search
 
@@ -142,7 +144,7 @@ code goes.
 
 | Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps | 319 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps | 321 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 296 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by two lists joined in Qdrant, never outside the insurer's documents; the four searches that are compared; the search of the service, with its models off the event loop; a new index replaces the old one only when it is whole | 20 |
 | Corpus | on the real documents, locally: every quote on its page and whole in a chunk that knows the page, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the sentences marked as contradicted, the real Polish model | 32 |

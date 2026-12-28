@@ -56,10 +56,10 @@ class Model:
     async def reply(self, messages: Sequence[Message], call: Call) -> AsyncGenerator[str]:
         assert messages[-1]["content"].endswith("<question>Ile mam dni?</question>")
         self.asked += 1
-        call.usd, call.tokens_in, call.tokens_out = 0.5, 100, 7
         try:
             for piece in self.pieces:
                 yield piece
+            call.usd, call.tokens_in, call.tokens_out = 0.5, 100, 7  # the last thing in a stream
             if self.hangs:
                 await asyncio.Event().wait()
             if self.fails:
@@ -160,6 +160,16 @@ async def test_a_model_that_finds_no_answer_has_not_failed() -> None:
             NoAnswer("not_in_terms")
         ]
     assert honest.asked == FAILURES + 1
+
+
+async def test_the_price_of_an_answer_that_is_not_there_is_in_the_trace() -> None:
+    traces = Traces()
+    honest = Model(['{"sentences":[],', '"answer":""}'])
+    answerer = Answerer(Search(), [honest], [STATUTE], traces.client)
+    given = [event async for event in answerer.answer("Ile mam dni?", "PZU")]
+    assert given == [NoAnswer("not_in_terms")]
+    reply = traces.steps()["reply"]
+    assert reply["langfuse.observation.usage_details"] == '{"input": 100, "output": 7}'
 
 
 async def test_terms_that_contradict_themselves_are_not_quoted_to_the_customer() -> None:

@@ -75,6 +75,16 @@ def test_no_sentences_mean_that_the_terms_do_not_say() -> None:
     assert stopped.value.reason == "not_in_terms"
 
 
+def test_an_empty_reply_is_read_to_its_end() -> None:
+    # The provider counts the tokens in the last piece of the stream.
+    checked = CheckedReply(PASSAGES)
+    raw = reply([], "")
+    assert pieces(checked, raw) == [""] * len(raw)
+    with pytest.raises(NoAnswerError) as stopped:
+        checked.end()
+    assert stopped.value.reason == "not_in_terms"
+
+
 @pytest.mark.parametrize(
     "raw",
     [
