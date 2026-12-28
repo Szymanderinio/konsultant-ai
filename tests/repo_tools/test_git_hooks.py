@@ -176,6 +176,24 @@ def test_verbose_commit_with_polish_text_in_the_diff_passes(repo: Path) -> None:
     assert run.returncode == 0, run.stderr
 
 
+@pytest.mark.parametrize(
+    ("code", "said"),
+    [("import os\n", "F401"), ("x = {  1:2 }\n", "ruff format"), ("x = 1\n", None)],
+)
+def test_python_that_ruff_refuses_is_not_committed(repo: Path, code: str, said: str | None) -> None:
+    # The staged text counts: the file on disk is already right in every case.
+    (repo / ".venv/bin").mkdir(parents=True)
+    (repo / ".venv/bin/ruff").symlink_to(ROOT / ".venv/bin/ruff")
+    (repo / "żółw.py").write_text(code, encoding="utf-8")
+    git(repo, "add", "żółw.py")
+    (repo / "żółw.py").write_text("y = 1\n", encoding="utf-8")
+
+    result = git(repo, "commit", "-m", "feat: x")
+
+    assert (result.returncode == 0) == (said is None), result.stderr
+    assert said is None or (said in result.stderr and "żółw.py" in result.stderr)
+
+
 def test_env_file_is_refused_end_to_end(repo: Path) -> None:
     (repo / ".env").write_text("X=1\n")
     git(repo, "add", "-f", ".env")

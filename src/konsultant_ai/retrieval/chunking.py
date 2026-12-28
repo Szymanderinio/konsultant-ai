@@ -29,9 +29,11 @@ type Chunker = Callable[[list[Block], int, int, CountTokens], list[str]]
 
 @dataclass(frozen=True, slots=True)
 class Chunk:
-    """`variant` is the variant or the insurance that a heading names for the chunk. It is kept beside
-    the text: in the searched text it pushes out the paragraph that says who can buy the variant
-    (decision 0010)."""
+    """`variant` is the variant or the insurance that a heading names for the chunk.
+
+    It is kept beside the text: in the searched text it pushes out the paragraph that says who can
+    buy the variant (decision 0010).
+    """
 
     document: str
     text: str
