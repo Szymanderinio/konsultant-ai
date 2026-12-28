@@ -1,11 +1,13 @@
 """Ranking metrics on cases small enough to compute by hand, and against scikit-learn."""
 
 import random
+from typing import cast
 
 import pytest
+from scipy.stats import binomtest  # pyright: ignore[reportMissingTypeStubs, reportUnknownVariableType] - scipy ships no types
 from sklearn.metrics import label_ranking_average_precision_score, ndcg_score, recall_score  # pyright: ignore[reportMissingTypeStubs, reportUnknownVariableType] - scikit-learn ships no types
 
-from konsultant_ai.evaluation.metrics import ndcg_at_k, recall_at_k, reciprocal_rank
+from konsultant_ai.evaluation.metrics import ndcg_at_k, recall_at_k, reciprocal_rank, sign_test
 
 FOUND = ["f12", "f31", "f07", "f02", "f19", "f60"]
 
@@ -103,3 +105,20 @@ def test_metrics_equal_scikit_learn_on_random_rankings() -> None:
 
 def test_ndcg_is_0_when_every_grade_is_0() -> None:
     assert ndcg_at_k(FOUND, {"f12": 0}, k=5) == 0.0
+
+
+# sign test: how often chance alone splits the questions that differ at least this unevenly
+
+
+def test_the_sign_test_by_hand() -> None:
+    assert sign_test(6, 0) == pytest.approx(2 / 2**6)  # all six one way, or all the other
+    assert sign_test(4, 1) == sign_test(1, 4) == pytest.approx(2 * (1 + 5) / 2**5)
+    assert sign_test(3, 3) == 1.0
+    assert sign_test(0, 0) == 1.0
+
+
+def test_the_sign_test_agrees_with_scipy() -> None:
+    for a in range(16):
+        for b in range(1, 16):
+            expected = cast(float, binomtest(a, a + b, 0.5).pvalue)
+            assert sign_test(a, b) == pytest.approx(expected)

@@ -79,7 +79,7 @@ Imports go down only; import-linter checks the layers (`docs/architecture.md`).
 
 - `make install` (uv sync + git hooks) · `make up` / `make down` (Qdrant, Redis, Postgres)
 - `make ci`: lint (ruff, format, basedpyright, import-linter), docs check, audit clock, tests
-- `make corpus` · `make lemma-model` · `make compare` (3 models x 3 chunkers, writes the README table)
+- `make corpus` · `make lemma-model` · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers)
 - `make test` (no services) · `make test-integration` (starts the services) · `make dev` (API :8000)
 
 ## Skills

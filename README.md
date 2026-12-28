@@ -125,13 +125,21 @@ What it says about the next step (M3), for `bge-m3` cut by heading: it finds 90 
 insurers' terms and only 6 of 15 in the statute, and all 122 are in the first 50 chunks, so a reranker of
 50 candidates could reach every one.
 
+### Hybrid search and reranking (M3)
+
+<!-- make compare-search: start -->
+
+Not measured yet.
+
+<!-- make compare-search: end -->
+
 ## How it is kept correct
 
 | Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, the whole comparison on three tiny documents, what the reranker reads and the order it gives, the paid drafting request | 219 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request | 227 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 285 |
-| Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words, by weighted tokens and by two lists joined in Qdrant, never outside the insurer's documents | 16 |
+| Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words, by weighted tokens and by two lists joined in Qdrant, never outside the insurer's documents; the five searches that are compared | 17 |
 | Corpus | on the real documents, locally: every quote on its page and whole in a chunk, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the real Polish model | 27 |
 
 Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`;
@@ -193,6 +201,7 @@ make test-integration   # against the running services
 ```sh
 make corpus             # download the six documents and convert them with Docling
 make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
+make compare-search     # score 5 searches, each without a reranker and with two (slow; needs a GPU)
 make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
                         # Polish spaCy model, 27 MB, GPL-3.0 (see License)
 ```

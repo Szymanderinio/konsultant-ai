@@ -20,7 +20,10 @@ WORDS = "words"
 DOCUMENT = "document"
 BATCH = 64
 # 1/2 for the first place of a list, 1/3 for the second: a high place on one list is enough.
-RRF_K = 2
+RRF = models.RrfQuery(rrf=models.Rrf(k=2))
+# Adds the scores themselves, each list first brought to the same scale.
+DBSF = models.FusionQuery(fusion=models.Fusion.DBSF)
+type Fusion = models.RrfQuery | models.FusionQuery
 
 
 async def build(
@@ -86,13 +89,17 @@ def by_tokens(weights: TokenWeights, documents: set[str], limit: int) -> models.
 
 
 async def search(
-    client: AsyncQdrantClient, collection: str, searches: list[models.Prefetch], limit: int
+    client: AsyncQdrantClient,
+    collection: str,
+    searches: list[models.Prefetch],
+    limit: int,
+    fusion: Fusion = RRF,
 ) -> list[Chunk]:
     """The best chunks of all the searches together; one search alone keeps its own order."""
     answer = await client.query_points(
         collection,
         prefetch=searches,
-        query=models.RrfQuery(rrf=models.Rrf(k=RRF_K)),
+        query=fusion,
         limit=limit,
         with_payload=True,
     )

@@ -111,13 +111,13 @@ def table_row(model: str, chunker: str, chunks: int, scores: list[Score]) -> str
     return f"| {' | '.join(cells)} |"
 
 
-def put_table(readme: str, table: str) -> str:
+def put_table(readme: str, table: str, start: str = START, end: str = END) -> str:
     """The README with the text between the two markers replaced."""
-    before, start, rest = readme.partition(START)
-    _, end, after = rest.partition(END)
-    if not (start and end):
-        raise ValueError(f"the README has no `{START}` ... `{END}`")
-    return f"{before}{START}\n\n{table}\n\n{END}{after}"
+    before, has_start, rest = readme.partition(start)
+    _, has_end, after = rest.partition(end)
+    if not (has_start and has_end):
+        raise ValueError(f"the README has no `{start}` ... `{end}`")
+    return f"{before}{start}\n\n{table}\n\n{end}{after}"
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,0 +1,298 @@
+"""Compare the ways to search on the golden set, and write the second table to the README.
+
+Every answerable question goes through five searches, one question at a time, and the first 20
+chunks of each go through two rerankers. The chunks are cut by heading and the vectors come from
+bge-m3, the best row of `make compare`.
+
+    make compare-search            # the README table
+    make compare-search FIRST=5    # five questions, print only
+
+The first run downloads the models (several GB). The times are of the machine it runs on.
+"""
+
+import argparse
+import asyncio
+import sys
+import uuid
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from datetime import date
+from math import ceil
+from time import perf_counter
+from typing import cast
+
+from qdrant_client import AsyncQdrantClient
+from qdrant_client.models import Prefetch
+
+from konsultant_ai.config import Settings
+from konsultant_ai.corpus.sources import Source
+from konsultant_ai.evaluation.compare import README, Score, load_benchmark, put_table, score
+from konsultant_ai.evaluation.golden import GoldenItem, search_scope
+from konsultant_ai.evaluation.metrics import sign_test
+from konsultant_ai.retrieval.chunking import Chunk, chunks_to_index
+from konsultant_ai.retrieval.index import (
+    DBSF,
+    RRF,
+    Fusion,
+    build,
+    by_meaning,
+    by_tokens,
+    by_words,
+    search,
+)
+from konsultant_ai.retrieval.lemmas import Lemmatize, lemmatizer, search_words
+from konsultant_ai.retrieval.models import (
+    EncodeBoth,
+    TokenWeights,
+    encoder_with_token_weights,
+    token_counter,
+)
+from konsultant_ai.retrieval.rerank import BGE, QWEN3, Points, reranker, top
+
+START, END = "<!-- make compare-search: start -->", "<!-- make compare-search: end -->"
+LIST = 50  # chunks from each list before they are joined
+FOUND = 20  # chunks that a search returns and a reranker reads
+WARM_UP = 2  # questions before the clock starts: the first calls of a model are slower
+QDRANT_TIMEOUT_S = 30
+
+MEANING = "by meaning"
+AS_WRITTEN = "+ BM25, words as written"
+LEMMAS = "+ BM25, dictionary forms"
+LEMMAS_DBSF = "+ BM25, dictionary forms, DBSF"
+TOKENS = "+ token weights"
+SEARCHES = (MEANING, AS_WRITTEN, LEMMAS, LEMMAS_DBSF, TOKENS)
+
+NO_RERANKER = "none"
+RERANKERS = {model.name.split("/")[-1]: model for model in (BGE, QWEN3)}
+RERANKER_NAMES = tuple(RERANKERS)
+BGE_NAME, QWEN3_NAME = RERANKER_NAMES
+
+type Find = Callable[[str, set[str]], Awaitable[list[Chunk]]]  # question, documents -> chunks
+# What is searched beside the meaning, from the question, its token weights and the documents.
+type _SecondList = Callable[[str, TokenWeights, set[str]], list[Prefetch]]
+
+
+@dataclass(frozen=True, slots=True)
+class Row:
+    search: str
+    reranker: str
+
+
+@dataclass(frozen=True, slots=True)
+class Result:
+    score: Score
+    seconds: float
+
+
+@dataclass(frozen=True, slots=True)
+class Step:
+    """One thing changed: what it adds to the simpler way."""
+
+    name: str
+    simpler: Row
+    other: Row
+
+
+# Written before the first run (decision 0017): a comparison picked after seeing the table proves
+# nothing.
+STEPS = (
+    Step("a reranker", Row(MEANING, NO_RERANKER), Row(MEANING, BGE_NAME)),
+    Step("BM25 beside the meaning", Row(MEANING, BGE_NAME), Row(LEMMAS, BGE_NAME)),
+    Step(
+        "dictionary forms instead of words as written",
+        Row(AS_WRITTEN, BGE_NAME),
+        Row(LEMMAS, BGE_NAME),
+    ),
+    Step("DBSF instead of RRF", Row(LEMMAS, BGE_NAME), Row(LEMMAS_DBSF, BGE_NAME)),
+    Step("token weights instead of BM25", Row(LEMMAS, BGE_NAME), Row(TOKENS, BGE_NAME)),
+    Step("Qwen3 instead of bge as the reranker", Row(MEANING, BGE_NAME), Row(MEANING, QWEN3_NAME)),
+)
+
+
+async def compare(
+    items: list[GoldenItem],
+    sources: list[Source],
+    searches: Mapping[str, Find],
+    rerankers: Mapping[str, Points],
+) -> dict[Row, list[Result]]:
+    """The score and the time of every question in every row.
+
+    The five searches find many of the same chunks, and the points of a chunk do not depend on the
+    others, so a reranker reads each chunk once. Its time is that of the first search, where every
+    chunk is new to it; the other searches give it as many chunks.
+    """
+    results: dict[Row, list[Result]] = {}
+
+    def add(row: Row, item: GoldenItem, chunks: list[Chunk], seconds: float) -> None:
+        results.setdefault(row, []).append(Result(score(item, chunks), seconds))
+
+    for number, item in enumerate(items, start=1):
+        if number % 10 == 0:
+            print(f"question {number} of {len(items)}", file=sys.stderr, flush=True)
+        scope = search_scope(item, sources)
+        found: dict[str, list[Chunk]] = {}
+        took: dict[str, float] = {}
+        for name, find in searches.items():
+            start = perf_counter()
+            found[name] = await find(item.question, scope)
+            took[name] = perf_counter() - start
+            add(Row(name, NO_RERANKER), item, found[name], took[name])
+        for model, points in rerankers.items():
+            once = _once(points)
+            reading: float | None = None
+            for name, chunks in found.items():
+                start = perf_counter()
+                ordered = top(item.question, chunks, once, FOUND)
+                seconds = perf_counter() - start
+                reading = seconds if reading is None else reading
+                add(Row(name, model), item, ordered, took[name] + reading)
+    return results
+
+
+def _once(points: Points) -> Points:
+    """The same points, asking the model only about the texts it has not read yet."""
+    known: dict[str, float] = {}
+
+    def remembered(question: str, texts: list[str]) -> list[float]:
+        new = [text for text in dict.fromkeys(texts) if text not in known]
+        if new:
+            known.update(zip(new, points(question, new), strict=True))
+        return [known[text] for text in texts]
+
+    return remembered
+
+
+@asynccontextmanager
+async def qdrant_searches(
+    client: AsyncQdrantClient, chunks: list[Chunk], encode: EncodeBoth, lemmatize: Lemmatize
+) -> AsyncGenerator[dict[str, Find]]:
+    """The five searches over the chunks, in two collections that are gone afterwards."""
+
+    def as_written(texts: list[str]) -> list[list[str]]:
+        return [text.split() for text in texts]
+
+    texts = [chunk.text for chunk in chunks]
+    encoded = encode(texts)
+    vectors, tokens = [vector for vector, _ in encoded], [weights for _, weights in encoded]
+    run = uuid.uuid4().hex
+    written, forms = f"compare-{run}-written", f"compare-{run}-forms"
+
+    def way(collection: str, second: _SecondList, fusion: Fusion = RRF) -> Find:
+        async def find(question: str, documents: set[str]) -> list[Chunk]:
+            [(vector, weights)] = encode([question])
+            lists = [by_meaning(vector, documents, LIST), *second(question, weights, documents)]
+            return await search(client, collection, lists, FOUND, fusion)
+
+        return find
+
+    def nothing(_question: str, _weights: TokenWeights, _documents: set[str]) -> list[Prefetch]:
+        return []
+
+    def words(split: Lemmatize) -> _SecondList:
+        return lambda question, _, documents: [
+            by_words(search_words([question], split)[0], documents, LIST)
+        ]
+
+    try:
+        await build(client, written, chunks, vectors, search_words(texts, as_written), tokens)
+        await build(client, forms, chunks, vectors, search_words(texts, lemmatize), tokens)
+        yield {
+            MEANING: way(forms, nothing),
+            AS_WRITTEN: way(written, words(as_written)),
+            LEMMAS: way(forms, words(lemmatize)),
+            LEMMAS_DBSF: way(forms, words(lemmatize), DBSF),
+            TOKENS: way(forms, lambda _, weights, documents: [by_tokens(weights, documents, LIST)]),
+        }
+    finally:
+        await client.delete_collection(written)
+        await client.delete_collection(forms)
+
+
+COLUMNS = [
+    "Search", "Reranker", "recall@5", "MRR@5", "OC statute", "AC, assistance",
+    f"in the first {FOUND}", "p95, s",
+]  # fmt: skip
+HEADER = (f"| {' | '.join(COLUMNS)} |", "|" + "---|" * len(COLUMNS))
+
+
+def p95(seconds: list[float]) -> float:
+    """The time that 95 of 100 questions do not pass."""
+    return sorted(seconds)[ceil(0.95 * len(seconds)) - 1]
+
+
+def table_row(row: Row, results: list[Result]) -> str:
+    """One line of the table. A question about the OC statute is one without an insurer."""
+
+    def hits(values: list[float]) -> str:
+        return f"{sum(values):.0f} of {len(values)}"
+
+    scores = [result.score for result in results]
+    recalls = [s.recall for s in scores]
+    cells = [
+        row.search,
+        row.reranker,
+        f"{sum(recalls) / len(scores):.2f} ({hits(recalls)})",
+        f"{sum(s.reciprocal_rank for s in scores) / len(scores):.2f}",
+        hits([s.recall for s in scores if s.item.insurer is None]),
+        hits([s.recall for s in scores if s.item.insurer is not None]),
+        hits([s.in_candidates for s in scores]),
+        f"{p95([result.seconds for result in results]):.2f}",
+    ]
+    return f"| {' | '.join(cells)} |"
+
+
+def step_line(step: Step, results: dict[Row, list[Result]]) -> str:
+    """The questions whose answer is in the first 5 on one side only."""
+    pairs = [
+        (simpler.score.recall, other.score.recall)
+        for simpler, other in zip(results[step.simpler], results[step.other], strict=True)
+    ]
+    gained = sum(other > simpler for simpler, other in pairs)
+    lost = sum(simpler > other for simpler, other in pairs)
+    p = sign_test(gained, lost)
+    return f"- {step.name}: {gained} questions gained, {lost} lost, p = {p:.3f}"
+
+
+async def run(first: int | None) -> str:
+    """The text for the README: the table and the steps."""
+    benchmark = load_benchmark()
+    items = [item for item in benchmark.items if item.kind == "answerable"][:first]
+    chunks = chunks_to_index(benchmark.documents, token_counter())
+    rerankers = {name: reranker(model) for name, model in RERANKERS.items()}
+    client = AsyncQdrantClient(url=Settings().qdrant_url, timeout=QDRANT_TIMEOUT_S)
+    try:
+        encode, lemmatize = encoder_with_token_weights(), lemmatizer()
+        async with qdrant_searches(client, chunks, encode, lemmatize) as searches:
+            await compare(items[:WARM_UP], benchmark.sources, searches, rerankers)
+            results = await compare(items, benchmark.sources, searches, rerankers)
+    finally:
+        await client.close()
+    return "\n".join(
+        [
+            f"`make compare-search`, {date.today().isoformat()}:",
+            "",
+            *HEADER,
+            *(table_row(row, of_row) for row, of_row in results.items()),
+            "",
+            "One thing changed at a time, answers in the first 5 (exact sign test):",
+            "",
+            *(step_line(step, results) for step in STEPS),
+        ]
+    )
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description="Compare the ways to search.")
+    parser.add_argument("--first", type=int, help="only this many questions, and only print")
+    first = cast(int | None, parser.parse_args(argv).first)
+    table = asyncio.run(run(first))
+    print(table)
+    if first is None:
+        readme = README.read_text(encoding="utf-8")
+        README.write_text(put_table(readme, table, START, END), encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

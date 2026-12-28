@@ -1,0 +1,49 @@
+# 0017 Which search the service uses
+
+## Status
+
+Proposed (2026-12-28). The rule below is written before the run of `make compare-search`; the owner has to
+accept it before that run.
+
+## Context
+
+M4 needs one search. `make compare-search` measures five searches, each without a reranker and with two, on
+the 122 answerable questions (docs/spec.md, M3). With six comparisons one of them can look good by chance, so
+what counts is decided first. The comparisons are the `STEPS` in `evaluation/compare_search.py`.
+
+Known before the run, from throwaway scripts:
+
+- Without a reranker the second list does not help: by meaning 96 in the first 5, with BM25 89, with the
+  token weights 86 (decision 0016).
+- On 320 questions that name a paragraph ("Co mówi § 13 OWU PZU Auto?") BM25 beside the meaning finds 258 in
+  the first 5 and the meaning alone 69. After bge-reranker-v2-m3, on every tenth of them: 31 and 20 of 32
+  (2026-12-27, chunks before the chapter titles).
+- The golden set has no such question, and customers hardly ever ask one (docs/status.md, open items).
+
+## Decision
+
+What decides is the number of answers in the first 5, since the answering model reads five chunks. "Better"
+means more questions gained than lost, with p < 0.05 in the exact sign test.
+
+1. bge-reranker-v2-m3 goes in if it is better than no reranker.
+2. BM25 on dictionary forms, joined with RRF, goes in unless the meaning alone is better, both with the
+   reranker. A tie is enough here, because of the paragraph questions above.
+3. Words as written, DBSF, the token weights or Qwen3-Reranker replace the choice only if they are better.
+   Otherwise the code of the token weights is removed.
+4. The time does not decide: this machine is not the one the service will run on. The table shows it, and M9
+   measures the reranker on a GPU.
+
+If the reranker does not pass the first point, the other steps say nothing about the service, and a new
+comparison is written down first.
+
+## Alternatives
+
+- BM25 only when it is better on the 122 questions: simpler search, and questions about a paragraph get worse
+  answers than we know how to give.
+- The highest number in the table wins: with 15 rows the best one is partly luck.
+- MRR instead of the first 5: says how high the answer is, which matters less to a model that reads all five.
+
+## Consequences
+
+The choice can be read from the table by anyone. A tie keeps the simpler part, except for BM25, where the reason
+is written above.

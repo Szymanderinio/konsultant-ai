@@ -87,7 +87,7 @@ Search code for M4 to use and a comparison of its variants; the service does not
   the reranking order on small cases worked out by hand; the comparison on tiny documents.
 - `make test-integration`: chunks go into Qdrant with their vectors and words, a search returns them, and
   a question about one insurer never gets a chunk of another.
-- `make compare-search` (to be written) writes a second README table for the 122 answerable questions,
+- `make compare-search` writes a second README table for the 122 answerable questions,
   bge-m3 cut by heading: dense → hybrid → + reranker, with recall@5, MRR, p95, and the OC statute apart
   from the insurers' terms.
   - Sparse: BM25 on raw text, BM25 on spaCy `pl_core_news_sm` lemmas, sparse vectors from bge-m3.
