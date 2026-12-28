@@ -26,12 +26,11 @@ passes; the row then names the commit.
   questions in [InsuranceQA](https://huggingface.co/datasets/rvpierre/insurance-qa-en), read on
   2026-12-27. The number of a list item is still not in its chunk (decision 0010); M4 needs it to cite
   a point.
-- The owner has not yet read the six questions about tables (q091–q096).
+- The owner has not yet read the questions added in M3: six about tables (q091–q096) and 41 about variants
+  (q097–q137).
 - 9 of the 56 Generali chunks about one of its four insurances do not say which one (decision 0010).
-- Open for the owner: whether the 47 questions of decision 0015 join the golden set. The set as it is could
-  not show what they showed: only 6 of its 26 questions about UNIQA and PZU name a variant.
 - Embeddings alone, hybrid search and hybrid search with a reranker are a tie in the first 5 since the
   chunks have chapter titles (decision 0014, a throwaway script). `make compare-search` has to show it,
   with the time, before M4 picks one.
-- No person has read the 96 questions against the documents (`eval/README.md`). The owner
+- No person has read the 137 questions against the documents (`eval/README.md`). The owner
   reads a sample of about 10 before publication (agreed 2026-12-26); M6 needs 30 human labels in any case.

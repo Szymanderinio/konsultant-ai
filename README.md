@@ -7,7 +7,7 @@ source under every answer, and otherwise hand the case to a human consultant wit
 summary. Every claim about quality, cost and latency will be a number from a script in this repo.
 
 > **Status:** the search is built and measured; it does not answer customers yet (M4 and M5).
-> The best of nine variants has the answer in its first 5 chunks for 66 of 81 test questions. M0–M2 are
+> The best of nine variants has the answer in its first 5 chunks for 96 of 122 test questions. M0–M2 are
 > done, M3 is under way: hybrid search works in Qdrant, a reranker and the comparison come next.
 > Progress: [`docs/status.md`](docs/status.md).
 
@@ -25,7 +25,7 @@ Both are captured from the running system by [`tools/readme_media.py`](tools/rea
 ## In it today
 
 - **Retrieval measured before it is built into a service.** Six public documents, each refused if its
-  hash changed; 81 questions with the exact quote that answers them and 15 that nothing answers;
+  hash changed; 122 questions with the exact quote that answers them and 15 that nothing answers;
   `make compare` scores every model and chunker on them ([results](#embedding-models-and-chunking-m2)).
 - **Tables a search can use.** Each row is one line with its column names, placed under the sentence that
   announces it. With `bge-m3` cut by heading, all six questions about tables have their answer in the
@@ -51,7 +51,7 @@ flowchart LR
     PDF[OWU PDFs] --> DOC[Docling] --> CH[3 chunkers] -.-> IDX[(index in Qdrant<br/>dense + sparse)]
   end
   CH --> CMP[make compare<br/>3 models x 3 chunkers]
-  GOLD[96 test questions] --> CMP
+  GOLD[137 test questions] --> CMP
   Q[customer question] -.-> G[guardrails<br/>PII · injection · safety] -.-> A[LangGraph agent]
   A -.-> R[hybrid search<br/>+ reranker] -.-> IDX
   A -.-> L[LiteLLM<br/>Claude · Bielik] -.-> ANS[answer with citation<br/>or hand-off]
@@ -83,7 +83,7 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 
 | Question | Milestone | Result |
 |---|---|---|
-| Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (66 and 59 of 81), table below |
+| Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (96 and 92 of 122), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | not measured yet |
 | Does the hand-off summary spare the consultant a question back to the customer? | M5 | not measured yet |
 | How often does it answer one of 15 questions the terms do not cover? The right answer is a hand-off. | M6 | not measured yet |
@@ -98,15 +98,15 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 
 | Model | Cut | Chunks | recall@5 | MRR@5 | nDCG@5 | Polish | English | OC statute | AC, assistance | in the first 50 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| multilingual-e5-large | by size | 507 | 0.64 (52 of 81) | 0.47 | 0.52 | 41 of 66 | 11 of 15 | 5 of 15 | 47 of 66 | 73 of 81 |
-| multilingual-e5-large | by paragraph | 515 | 0.72 (58 of 81) | 0.51 | 0.56 | 47 of 66 | 11 of 15 | 7 of 15 | 51 of 66 | 79 of 81 |
-| multilingual-e5-large | by heading | 634 | 0.73 (59 of 81) | 0.54 | 0.59 | 48 of 66 | 11 of 15 | 6 of 15 | 53 of 66 | 77 of 81 |
-| bge-m3 | by size | 507 | 0.65 (53 of 81) | 0.47 | 0.52 | 43 of 66 | 10 of 15 | 5 of 15 | 48 of 66 | 77 of 81 |
-| bge-m3 | by paragraph | 515 | 0.68 (55 of 81) | 0.51 | 0.55 | 46 of 66 | 9 of 15 | 4 of 15 | 51 of 66 | 77 of 81 |
-| bge-m3 | by heading | 634 | 0.81 (66 of 81) | 0.62 | 0.66 | 54 of 66 | 12 of 15 | 6 of 15 | 60 of 66 | 81 of 81 |
-| Qwen3-Embedding-0.6B | by size | 507 | 0.56 (45 of 81) | 0.34 | 0.39 | 37 of 66 | 8 of 15 | 4 of 15 | 41 of 66 | 72 of 81 |
-| Qwen3-Embedding-0.6B | by paragraph | 515 | 0.56 (45 of 81) | 0.37 | 0.42 | 37 of 66 | 8 of 15 | 4 of 15 | 41 of 66 | 74 of 81 |
-| Qwen3-Embedding-0.6B | by heading | 634 | 0.62 (50 of 81) | 0.40 | 0.46 | 40 of 66 | 10 of 15 | 5 of 15 | 45 of 66 | 76 of 81 |
+| multilingual-e5-large | by size | 507 | 0.67 (82 of 122) | 0.47 | 0.52 | 71 of 107 | 11 of 15 | 5 of 15 | 77 of 107 | 113 of 122 |
+| multilingual-e5-large | by paragraph | 515 | 0.72 (88 of 122) | 0.50 | 0.56 | 77 of 107 | 11 of 15 | 7 of 15 | 81 of 107 | 120 of 122 |
+| multilingual-e5-large | by heading | 634 | 0.75 (92 of 122) | 0.54 | 0.59 | 81 of 107 | 11 of 15 | 6 of 15 | 86 of 107 | 118 of 122 |
+| bge-m3 | by size | 507 | 0.64 (78 of 122) | 0.43 | 0.48 | 68 of 107 | 10 of 15 | 5 of 15 | 73 of 107 | 117 of 122 |
+| bge-m3 | by paragraph | 515 | 0.69 (84 of 122) | 0.48 | 0.53 | 75 of 107 | 9 of 15 | 4 of 15 | 80 of 107 | 118 of 122 |
+| bge-m3 | by heading | 634 | 0.79 (96 of 122) | 0.55 | 0.61 | 84 of 107 | 12 of 15 | 6 of 15 | 90 of 107 | 122 of 122 |
+| Qwen3-Embedding-0.6B | by size | 507 | 0.60 (73 of 122) | 0.36 | 0.42 | 65 of 107 | 8 of 15 | 4 of 15 | 69 of 107 | 112 of 122 |
+| Qwen3-Embedding-0.6B | by paragraph | 515 | 0.60 (73 of 122) | 0.38 | 0.44 | 65 of 107 | 8 of 15 | 4 of 15 | 69 of 107 | 115 of 122 |
+| Qwen3-Embedding-0.6B | by heading | 634 | 0.65 (79 of 122) | 0.38 | 0.45 | 69 of 107 | 10 of 15 | 5 of 15 | 74 of 107 | 117 of 122 |
 
 <!-- make compare: end -->
 
@@ -117,17 +117,19 @@ statute name no insurer, so they search all six documents. A chunk has at most 4
 ([decision 0010](docs/decisions/0010-chunking.md)). A difference of one or two
 questions is a tie, and no questions are held out: the table compares variants, it does not promise
 the same accuracy on new questions. The two best models are a tie too: `bge-m3` alone finds
-11 answers and `multilingual-e5-large` alone 4, a split that chance can give (sign test, p = 0.12).
+15 answers and `multilingual-e5-large` alone 11, a split that chance can give (sign test, p = 0.56).
+For 7 questions the terms repeat the same sentence under another variant of the cover, and this table
+counts that chunk as right for every row ([`eval/README.md`](eval/README.md)).
 
-What it says about the next step (M3), for `bge-m3` cut by heading: it finds 60 of 66 answers in the
-insurers' terms and only 6 of 15 in the statute, and all 81 are in the first 50 chunks, so a reranker of
+What it says about the next step (M3), for `bge-m3` cut by heading: it finds 90 of 107 answers in the
+insurers' terms and only 6 of 15 in the statute, and all 122 are in the first 50 chunks, so a reranker of
 50 candidates could reach every one.
 
 ## How it is kept correct
 
 | Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, the whole comparison on three tiny documents, the paid drafting request | 210 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, the whole comparison on three tiny documents, the paid drafting request | 211 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 285 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by both in Qdrant, never outside the insurer's documents | 15 |
 | Corpus | on the real documents, locally: every quote on its page and whole in a chunk, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the real Polish model | 27 |

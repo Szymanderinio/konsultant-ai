@@ -23,9 +23,10 @@ from konsultant_ai.corpus.sources import Source
 
 GOLDEN = ROOT / "eval" / "golden.jsonl"
 
-# The acceptance criterion of M1, and 6 questions about tables from M3: (language, kind) -> items.
+# (language, kind) -> items: the acceptance criterion of M1, and from M3 6 questions about tables
+# and 41 about variants.
 REQUIRED_COUNTS: dict[tuple[str, str], int] = {
-    ("pl", "answerable"): 66,
+    ("pl", "answerable"): 107,
     ("en", "answerable"): 15,
     ("pl", "unanswerable"): 15,
 }

@@ -14,7 +14,7 @@ text of each, so two chunks that differ by "4 days" and "15 days" look alike to 
 On the 41 questions that search in UNIQA or PZU, the variant in front of the text is a tie: 30 and 29 right
 chunks in the first 5. Three questions written by hand by the author of the change moved to the first
 place. That is no evidence: the author knew the chunks. Only 6 of the 26 questions about UNIQA and PZU
-name a variant, so the set cannot answer this.
+name a variant, so the set of that day could not answer this.
 
 ## Decision
 
@@ -42,6 +42,20 @@ the 20 candidates, so 43 is the most a reranker can reach):
 
 In the first 5, 6 questions are found only with the variant and none only without it: p = 0.031.
 
+Measured again on 2026-12-28, after the review that let 41 of these questions into the golden set
+([`eval/README.md`](../../eval/README.md)). The lists share their questions, so this shows how much the
+wording matters; it is not new evidence:
+
+| List | Reranker on the text, first 5 | On the variant and the text | Only with the variant : only without | p |
+|---|---|---|---|---|
+| the closed 47 (the rule) | 37 | 43 | 6 : 0 | 0.031 |
+| the same without 4 that repeat an old question | 33 | 39 of 43 | 6 : 0 | 0.031 |
+| those 43, rewritten | 36 | 41 | 5 : 0 | 0.063 |
+| the 41 in the golden set | 34 | 40 | 6 : 0 | 0.031 |
+
+The last two differ by one question (q110), whose sentence was changed by the language review before the
+result was read: without the variant its chunk is fifth in one wording and sixth in the other.
+
 ## Alternatives
 
 - The variant in the searched text: measured, loses two questions with both models (decision 0010).
@@ -51,7 +65,9 @@ In the first 5, 6 questions are found only with the variant and none only withou
 
 - Every pair for the reranker is a little longer; the time of both goes to `make compare-search`.
 - 6 questions that differ, all one way, is the least that gives p < 0.05. The first place says the same
-  (14 against 1), but it was not the number that decides.
+  (14 against 1; 16 against 0 on the 41), but it was not the number that decides.
+- The proof is thin: one question less and p is over 0.05. What does not change with the wording is the
+  direction, no question is lost in any of the four lists.
 - Not covered: Allianz has the variant in the chapter title, Generali has no `variant` at all. Questions that
   do not name a variant are the older set, where it is a tie (30 and 29 of 41).
 - 4 of the 47 right chunks are not among the 20 candidates. No reranker can find those.

@@ -1,14 +1,16 @@
 # Golden set
 
-[`golden.jsonl`](golden.jsonl): 96 items, 90 from M1 (docs/spec.md) and 6 about tables from M3. 66
-are answerable questions in Polish, 15 are in English about the Polish documents, and 15 in Polish are
-not answered by the corpus. Each answerable item gives the document, the page and a verbatim quote that answers it, a short reference
-answer, and the customer's `insurer`: retrieval searches that insurer's documents plus the OC statute
-(decision [0008](../docs/decisions/0008-golden-set-drafting.md)). A question without an insurer, like
-the 15 about the statute, searches all six documents.
+[`golden.jsonl`](golden.jsonl): 137 items, 90 from M1 (docs/spec.md) and from M3 6 about tables and 41 about
+variants. 107 are answerable questions in Polish, 15 are in English about the Polish documents, and 15 in
+Polish are not answered by the corpus. Each answerable item gives the document, the page and a verbatim
+quote that answers it, a short reference answer, and the customer's `insurer`: retrieval searches that
+insurer's documents plus the OC statute (decision [0008](../docs/decisions/0008-golden-set-drafting.md)). A
+question without an insurer, like the 15 about the statute, searches all six documents. A question about a
+variant (UNIQA) or one insurance (PZU) from M3 also has `variant`, written as in the chunks: the right chunk
+holds the quote and is about that variant.
 
 `make test` checks the counts, ids, pages and insurer scope; `make test-corpus`, after
-`make corpus`, checks that every quote is on its page.
+`make corpus`, checks that every quote is on its page and under one variant.
 
 ## How it was made (2026-12-22)
 
@@ -38,24 +40,43 @@ column names. On 2026-12-28 an agent that had not written them read them against
 and quotes stood, four answers (q092, q094, q095, q096) lacked a condition from another paragraph and
 were completed.
 
-## Drafts about variants (2026-12-28), not in the set
+## 41 questions about variants (2026-12-28)
 
-[`drafts/variant-questions.jsonl`](drafts/variant-questions.jsonl): 49 questions that name the variant (UNIQA)
-or the insurance (PZU), for decision [0015](../docs/decisions/0015-variant-for-the-reranker.md). Two agents
-wrote them from the documents without knowing what they were for. A third one read them against the
-terms and refused two answers that left out a condition (p09, p24). The owner has not read them yet.
+Two agents wrote 49 questions that name the variant (UNIQA) or the insurance (PZU) from the documents,
+without knowing that they were for decision [0015](../docs/decisions/0015-variant-for-the-reranker.md)
+([`drafts/variant-questions.jsonl`](drafts/variant-questions.jsonl), the wording that was measured there).
+The owner's condition for the set: at least two or three rounds of review, and only questions with
+nothing left to doubt. The agents of rounds 2, 3 and 4 were new each time and did not see earlier findings.
+
+| Round | Who | Result |
+|---|---|---|
+| Before the measurement | an agent that did not draft | 2 of 49 refused: the answer left out a condition (p09, p24) |
+| 1 | the Claude Code session | 4 of 47 asked for a fact already in the set (q033, q034, q035, q066) and are out; the other 43 rewritten |
+| 2 | an agent that answered the questions from the terms, without the reference answers | the same answer to all 43; questions that left a condition open now state it |
+| 2 | an agent for the facts | 10 to fix: 6 quotes that did not name the benefit, 4 questions with an open condition |
+| 2 | an agent for the language | 18 of 43 with an unclear or unnatural sentence |
+| 3 | two new agents, facts and language | facts: no error, 2 details; language: 1 error |
+| 4 | two new agents, facts and language | no error in the 41 |
+
+Two of the 43 are not in the set, because their quote does not say what it is about: u09 (days of a
+replacement car after a breakdown, Komfort Extra) and p23 (the cost of a lawyer in a speeding case). The
+quote is one point of a long list, and the whole list does not fit in one chunk of every chunker.
 
 ## Limits
 
-- The reviews were done by agents. The owner decided the insurer rule; no person has read all 96
+- The reviews were done by agents. The owner decided the insurer rule; no person has read all 137
   items against the documents yet.
+- The questions are not spread evenly: 34 of the 122 with an answer are about PZU, 33 UNIQA, 25 Allianz,
+  15 Generali and 15 the statute.
+- 7 of the 41 quotes about variants are word for word under another variant too. The chunks of the index know
+  their variant, so there the wrong one is a miss; `make compare` cuts without variants and counts it as
+  a hit, for every chunker alike.
 - No question names a paragraph or a point ("§ 12 ust. 3"), so this set cannot show whether a search
   finds one.
 - The set reflects what the drafting model found worth asking; the reviews checked each item, not
   that every clause of every document is covered.
-- Six reference answers use a fact from a page that the one-page quote cannot hold:
+- Seven reference answers use a fact from a page that the one-page quote cannot hold:
   q002 (the policy does not renew if the premium is unpaid, statute p. 12), q040 (a local tow is
   refunded on a motorway, PZU p. 16), q092 (the hourly rate, Allianz AC p. 9), q094 (twice in the policy
-  period, Generali p. 9), q095 and q096 (the conditions and what is not paid, Generali p. 11).
-- Only 6 of the 26 questions about UNIQA and PZU name a variant (decision
-  [0015](../docs/decisions/0015-variant-for-the-reranker.md)).
+  period, Generali p. 9), q095 and q096 (the conditions and what is not paid, Generali p. 11). In q136
+  "OC" is an OC policy at PZU, a definition on p. 5.

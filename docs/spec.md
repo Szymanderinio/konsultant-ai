@@ -51,8 +51,8 @@ started are a draft: its first step turns them into commands. Progress is tracke
 - `data/sources.toml` lists 5–8 public OWU (OC, AC, assistance) with URL and SHA-256 (committed).
   `make corpus` downloads them to `data/raw/`, checks the hashes and converts them with Docling to
   JSON and Markdown in `data/converted/`; both folders are git-ignored (the documents are not ours).
-- `eval/golden.jsonl`: 96 items: 66 answerable questions in Polish (6 of them about tables, added in
-  M3), 15 answerable in English, 15 in Polish that the OWU do not answer. Each answerable item
+- `eval/golden.jsonl`: 137 items: 107 answerable questions in Polish (6 about tables and 41 about
+  variants, added in M3), 15 answerable in English, 15 in Polish that the OWU do not answer. Each answerable item
   has document, page, a verbatim quote and a reference answer; no chunk ids (every chunking strategy
   cuts differently).
 - `make test` checks the golden-set schema and counts (runs in CI). A test marked `corpus` checks that
@@ -72,7 +72,7 @@ started are a draft: its first step turns them into commands. Progress is tracke
   whole in a chunk.
 - Models: `intfloat/multilingual-e5-large` (MIT; `query:` / `passage:` prefixes), `BAAI/bge-m3`
   (MIT), `Qwen/Qwen3-Embedding-0.6B` (Apache-2.0; instruction on the query only).
-- One script in the repo writes the 3 models × 3 chunkers table: recall@5, MRR and nDCG@5 on the 81
+- One script in the repo writes the 3 models × 3 chunkers table: recall@5, MRR and nDCG@5 on the 122
   answerable questions, searched within the insurer's scope (decision 0008), Polish and English apart.
 
 ### M3 Hybrid search and reranking
@@ -87,7 +87,7 @@ Search code for M4 to use and a comparison of its variants; the service does not
   cases worked out by hand; the comparison on tiny documents.
 - `make test-integration`: chunks go into Qdrant with their vectors and words, a search returns them, and
   a question about one insurer never gets a chunk of another.
-- `make compare-search` (to be written) writes a second README table for the 81 answerable questions,
+- `make compare-search` (to be written) writes a second README table for the 122 answerable questions,
   bge-m3 cut by heading: dense → hybrid → + reranker, with recall@5, MRR, p95, and the OC statute apart
   from the insurers' terms.
   - Sparse: BM25 on raw text, BM25 on spaCy `pl_core_news_sm` lemmas, sparse vectors from bge-m3.

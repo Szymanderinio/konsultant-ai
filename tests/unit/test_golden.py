@@ -52,9 +52,9 @@ def item(n: int, lang: str = "pl", kind: str = "answerable", **fields: object) -
 
 
 def full_set() -> list[GoldenItem]:
-    pl = [item(n) for n in range(1, 67)]
-    en = [item(n, lang="en") for n in range(67, 82)]
-    unanswerable = [item(n, kind="unanswerable") for n in range(82, 97)]
+    pl = [item(n) for n in range(1, 108)]
+    en = [item(n, lang="en") for n in range(108, 123)]
+    unanswerable = [item(n, kind="unanswerable") for n in range(123, 138)]
     return pl + en + unanswerable
 
 
@@ -93,11 +93,11 @@ def test_an_unanswerable_item_with_evidence_is_refused() -> None:
 def test_the_m1_counts_pass_and_a_missing_item_is_named() -> None:
     assert set_problems(full_set(), SOURCES) == []
 
-    assert set_problems(full_set()[1:], SOURCES) == ["pl answerable: 65 items, required 66"]
+    assert set_problems(full_set()[1:], SOURCES) == ["pl answerable: 106 items, required 107"]
 
 
 def test_an_item_of_a_kind_outside_the_set_is_named() -> None:
-    extra = item(97, lang="en", kind="unanswerable")
+    extra = item(138, lang="en", kind="unanswerable")
     assert set_problems([*full_set(), extra], SOURCES) == ["en unanswerable: not part of the set"]
 
 

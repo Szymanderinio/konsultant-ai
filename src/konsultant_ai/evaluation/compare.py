@@ -67,7 +67,7 @@ def holds_answer(item: GoldenItem, chunk: Chunk) -> bool:
 
 def score(item: GoldenItem, ranking: list[Chunk]) -> Score:
     """The metrics of one question. Two chunks can hold the same quote, from the overlap or because
-    the document says it twice (9 of the 81 quotes); the higher one is the answer, and the copy
+    the document says it twice (16 of the 122 quotes); the higher one is the answer, and the copy
     below it neither helps nor hurts."""
     found = [str(place) for place in range(len(ranking))]
     good = next((str(p) for p, chunk in enumerate(ranking) if holds_answer(item, chunk)), None)

@@ -67,7 +67,7 @@ tests/
   integration/  against compose.yaml (`-m integration`)
   repo_tools/   the guardrails in tools/
   corpus/       quotes, chunks and tables of the converted documents (`make test-corpus`)
-eval/         golden.jsonl (96 questions) and how it was made
+eval/         golden.jsonl (137 questions) and how it was made
 data/         sources.toml (URLs and SHA-256, committed); raw/, converted/, cache/, models/ are git-ignored
 tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, readme_media.py
 docs/         spec, status, architecture, decisions/, testing, contributing, lessons, audits/
