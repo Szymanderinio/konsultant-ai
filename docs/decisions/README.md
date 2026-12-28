@@ -20,3 +20,4 @@ misses one of the template's sections or this index.
 | [0011 Embedding models run with sentence-transformers, tokens counted with tokenizers](0011-running-embedding-models.md) | Accepted |
 | [0012 Tables are in the chunks, one line per row with its column names](0012-tables-in-chunks.md) | Accepted |
 | [0013 Polish word forms for BM25: spaCy, its model downloaded apart](0013-polish-word-forms.md) | Accepted |
+| [0014 Qdrant through qdrant-client, BM25 from its text index](0014-qdrant-client-and-bm25.md) | Accepted |

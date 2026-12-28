@@ -11,7 +11,7 @@ The diagram of the target system, with what is built and what is planned, is in 
 |---|---|---|
 | `konsultant_ai.api` | The app factory, lifespan (clients open and close), routes, status codes | What "healthy" means |
 | `konsultant_ai.health` | The probes and the readiness runner: concurrency, deadlines, the report | HTTP |
-| `konsultant_ai.retrieval` | The three chunkers, the embedding models, vectors on disk, search by similarity (M2), the words of a text for BM25 (M3) | Whether the results are good: that is `evaluation` |
+| `konsultant_ai.retrieval` | The three chunkers, the embedding models, vectors on disk, search by similarity (M2); the words of a text for BM25, the index in Qdrant and hybrid search (M3) | Whether the results are good: that is `evaluation` |
 | `konsultant_ai.corpus` | The source list, hash-checked downloads, Docling conversion in a subprocess, text per page; headings, paragraphs and table rows in reading order | Chunking and search |
 | `konsultant_ai.evaluation` | The golden set (M1), ranking metrics and the comparison table (M2), the judge (from M6) | How the search works |
 | `konsultant_ai.config` | Every setting and its default; secrets as `SecretStr`; reads `.env` when present | Where the deployment puts its secrets |
@@ -44,7 +44,8 @@ The diagram of the target system, with what is built and what is planned, is in 
   least 512 tokens, or chunks are cut without a warning.
   `make compare` picks up both. It runs on this machine and costs no money: a new model is a download
   and a few minutes of its GPU, a repeated run reads the saved vectors.
-- Hybrid search and reranking (M3): `retrieval/`. A script that scores something: `evaluation/`.
+- Reranking (M3): `retrieval/`, next to `index.py`. A field that a search result carries: `Chunk`, and its
+  payload in `build` and `_chunk`. A script that scores something: `evaluation/`.
 - Agent and guardrails (M5, M7): one package each under `src/konsultant_ai/`, below `api` in the
   layers contract; experiments that are not product code go under `experiments/`, outside the package.
 - A new dependency goes in the main group when the service or `make compare` always needs it, in `dev`

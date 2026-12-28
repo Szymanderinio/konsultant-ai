@@ -8,7 +8,7 @@ summary. Every claim about quality, cost and latency will be a number from a scr
 
 > **Status:** the search is built and measured; it does not answer customers yet (M4 and M5).
 > The best of nine variants has the answer in its first 5 chunks for 66 of 81 test questions. M0–M2 are
-> done, M3 is under way: hybrid search and a reranker come next.
+> done, M3 is under way: hybrid search works in Qdrant, a reranker and the comparison come next.
 > Progress: [`docs/status.md`](docs/status.md).
 
 <table><tr>
@@ -68,7 +68,7 @@ flowchart LR
 | `konsultant_ai.api` | FastAPI app, lifespan, routes | built |
 | `konsultant_ai.health` | Readiness: concurrent probes, a deadline each | built |
 | `konsultant_ai.corpus` | Source list, hash-checked downloads, Docling conversion, text and tables in reading order | built |
-| `konsultant_ai.retrieval` | Chunkers, embedding models, vectors on disk, Polish word forms for BM25 | built; hybrid search and reranking in M3 |
+| `konsultant_ai.retrieval` | Chunkers, embedding models, vectors on disk, Polish word forms for BM25, the index in Qdrant with hybrid search | built; reranking in M3 |
 | `konsultant_ai.evaluation` | Test questions, ranking metrics, the comparison | built; LLM judge and CI regression gate in M6 |
 | Answering and agent (M4–M5) | SSE answers, LiteLLM, LangGraph, hand-off | planned |
 | Guardrails for customer messages (M7) | Presidio, injection and safety classifiers | planned |
@@ -100,13 +100,13 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 |---|---|---|---|---|---|---|---|---|---|---|
 | multilingual-e5-large | by size | 507 | 0.64 (52 of 81) | 0.47 | 0.52 | 41 of 66 | 11 of 15 | 5 of 15 | 47 of 66 | 73 of 81 |
 | multilingual-e5-large | by paragraph | 515 | 0.72 (58 of 81) | 0.51 | 0.56 | 47 of 66 | 11 of 15 | 7 of 15 | 51 of 66 | 79 of 81 |
-| multilingual-e5-large | by heading | 636 | 0.73 (59 of 81) | 0.52 | 0.57 | 48 of 66 | 11 of 15 | 6 of 15 | 53 of 66 | 77 of 81 |
+| multilingual-e5-large | by heading | 634 | 0.73 (59 of 81) | 0.54 | 0.59 | 48 of 66 | 11 of 15 | 6 of 15 | 53 of 66 | 77 of 81 |
 | bge-m3 | by size | 507 | 0.65 (53 of 81) | 0.47 | 0.52 | 43 of 66 | 10 of 15 | 5 of 15 | 48 of 66 | 77 of 81 |
 | bge-m3 | by paragraph | 515 | 0.68 (55 of 81) | 0.51 | 0.55 | 46 of 66 | 9 of 15 | 4 of 15 | 51 of 66 | 77 of 81 |
-| bge-m3 | by heading | 636 | 0.81 (66 of 81) | 0.62 | 0.66 | 54 of 66 | 12 of 15 | 6 of 15 | 60 of 66 | 81 of 81 |
+| bge-m3 | by heading | 634 | 0.81 (66 of 81) | 0.62 | 0.66 | 54 of 66 | 12 of 15 | 6 of 15 | 60 of 66 | 81 of 81 |
 | Qwen3-Embedding-0.6B | by size | 507 | 0.56 (45 of 81) | 0.34 | 0.39 | 37 of 66 | 8 of 15 | 4 of 15 | 41 of 66 | 72 of 81 |
 | Qwen3-Embedding-0.6B | by paragraph | 515 | 0.56 (45 of 81) | 0.37 | 0.42 | 37 of 66 | 8 of 15 | 4 of 15 | 41 of 66 | 74 of 81 |
-| Qwen3-Embedding-0.6B | by heading | 636 | 0.62 (50 of 81) | 0.40 | 0.46 | 40 of 66 | 10 of 15 | 5 of 15 | 45 of 66 | 76 of 81 |
+| Qwen3-Embedding-0.6B | by heading | 634 | 0.62 (50 of 81) | 0.40 | 0.46 | 40 of 66 | 10 of 15 | 5 of 15 | 45 of 66 | 76 of 81 |
 
 <!-- make compare: end -->
 
@@ -127,10 +127,10 @@ insurers' terms and only 6 of 15 in the statute, and all 81 are in the first 50 
 
 | Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, the whole comparison on three tiny documents, the paid drafting request | 205 |
-| Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 282 |
-| Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop | 5 |
-| Corpus | on the real documents, locally: every quote on its page and whole in a chunk, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the real Polish model | 25 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, the whole comparison on three tiny documents, the paid drafting request | 208 |
+| Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 285 |
+| Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by both in Qdrant, never outside the insurer's documents | 15 |
+| Corpus | on the real documents, locally: every quote on its page and whole in a chunk, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the real Polish model | 26 |
 
 Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`;
 `make docs-check` fails when a number here differs from that count.
@@ -167,8 +167,8 @@ the hook and the deny rules are Claude Code features, active in a session starte
 
 ## Tech
 
-Python 3.14 · FastAPI · Pydantic 2 · httpx · redis-py · psycopg 3 · uv · ruff · basedpyright ·
-import-linter · pytest · scikit-learn (to check the metrics) — Docling · sentence-transformers ·
+Python 3.14 · FastAPI · Pydantic 2 · httpx · qdrant-client · redis-py · psycopg 3 · uv · ruff ·
+basedpyright · import-linter · pytest · scikit-learn (to check the metrics) — Docling · sentence-transformers ·
 tokenizers · spaCy — Qdrant 1.20.2 · Redis 8.12.2 · Postgres 18.7 in Docker Compose · GitHub Actions.
 Planned: LangGraph, LiteLLM, Langfuse, Presidio, vLLM.
 

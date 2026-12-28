@@ -85,7 +85,7 @@ Search code for M4 to use and a comparison of its variants; the service does not
 - `make test-corpus`: every chunk cut by heading starts with the title of its own chapter (decision 0010).
 - `make test`: the words for BM25, with "§ 13" as one word; the fusion and the reranking order on small
   cases worked out by hand; the comparison on tiny documents.
-- `make test-integration`: chunks go into Qdrant with dense and sparse vectors, a search returns them, and
+- `make test-integration`: chunks go into Qdrant with their vectors and words, a search returns them, and
   a question about one insurer never gets a chunk of another.
 - `make compare-search` (to be written) writes a second README table for the 81 answerable questions,
   bge-m3 cut by heading: dense → hybrid → + reranker, with recall@5, MRR, p95, and the OC statute apart
@@ -95,8 +95,8 @@ Search code for M4 to use and a comparison of its variants; the service does not
   - Rerankers: `BAAI/bge-reranker-v2-m3` and `Qwen/Qwen3-Reranker-0.6B`, the first 20 candidates → 5.
   - p95: one question at a time from its text to the 5 chunks, models loaded, on the owner's Mac (M3 Pro).
 - The overlap is measured again on the best variant (decision 0010).
-- Open choices, each a decision record before its code: the Qdrant client (`qdrant-client` is not a
-  dependency yet), and what computes the BM25 weights and the sparse vectors of bge-m3.
+- Open choice, a decision record before its code: what computes the sparse vectors of bge-m3. The Qdrant
+  client and BM25 are decision 0014.
 
 ### M4 Answering service
 
