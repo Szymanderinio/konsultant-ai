@@ -95,19 +95,19 @@ as written 1 gained, 3 lost; DBSF 2 and 2; Qwen3 0 and 4.
 
 ### Checked afterwards (2026-12-28)
 
-Throwaway scripts on the project's own functions, the chosen search, answers in the first 5, more is better.
+The chosen search on the repaired titles, `experiments/search_settings.py`, more is better.
 
-- **The reason for BM25 holds on today's chunks.** On the 32 questions that name a paragraph, both with the
-  reranker: by meaning 14, with BM25 26 (12 gained, 0 lost, p < 0.001). The 31 and 20 above were on chunks without
-  chapter titles.
-- **20 chunks for the reranker stay.** Rule written first: 30 or 50 replace 20 only if better with p < 0.05.
+- **The reason for BM25** is measured on all paragraphs, below.
+- **20 chunks for the reranker stay.** Rule: 30 or 50 replace 20 only if better with p < 0.05. It was written before
+  the first run, in the owner's notes; in this repository it came in together with the result.
 
   | Chunks the reranker reads | 5 | 10 | 15 | 20 | 30 | 50 |
   |---|---|---|---|---|---|---|
-  | answers in the first 5, of 122 | 89 | 102 | 105 | 107 | 108 | 108 |
-  | the right chunk is among them, of 122 | 89 | 105 | 108 | 111 | 115 | 120 |
+  | answers in the first 5, of 122 | 88 | 102 | 105 | **108** | 109 | 109 |
+  | the right chunk is among them, of 122 | 88 | 105 | 108 | 111 | 115 | 120 |
 
-  With 50 the reranker sees 9 more right chunks and puts one more into the first 5.
+  With 50 the reranker sees 9 more right chunks, and one more reaches the first 5 (2 gained, 1 lost, p = 1). With 10 it
+  loses 7 and gains 1 (p = 0.07).
 - **How large systems do it,** pages read that day: the same two steps, and more chunks for the reranker.
   [Azure AI Search](https://learn.microsoft.com/en-us/azure/search/semantic-search-overview) gives it the first 50,
   [Anthropic](https://www.anthropic.com/engineering/contextual-retrieval) 150 and keeps 20,
@@ -120,11 +120,16 @@ Throwaway scripts on the project's own functions, the chosen search, answers in 
 ### All paragraphs instead of a sample (2026-12-28)
 
 The reason for BM25 rests on 32 questions, every tenth paragraph. A second script took another tenth, 19 of them the
-same, and found 24 with BM25 and 10 without, against 26 and 14: the number depends on the sample. So all 319
-paragraphs that one chunk begins are asked, with `experiments/search_settings.py paragraphs`.
+same, and found 24 with BM25 and 10 without, against 26 and 14: the number depends on the sample. So no
+sample: every paragraph whose number appears once in its document is asked, 319 in five documents, with
+`experiments/search_settings.py paragraphs`.
 
-Rule, written before the run: BM25 stays if it gains more answers than it loses with p < 0.05. If not, the reason for
+Rule, committed before the run (`f7d41eb`): BM25 stays if it gains more answers than it loses with p < 0.05. If not, the reason for
 point 2 is gone and the service searches by meaning only.
+
+Answers in the first 5 of 319, both with the reranker, more is better: by meaning 104, with BM25 **232** (128 gained,
+0 lost, p < 0.001). BM25 stays. The questions are made from a template ("Co mówi § 13 OWU autocasco?") and customers
+rarely ask like that, so this says what BM25 adds on such questions, not how often it helps.
 
 ## Alternatives
 

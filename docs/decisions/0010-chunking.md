@@ -85,7 +85,7 @@ first numbered subsection, and a chapter without text is a chunk of its own.
 
 Measured on the search of decision 0017 with the reranker, answers in the first 5 of 122, more is better. The
 rule was written first: the repair goes in because the title was false; the third row only if better than the
-second with p < 0.05.
+second with p < 0.05. It is in this repository only together with the result, like the rule for the overlap below.
 
 | Title | first 5 |
 |---|---|
@@ -100,17 +100,18 @@ the table above.
 ### The overlap on the search of the service (2026-12-28)
 
 The first measurement was on 75 questions and the embeddings alone, before the tables and the titles. Again on
-the search of decision 0017 with the reranker, 122 questions, before the repair of the titles. Rule written
-first: 90 stays unless 0 or 180 is better with p < 0.05 (exact sign test).
+the search of decision 0017 with the reranker, 122 questions, answers in the first 5, more is better. Rule: 90
+stays unless 0 or 180 is better with p < 0.05 (exact sign test). It was written before the first run, in the owner's
+notes; in this repository it came in together with the result.
 
 | Overlap | Chunks | Quotes cut | first 5 | Against 90 |
 |---|---|---|---|---|
-| 0 | 598 | 2 (q005, q030) | 101 | 0 gained, 6 lost, p = 0.031 |
-| 90 | 634 | 0 | **107** | |
-| 180 | 732 | 0 | 104 | 0 gained, 3 lost, p = 0.25 |
+| 0 | 597 | 2 (q005, q030) | 102 | 0 gained, 6 lost, p = 0.031 |
+| 90 | 634 | 0 | **108** | |
+| 180 | 731 | 0 | 105 | 0 gained, 3 lost, p = 0.25 |
 
-90 stays: without an overlap the search finds clearly less, and a longer one finds no more. These numbers come from
-a throwaway script on the project's own functions.
+90 stays: without an overlap the search finds clearly less, and a longer one finds no more
+(`experiments/search_settings.py overlap`, on the repaired titles; before the repair 101, 107 and 104).
 
 ## Alternatives
 
@@ -125,8 +126,8 @@ a throwaway script on the project's own functions.
 ## Consequences
 
 - The name of the variant is kept beside the text, in the field `variant` (agreed with the owner on
-  2026-12-28): the search does not read it, the model that writes the answer will (M4). It is the
-  "WARIANT" heading of UNIQA (33 of the 39 chunks of § 3 do not say it in the text) or the "ROZDZIAŁ" of
+  2026-12-28): the search does not read it, the reranker does (decision 0015), and the model that writes
+  the answer will (M4). It is the "WARIANT" heading of UNIQA (33 of the 39 chunks of § 3 do not say it in the text) or the "ROZDZIAŁ" of
   PZU, which joins eight insurances in one document (46 of the 105 chunks about one of them do not say
   which: "Suma ubezpieczenia wynosi 4 000 000").
 - Open: 9 of the 56 Generali chunks about one of its four insurances do not name it. Two of the four names
@@ -136,6 +137,4 @@ a throwaway script on the project's own functions.
   out: read the table as a comparison of the variants, not as the accuracy on new questions.
 - The number of a list item ("1)") is not in the chunk. A citation down to the point (M4) has to take
   it from the `marker` field of the JSON.
-- Tables are not in the chunks, because Docling keeps them apart from the text: 10 tables, among them
-  the cover of each assistance variant and the depreciation by the age of the car. No quote of the
-  golden set is in a table, so this loss does not show in the results.
+- Docling keeps tables apart from the text, so at first none was in the chunks. They are since decision 0012.
