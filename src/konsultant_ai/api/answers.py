@@ -4,17 +4,19 @@ Events: `text` (the next words), then `done` with what to show under the answer;
 `failed`, each with the sentence that the customer reads.
 """
 
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import aclosing, asynccontextmanager
 from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
+from langfuse import Langfuse
 from pydantic import BaseModel, Field
 from qdrant_client import AsyncQdrantClient
 
 from konsultant_ai.answering.answer import Answerer, Done, Event, NoAnswer, Text
-from konsultant_ai.answering.gateway import BIELIK, HAIKU, writer
+from konsultant_ai.answering.gateway import BIELIK, HAIKU, GatewayModel
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import SOURCES
 from konsultant_ai.corpus.sources import load_sources
@@ -22,6 +24,8 @@ from konsultant_ai.retrieval.lemmas import lemmatizer
 from konsultant_ai.retrieval.models import BGE_M3, encoder
 from konsultant_ai.retrieval.rerank import BGE, reranker
 from konsultant_ai.retrieval.terms import QDRANT_TIMEOUT_S, TermsSearch
+
+LANGFUSE_TIMEOUT_S = 5
 
 type Language = Literal["pl", "en"]
 
@@ -50,6 +54,19 @@ class Asked(BaseModel):
     language: Language = "pl"
 
 
+def open_traces(settings: Settings) -> Langfuse:
+    """Without both keys nothing is recorded or sent. The client sends from a thread of its own."""
+    public, secret = settings.langfuse_public_key, settings.langfuse_secret_key
+    if not public or not secret:
+        return Langfuse(public_key="none", secret_key="none", tracing_enabled=False)  # noqa: S106
+    return Langfuse(
+        public_key=public.get_secret_value(),
+        secret_key=secret.get_secret_value(),
+        base_url=settings.langfuse_base_url,
+        timeout=LANGFUSE_TIMEOUT_S,
+    )
+
+
 @asynccontextmanager
 async def open_answerer(settings: Settings) -> AsyncGenerator[Answerer]:
     client = AsyncQdrantClient(url=settings.qdrant_url, timeout=QDRANT_TIMEOUT_S)
@@ -57,8 +74,12 @@ async def open_answerer(settings: Settings) -> AsyncGenerator[Answerer]:
         search = TermsSearch(client, encoder(BGE_M3), lemmatizer(), reranker(BGE))
         try:
             await search.load()
-            models = [writer(HAIKU, settings.anthropic_api_key), writer(BIELIK, None)]
-            yield Answerer(search, models, load_sources(SOURCES))
+            models = [GatewayModel(HAIKU, settings.anthropic_api_key), GatewayModel(BIELIK)]
+            traces = open_traces(settings)
+            try:
+                yield Answerer(search, models, load_sources(SOURCES), traces)
+            finally:
+                await asyncio.to_thread(traces.shutdown)  # sends what still waits
         finally:
             search.close()
     finally:

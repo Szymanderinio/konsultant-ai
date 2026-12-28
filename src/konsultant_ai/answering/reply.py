@@ -72,13 +72,13 @@ class CheckedReply:
     def __init__(self, passages: Sequence[Chunk]) -> None:
         self.citations: list[Citation] = []
         self.answer: str = ""
+        self.raw: str = ""
         self._passages: Sequence[Chunk] = passages
-        self._raw: str = ""
 
     def add(self, piece: str) -> str:
-        self._raw += piece
+        self.raw += piece
         try:
-            read = cast(object, from_json(self._raw or "{}", allow_partial="trailing-strings"))
+            read = cast(object, from_json(self.raw or "{}", allow_partial="trailing-strings"))
         except ValueError as error:
             raise NoAnswerError("broken") from error
         if not isinstance(read, dict) or "answer" not in read:
@@ -96,7 +96,7 @@ class CheckedReply:
     def end(self) -> None:
         """The stream is over: a reply that was cut off is not an answer."""
         try:
-            Reply.model_validate_json(self._raw)
+            Reply.model_validate_json(self.raw)
         except ValidationError as error:
             raise NoAnswerError("broken") from error
         if not self.answer.strip():

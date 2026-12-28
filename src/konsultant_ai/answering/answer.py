@@ -7,11 +7,15 @@ there (decision 0019).
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
-from contextlib import aclosing
-from dataclasses import dataclass
+from collections.abc import AsyncGenerator, Generator, Mapping, Sequence
+from contextlib import aclosing, contextmanager
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from typing import Literal, Protocol
 
+from langfuse import Langfuse, LangfuseGeneration, LangfuseRetriever, LangfuseSpan
+
+from konsultant_ai.answering.gateway import Call
 from konsultant_ai.answering.prompt import Message, messages
 from konsultant_ai.answering.reply import CheckedReply, Citation, NoAnswerError
 from konsultant_ai.corpus.sources import Source, documents_for, insurers
@@ -23,11 +27,16 @@ SEARCH_S = 10
 FIRST_WORDS_S = 20
 PAUSE_S = 10  # between two pieces, once the customer reads
 
-type Write = Callable[[Sequence[Message]], AsyncGenerator[str]]  # one answering model
-
 
 class Search(Protocol):
     async def chunks(self, question: str, documents: set[str]) -> list[Chunk]: ...
+
+
+class Model(Protocol):
+    @property
+    def name(self) -> str: ...
+
+    def reply(self, messages: Sequence[Message], call: Call) -> AsyncGenerator[str]: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,23 +66,22 @@ async def answer(
     question: str,
     documents: set[str],
     search: Search,
-    models: Sequence[Write],
+    models: Sequence[Model],
     titles: Mapping[str, str],
+    trace: LangfuseSpan,
 ) -> AsyncGenerator[Event]:
     """The models in the order in which they are asked: the next one only when the one before it
     failed and showed nothing."""
     try:
-        async with asyncio.timeout(SEARCH_S):
-            passages = await search.chunks(question, documents)
-    except Exception as error:  # Qdrant or a model of the search: the customer hears it either way
-        log.warning("the search failed: %s", type(error).__name__)
+        passages = await _found(question, documents, search, trace)
+    except Exception:  # Qdrant or a model of the search: the customer hears it either way
         yield Failed(after_words=False)
         return
     sent = messages(question, passages, titles)
-    for write in models:
+    for model in models:
         checked = CheckedReply(passages)
         try:
-            async with aclosing(_words(write(sent), checked)) as words:
+            async with aclosing(_words(model, sent, checked, trace)) as words:
                 async for text in words:
                     yield Text(text)
             yield Done(checked.citations)
@@ -82,9 +90,8 @@ async def answer(
             if error.reason != "broken":
                 yield NoAnswer(error.reason)
                 return
-            log.warning("the reply of an answering model is broken")
-        except Exception as error:  # whatever broke, the next model may work
-            log.warning("an answering model failed: %s", type(error).__name__)
+        except Exception:  # noqa: S110  # whatever broke is in the log and in the trace
+            pass
         if checked.answer:
             yield Failed(after_words=True)
             return
@@ -92,32 +99,102 @@ async def answer(
 
 
 class Answerer:
-    """What the endpoint needs: the search, the models and the documents of every insurer."""
+    """What the endpoint needs: the search, the models and the documents of every insurer. Each
+    question leaves one trace: what was found, what each model wrote and what the customer got."""
 
-    def __init__(self, search: Search, models: Sequence[Write], sources: list[Source]) -> None:
+    def __init__(
+        self, search: Search, models: Sequence[Model], sources: list[Source], traces: Langfuse
+    ) -> None:
         self.titles: dict[str, str] = {source.id: source.title for source in sources}
         self.insurers: set[str] = insurers(sources)
         self._search: Search = search
-        self._models: Sequence[Write] = models
+        self._models: Sequence[Model] = models
         self._sources: list[Source] = sources
+        self._traces: Langfuse = traces
 
-    def answer(self, question: str, insurer: str) -> AsyncGenerator[Event]:
+    async def answer(self, question: str, insurer: str) -> AsyncGenerator[Event]:
         documents = documents_for(insurer, self._sources)
-        return answer(question, documents, self._search, self._models, self.titles)
+        asked = {"question": question, "insurer": insurer}
+        trace = self._traces.start_observation(name="answer", as_type="span", input=asked)
+        words, ending = "", "the customer left"
+        citations: list[Citation] = []
+        try:
+            events = answer(question, documents, self._search, self._models, self.titles, trace)
+            async with aclosing(events):
+                async for event in events:
+                    match event:
+                        case Text(text):
+                            words += text
+                        case Done(citations):
+                            ending = "answered"
+                        case NoAnswer(reason):
+                            ending = reason
+                        case Failed():
+                            ending = "failed"
+                    yield event
+        finally:
+            quoted = [asdict(citation) for citation in citations]
+            _ = trace.update(output={"ending": ending, "answer": words, "citations": quoted})
+            _ = trace.end()
 
 
-async def _words(pieces: AsyncGenerator[str], checked: CheckedReply) -> AsyncGenerator[str]:
+async def _found(
+    question: str, documents: set[str], search: Search, trace: LangfuseSpan
+) -> list[Chunk]:
+    step = trace.start_observation(name="search", as_type="retriever", input=question)
+    with _recorded(step, "the search"):
+        async with asyncio.timeout(SEARCH_S):
+            passages = await search.chunks(question, documents)
+        _ = step.update(output=[asdict(passage) for passage in passages])
+        return passages
+
+
+async def _words(
+    model: Model, sent: Sequence[Message], checked: CheckedReply, trace: LangfuseSpan
+) -> AsyncGenerator[str]:
     """The new words of the answer, each in time."""
+    call = Call()
+    step = trace.start_observation(
+        name="reply", as_type="generation", model=model.name, input=list(sent)
+    )
     loop = asyncio.get_running_loop()
     deadline = loop.time() + FIRST_WORDS_S
-    async with aclosing(pieces):
-        while True:
-            async with asyncio.timeout_at(deadline):
-                piece = await anext(pieces, None)
-            if piece is None:
-                checked.end()
-                return
-            if new := checked.add(piece):
-                yield new
-            if checked.answer:
-                deadline = loop.time() + PAUSE_S
+    pieces = model.reply(sent, call)
+    with _recorded(step, model.name):
+        try:
+            async with aclosing(pieces):
+                while True:
+                    async with asyncio.timeout_at(deadline):
+                        piece = await anext(pieces, None)
+                    if piece is None:
+                        checked.end()
+                        return
+                    if new := checked.add(piece):
+                        if new == checked.answer:
+                            _ = step.update(completion_start_time=datetime.now(UTC))
+                        yield new
+                    if checked.answer:
+                        deadline = loop.time() + PAUSE_S
+        finally:
+            _ = step.update(
+                output=checked.raw,
+                usage_details={"input": call.tokens_in, "output": call.tokens_out},
+                cost_details={"total": call.usd},
+            )
+
+
+@contextmanager
+def _recorded(step: LangfuseRetriever | LangfuseGeneration, name: str) -> Generator[None]:
+    """Ends the step whatever happens in it; a failure is named in the log and in the trace, by its
+    type alone: a message can hold the words of a customer or a key."""
+    try:
+        yield
+    except NoAnswerError as error:
+        _ = step.update(level="WARNING", status_message=error.reason)
+        raise
+    except Exception as error:
+        log.warning("%s failed: %s", name, type(error).__name__)
+        _ = step.update(level="ERROR", status_message=type(error).__name__)
+        raise
+    finally:
+        _ = step.end()

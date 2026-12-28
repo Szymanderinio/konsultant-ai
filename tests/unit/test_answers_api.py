@@ -1,19 +1,22 @@
 """`POST /answers`: what a chat window gets over SSE."""
 
 import json
-from collections.abc import AsyncGenerator, Callable, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 
 import httpx
 import pytest
 
 from konsultant_ai.answering.answer import Answerer
+from konsultant_ai.answering.gateway import Call
 from konsultant_ai.answering.prompt import Message
 from konsultant_ai.api.answers import get_answerer
 from konsultant_ai.api.app import create_app
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.sources import Source
 from konsultant_ai.retrieval.chunking import Chunk
+from tests.fakes import NO_TRACES
 
 PASSAGE = Chunk("pzu", "Masz 7 dni na zgłoszenie szkody.", "Max", ((0, 3),))
 GOOD = json.dumps({"quotes": [{"passage": 1, "text": PASSAGE.text}], "answer": "Masz 7 dni."})
@@ -45,16 +48,20 @@ class Search:
         return [PASSAGE] if question else []
 
 
-def writes(reply: str) -> Callable[[Sequence[Message]], AsyncGenerator[str]]:
-    async def write(_messages: Sequence[Message]) -> AsyncGenerator[str]:
-        yield reply
+@dataclass
+class Writes:
+    text: str
+    name: str = "test/model"
 
-    return write
+    async def reply(self, messages: Sequence[Message], call: Call) -> AsyncGenerator[str]:
+        assert messages
+        assert call.usd == 0
+        yield self.text
 
 
 def client_for(reply: str, search: Search | None = None) -> httpx.AsyncClient:
     app = create_app(Settings())
-    answerer = Answerer(search or Search(), [writes(reply)], SOURCES)
+    answerer = Answerer(search or Search(), [Writes(reply)], SOURCES, NO_TRACES)
     app.dependency_overrides[get_answerer] = lambda: answerer
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
 
@@ -133,7 +140,7 @@ async def test_the_lifespan_opens_the_answerer_and_closes_it() -> None:
     @asynccontextmanager
     async def opened(_settings: Settings) -> AsyncGenerator[Answerer]:
         steps.append("opened")
-        yield Answerer(Search(), [writes(GOOD)], SOURCES)
+        yield Answerer(Search(), [Writes(GOOD)], SOURCES, NO_TRACES)
         steps.append("closed")
 
     app = create_app(Settings(), opened)

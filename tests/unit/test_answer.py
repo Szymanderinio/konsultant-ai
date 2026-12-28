@@ -4,17 +4,31 @@ import asyncio
 import json
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
+from typing import cast
 
 import pytest
+from langfuse import Langfuse
 
 from konsultant_ai.answering import answer as answering
-from konsultant_ai.answering.answer import Done, Event, Failed, NoAnswer, Text, Write, answer
+from konsultant_ai.answering.answer import Answerer, Done, Event, Failed, NoAnswer, Text
+from konsultant_ai.answering.gateway import Call
 from konsultant_ai.answering.prompt import Message
 from konsultant_ai.answering.reply import Citation
+from konsultant_ai.corpus.sources import Source
 from konsultant_ai.retrieval.chunking import Chunk
+from tests.fakes import NO_TRACES, Traces
 
 PASSAGE = Chunk("oc", "Masz 7 dni na zgłoszenie szkody.", "", ((0, 3),))
 CITATION = Citation("oc", "", 3, PASSAGE.text)
+STATUTE = Source(
+    id="oc",
+    scope="oc",
+    publisher="Sejm",
+    title="Ustawa",
+    url="https://example.com",
+    sha256="0" * 64,
+    pages=9,
+)
 QUOTE = json.dumps(PASSAGE.text, ensure_ascii=False)
 GOOD = [f'{{"quotes":[{{"passage":1,"text":{QUOTE}}}],', '"answer":"Masz ', '7 dni."}']
 FALSE = ['{"quotes":[{"passage":1,"text":"Masz 14 dni."}],', '"answer":"Masz ', '14 dni."}']
@@ -29,6 +43,8 @@ class Search:
 class Model:
     """Writes the pieces, then ends, hangs or fails."""
 
+    name: str = "test/model"
+
     def __init__(self, pieces: list[str], hangs: bool = False, fails: bool = False) -> None:
         self.pieces: list[str] = pieces
         self.hangs: bool = hangs
@@ -36,8 +52,10 @@ class Model:
         self.asked: int = 0
         self.closed: int = 0
 
-    async def __call__(self, _messages: Sequence[Message]) -> AsyncGenerator[str]:
+    async def reply(self, messages: Sequence[Message], call: Call) -> AsyncGenerator[str]:
+        assert messages[-1]["content"].endswith("<question>Ile mam dni?</question>")
         self.asked += 1
+        call.usd, call.tokens_in, call.tokens_out = 0.5, 100, 7
         try:
             for piece in self.pieces:
                 yield piece
@@ -55,9 +73,12 @@ def short_deadlines(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(answering, "PAUSE_S", 0.05)
 
 
-async def events(*models: Write) -> list[Event]:
-    asked = answer("Ile mam dni?", {"oc"}, Search(), models, {"oc": "Ustawa"})
-    return [event async for event in asked]
+def ask(search: answering.Search, *models: Model, traces: Langfuse = NO_TRACES):
+    return Answerer(search, models, [STATUTE], traces).answer("Ile mam dni?", "PZU")
+
+
+async def events(*models: Model) -> list[Event]:
+    return [event async for event in ask(Search(), *models)]
 
 
 async def test_the_answer_streams_and_ends_with_its_citations() -> None:
@@ -104,8 +125,7 @@ async def test_when_the_search_hangs_the_customer_hears_it(monkeypatch: pytest.M
 
     monkeypatch.setattr(answering, "SEARCH_S", 0.05)
     model = Model(GOOD)
-    asked = answer("Ile mam dni?", {"oc"}, Hanging(), [model], {"oc": "Ustawa"})
-    assert [event async for event in asked] == [Failed(after_words=False)]
+    assert [event async for event in ask(Hanging(), model)] == [Failed(after_words=False)]
     assert model.asked == 0
 
 
@@ -124,8 +144,48 @@ async def test_without_a_quote_there_is_no_answer_and_no_second_opinion(
 
 
 async def test_a_customer_who_leaves_stops_the_model() -> None:
-    model = Model(GOOD, hangs=True)
-    asked = answer("Ile mam dni?", {"oc"}, Search(), [model], {"oc": "Ustawa"})
-    async with aclosing(asked):
+    model, traces = Model(GOOD, hangs=True), Traces()
+    async with aclosing(ask(Search(), model, traces=traces.client)) as asked:
         assert await anext(asked) == Text("Masz ")
     assert model.closed == 1
+    assert ending(traces) == {"ending": "the customer left", "answer": "Masz ", "citations": []}
+
+
+def ending(traces: Traces) -> object:
+    return output(traces.steps()["answer"])
+
+
+def output(step: dict[str, object]) -> object:
+    return cast(object, json.loads(str(step["langfuse.observation.output"])))
+
+
+async def test_the_trace_keeps_the_quote_the_price_and_what_was_found() -> None:
+    traces = Traces()
+    asked = ask(Search(), Model(GOOD), traces=traces.client)
+    assert [type(event) async for event in asked] == [Text, Text, Done]
+
+    steps = traces.steps()
+    assert list(steps) == ["search", "reply", "answer"]
+    assert output(steps["search"]) == [
+        {"document": "oc", "text": PASSAGE.text, "variant": "", "pages": [[0, 3]]}
+    ]
+    reply = steps["reply"]
+    assert reply["langfuse.observation.model.name"] == "test/model"
+    assert reply["langfuse.observation.output"] == "".join(GOOD)
+    assert reply["langfuse.observation.cost_details"] == '{"total": 0.5}'
+    assert reply["langfuse.observation.usage_details"] == '{"input": 100, "output": 7}'
+    assert "langfuse.observation.completion_start_time" in reply
+    quoted = [{"document": "oc", "variant": "", "page": 3, "text": PASSAGE.text}]
+    said = {"ending": "answered", "answer": "Masz 7 dni.", "citations": quoted}
+    assert ending(traces) == said
+
+
+async def test_the_trace_names_a_failure_without_its_message() -> None:
+    traces = Traces()
+    asked = ask(Search(), Model([], fails=True), traces=traces.client)
+    assert [event async for event in asked] == [Failed(after_words=False)]
+
+    reply = traces.steps()["reply"]
+    assert reply["langfuse.observation.level"] == "ERROR"
+    assert reply["langfuse.observation.status_message"] == "ConnectionError"
+    assert "the provider is gone" not in str(traces.steps())

@@ -1,6 +1,6 @@
 """The door to the answering models: one call through LiteLLM, whoever the provider is."""
 
-from collections.abc import AsyncGenerator, Callable, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Literal, cast
@@ -10,8 +10,6 @@ from pydantic import BaseModel, SecretStr
 
 from konsultant_ai.answering.prompt import Message
 from konsultant_ai.answering.reply import Reply
-
-MAX_TOKENS = 16_000  # the thinking of the model counts too
 
 # LiteLLM 1.114.2 does not know Sonnet 5.6. Without this line it asks for the reply through a tool,
 # which does not promise that the quotes come first, and it counts the call as free.
@@ -27,6 +25,7 @@ class AnswerModel:
     thinking: bool = True  # False turns off what Haiku does by itself; Sonnet 5.6 refuses that
     api_base: str | None = None
     context: int | None = None  # tokens; Ollama cuts a longer prompt without a word
+    max_tokens: int = 16_000  # the thinking counts too
 
 
 HAIKU = AnswerModel("anthropic/claude-haiku-5-5", "low")
@@ -34,6 +33,7 @@ BIELIK = AnswerModel(
     "ollama_chat/SpeakLeash/bielik-minitron-7B-v3.0-instruct:Q4_K_M",
     api_base="http://127.0.0.1:11434",
     context=16_384,
+    max_tokens=600,  # it can write numbers of sentences without an end
 )
 
 
@@ -43,6 +43,8 @@ class Call:
 
     stop: str = ""
     usd: float = 0.0
+    tokens_in: int = 0
+    tokens_out: int = 0  # with the thinking
 
 
 async def reply_pieces(
@@ -61,7 +63,7 @@ async def reply_pieces(
         response_format={"type": "json_schema", "json_schema": schema},
         reasoning_effort=model.effort,
         **({} if model.thinking else {"thinking": {"type": "disabled"}}),
-        max_tokens=MAX_TOKENS,
+        max_tokens=model.max_tokens,
         api_base=model.api_base,
         num_ctx=model.context,
         api_key=key.get_secret_value() if key else None,
@@ -74,11 +76,21 @@ async def reply_pieces(
                 call.stop = choice.finish_reason or call.stop
                 if choice.delta.content:
                     yield choice.delta.content
-            usage = cast(object, getattr(chunk, "usage", None))
-            call.usd = cast(float | None, getattr(usage, "cost", None)) or call.usd
+            if isinstance(usage := cast(object, getattr(chunk, "usage", None)), litellm.Usage):
+                call.usd = cast(float | None, getattr(usage, "cost", None)) or call.usd
+                call.tokens_in, call.tokens_out = usage.prompt_tokens, usage.completion_tokens
 
 
-def writer(
-    model: AnswerModel, key: SecretStr | None
-) -> Callable[[Sequence[Message]], AsyncGenerator[str]]:
-    return lambda messages: reply_pieces(model, messages, key, Call())
+@dataclass(frozen=True, slots=True)
+class GatewayModel:
+    """An answering model with its key, as `answer` asks it."""
+
+    model: AnswerModel
+    key: SecretStr | None = None
+
+    @property
+    def name(self) -> str:
+        return self.model.name
+
+    def reply(self, messages: Sequence[Message], call: Call) -> AsyncGenerator[str]:
+        return reply_pieces(self.model, messages, self.key, call)
