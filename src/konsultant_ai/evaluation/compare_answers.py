@@ -398,10 +398,15 @@ async def run_model(
 
 
 def _checked_again(record: Record, checked: CheckedReply) -> Record:
-    """A kept reply with the quotes that the service would take from it today."""
-    outcome, _ = _read(lambda: checked.add(record.raw))
-    if outcome == "answered":
-        outcome, _ = _read(checked.end)
+    """A kept reply as the service would read it today: letter by letter, because a reply that
+    breaks in the middle has shown its first words by then."""
+
+    def read() -> None:
+        for letter in record.raw:
+            _ = checked.add(letter)
+        checked.end()
+
+    outcome, _ = _read(read)
     now = {"outcome": outcome, "citations": checked.citations, "answer": checked.answer}
     return record.model_copy(update=now)
 

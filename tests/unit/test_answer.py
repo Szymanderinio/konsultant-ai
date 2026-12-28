@@ -4,6 +4,7 @@ import asyncio
 import json
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
+from datetime import UTC, datetime
 from typing import cast
 
 import pytest
@@ -262,7 +263,8 @@ def output(step: dict[str, object]) -> object:
 async def test_the_trace_keeps_the_quote_the_price_and_what_was_found() -> None:
     traces = Traces()
     asked = ask(Search(), Model(GOOD), traces=traces.client)
-    assert [type(event) async for event in asked] == [Text, Text, Done]
+    came = [(type(event), datetime.now(UTC)) async for event in asked]
+    assert [event for event, _ in came] == [Text, Text, Done]
 
     steps = traces.steps()
     assert list(steps) == ["search", "reply", "answer"]
@@ -274,7 +276,8 @@ async def test_the_trace_keeps_the_quote_the_price_and_what_was_found() -> None:
     assert output_text(reply) == "".join(GOOD)
     assert reply["langfuse.observation.cost_details"] == '{"total": 0.5}'
     assert reply["langfuse.observation.usage_details"] == '{"input": 100, "output": 7}'
-    assert "langfuse.observation.completion_start_time" in reply
+    first_words = cast(str, json.loads(str(reply["langfuse.observation.completion_start_time"])))
+    assert datetime.fromisoformat(first_words) <= came[0][1]
     quoted = [{"document": "oc", "variant": "", "page": 3, "text": PASSAGE.text}]
     said = {"ending": "answered", "answer": "Masz 7 dni.", "citations": quoted}
     assert ending(traces) == said

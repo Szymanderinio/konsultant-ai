@@ -85,7 +85,7 @@ def _quote(run: Sentence) -> Citation:
 
 def _disputed(run: Sentence, source: Source) -> bool:
     text = " ".join(run.text.split())
-    first, last = run.passage.page_at(run.start), run.passage.page_at(run.end - 1)
+    first, last = run.passage.page_at(_start(run)), run.passage.page_at(run.end - 1)
     return any(
         any(first <= page <= last for page in mark.pages)
         and any(words in text for words in mark.words)

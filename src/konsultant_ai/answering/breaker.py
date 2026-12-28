@@ -19,6 +19,7 @@ class Breaker:
         self._clock: Callable[[], float] = clock
         self._failures: int = 0
         self._aside_until: float = 0.0
+        self._trying: bool = False
 
     def lets_through(self) -> bool:
         """After the pause one question tries the model, and the others keep passing it by until
@@ -28,11 +29,16 @@ class Breaker:
         if self._clock() < self._aside_until:
             return False
         self._aside_until = self._clock() + self._trial_s
+        self._trying = True
         return True
 
     def failed(self) -> None:
         self._failures += 1
+        self._trying = False
         self._aside_until = self._clock() + ASIDE_S
 
     def worked(self) -> None:
-        self._failures = 0
+        """A reply that began before the failures says nothing about the model now."""
+        if self._failures < FAILURES or self._trying:
+            self._failures = 0
+            self._trying = False

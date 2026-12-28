@@ -14,6 +14,7 @@ from konsultant_ai.answering.reply import Citation, Reply
 from konsultant_ai.corpus.sources import Disputed, Source
 from konsultant_ai.evaluation import compare_answers as comparison
 from konsultant_ai.evaluation.compare_answers import (
+    HEADER,
     Outcome,
     Question,
     Record,
@@ -151,9 +152,22 @@ def test_the_row_counts_quotes_and_answers_without_a_basis_apart() -> None:
         record(checked_s=3.0, whole_s=4.0),
         record("broken", checked_s=9.0, whole_s=9.0, answer=""),
     ]
-    assert table_row("haiku", questions, records) == (
-        "| haiku | 3 of 6 | 1 of 2 | 2 of 4 | 3.0, 3.0 | 4.0, 4.0 | 1.00 |"
-    )
+    titles = [title.strip() for title in HEADER[0].strip("|").split("|")]
+    cells = [cell.strip() for cell in table_row("haiku", questions, records).strip("|").split("|")]
+    assert dict(zip(titles, cells, strict=True)) == {
+        "Model": "haiku",
+        "good": "3 of 6",
+        "right quote": "1 of 2",
+        "answered without a basis": "2 of 4",
+        "first words, s (median, p95)": "3.0, 3.0",
+        "whole answer, s (median, p95)": "4.0, 4.0",
+        "USD per 1000 questions": "1.00",
+    }
+
+
+def test_five_of_a_hundred_answers_are_slower_than_the_p95() -> None:
+    records = [record(whole_s=float(n)) for n in range(1, 101)]
+    assert "| 50.5, 95.0 |" in table_row("haiku", [FOUND] * 100, records)
 
 
 def test_a_step_counts_the_questions_that_are_good_on_one_side_only() -> None:
@@ -313,6 +327,20 @@ async def test_a_kept_answer_is_not_paid_again_and_its_quote_is_read_by_the_code
     _ = file.write_text(file.read_text().replace(QUOTE, "an older cut"))
     assert await run_model(model, [FOUND], [STATUTE]) == [first]
     assert len(asked) == 1
+
+
+async def test_a_reply_that_broke_off_after_its_first_words_is_counted_so_the_second_time_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def reply(*_: object) -> AsyncGenerator[str]:
+        for letter in '{"sentences":[3],"answer":"Masz 7 dni.\tZgłoś"}':  # a raw tab is not JSON
+            yield letter
+
+    monkeypatch.setattr(comparison, "reply_pieces", reply)
+    monkeypatch.setattr(comparison, "RECORDS", tmp_path)
+    model = AnswerModel("local/model", 5, api_base="http://127.0.0.1:1")
+    [given] = await run_model(model, [FOUND], [STATUTE])
+    assert (given.outcome, given.answer) == ("broken", "Masz 7 dni.")
 
 
 async def test_the_table_gives_each_model_its_own_answers_and_the_backup_every_fifth(

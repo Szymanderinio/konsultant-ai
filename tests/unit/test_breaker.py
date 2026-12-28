@@ -51,6 +51,15 @@ def test_a_trial_that_works_brings_the_model_back(clock: Clock, broken: Breaker)
     assert [broken.lets_through() for _ in range(3)] == [True, True, True]
 
 
+def test_a_reply_that_began_before_the_failures_does_not_bring_the_model_back(
+    clock: Clock, broken: Breaker
+) -> None:
+    broken.worked()
+    assert not broken.lets_through()
+    clock.now += ASIDE_S
+    assert [broken.lets_through() for _ in range(2)] == [True, False]
+
+
 def test_a_trial_that_fails_sets_it_aside_again(clock: Clock, broken: Breaker) -> None:
     clock.now += ASIDE_S
     assert broken.lets_through()

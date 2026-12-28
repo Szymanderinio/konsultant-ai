@@ -151,6 +151,13 @@ def test_a_disputed_sentence_stops_the_reply_before_its_first_word(
     assert (stopped.value.reason, checked.answer) == ("disputed", "")
 
 
+def test_the_title_of_a_chunk_does_not_make_its_sentence_disputed() -> None:
+    title = "§ 12. Assistance "  # from page 7, and the text from page 11
+    chunk = Chunk("oc", title + "Auto dostaniesz na 4 dni.", "", ((0, 7), (17, 11)), len(title))
+    [quote] = cited([1], [chunk], disputed(9, "na 4 dni"))
+    assert quote.page == 11
+
+
 def test_a_disputed_sentence_can_start_on_the_page_before() -> None:
     crosses = Chunk("oc", "Auto zastępcze dostaniesz na 4 dni w roku.", "", ((0, 8), (29, 9)))
     with pytest.raises(NoAnswerError) as stopped:

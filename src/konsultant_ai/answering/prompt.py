@@ -43,5 +43,6 @@ def messages(question: str, passages: Sequence[Chunk], titles: Mapping[str, str]
         shown += [f"[{n}] {s.text}" for n, s in sentences.items() if s.passage is passage]
         shown.append("</passage>")
     listed = "\n".join(shown)
-    content = f"<passages>\n{listed}\n</passages>\n\n<question>{question}</question>"
+    asked = escape(question, quote=False)  # so that a customer cannot close the tag
+    content = f"<passages>\n{listed}\n</passages>\n\n<question>{asked}</question>"
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}]
