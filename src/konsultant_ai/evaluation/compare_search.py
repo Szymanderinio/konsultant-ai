@@ -53,6 +53,7 @@ AS_WRITTEN = "+ BM25, words as written"
 LEMMAS = "+ BM25, dictionary forms"
 LEMMAS_DBSF = "+ BM25, dictionary forms, DBSF"
 SEARCHES = (MEANING, AS_WRITTEN, LEMMAS, LEMMAS_DBSF)
+CHOSEN = LEMMAS  # the search of the service (decision 0017): the rerankers are timed on its chunks
 
 NO_RERANKER = "none"
 RERANKERS = {model.name.split("/")[-1]: model for model in (BGE, QWEN3)}
@@ -104,17 +105,21 @@ async def compare(
     sources: list[Source],
     searches: Mapping[str, Find],
     rerankers: Mapping[str, Points],
+    chosen: str,
 ) -> dict[Row, list[Result]]:
     """The score and the time of every question in every row.
 
     The searches find many of the same chunks, and the points of a chunk do not depend on the
-    others, so a reranker reads each chunk once. Its time is that of the first search, where every
-    chunk is new to it; the other searches give it as many chunks.
+    others, so a reranker reads each chunk once. It starts with the `chosen` search, where every
+    chunk is new to it, and the time of that reading counts for the other searches too: they give
+    it as many chunks, but of another length.
     """
-    results: dict[Row, list[Result]] = {}
+    results: dict[Row, list[Result]] = {
+        Row(name, model): [] for model in (NO_RERANKER, *rerankers) for name in searches
+    }
 
     def add(row: Row, item: GoldenItem, chunks: list[Chunk], seconds: float) -> None:
-        results.setdefault(row, []).append(Result(score(item, chunks), seconds))
+        results[row].append(Result(score(item, chunks), seconds))
 
     for number, item in enumerate(items, start=1):
         if number % 10 == 0:
@@ -129,12 +134,11 @@ async def compare(
             add(Row(name, NO_RERANKER), item, found[name], took[name])
         for model, points in rerankers.items():
             once = _once(points)
-            reading: float | None = None
+            start = perf_counter()
+            top(item.question, found[chosen], once, FOUND)
+            reading = perf_counter() - start
             for name, chunks in found.items():
-                start = perf_counter()
                 ordered = top(item.question, chunks, once, FOUND)
-                seconds = perf_counter() - start
-                reading = seconds if reading is None else reading
                 add(Row(name, model), item, ordered, took[name] + reading)
     return results
 
@@ -260,8 +264,8 @@ async def measure(first: int | None, short: bool) -> dict[Row, list[Result]]:
     try:
         encode, lemmatize = encoder(BGE_M3), lemmatizer()
         async with qdrant_searches(client, chunks, encode, lemmatize) as searches:
-            await compare(items[:WARM_UP], benchmark.sources, searches, rerankers)
-            return await compare(items, benchmark.sources, searches, rerankers)
+            await compare(items[:WARM_UP], benchmark.sources, searches, rerankers, CHOSEN)
+            return await compare(items, benchmark.sources, searches, rerankers, CHOSEN)
     finally:
         await client.close()
 
@@ -293,9 +297,17 @@ def by_question(results: dict[Row, list[Result]]) -> str:
     return json.dumps(places, ensure_ascii=False)
 
 
+def _at_least_one(text: str) -> int:
+    if (number := int(text)) < 1:
+        raise argparse.ArgumentTypeError(f"{number} is not at least 1")
+    return number
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Compare the ways to search.")
-    parser.add_argument("--first", type=int, help="only this many questions, and only print")
+    parser.add_argument(
+        "--first", type=_at_least_one, help="only this many questions, and only print"
+    )
     parser.add_argument("--short", action="store_true", help="the short queries, and only print")
     args = parser.parse_args(argv)
     first, short = cast(int | None, args.first), cast(bool, args.short)
@@ -303,6 +315,7 @@ def main(argv: list[str]) -> int:
     table = report(results)
     print(table)
     if first is None and not short:
+        BY_QUESTION.parent.mkdir(parents=True, exist_ok=True)
         BY_QUESTION.write_text(by_question(results), encoding="utf-8")
         readme = README.read_text(encoding="utf-8")
         README.write_text(put_table(readme, table, START, END), encoding="utf-8")
