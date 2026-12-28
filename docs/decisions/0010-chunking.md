@@ -90,7 +90,7 @@ their variant, and the questions with the answer in the first 5, of 81, are:
 - The name of the variant is kept beside the text, in the field `variant` (agreed with the owner on
   2026-12-28): the search does not read it, the model that writes the answer will (M4). It is the
   "WARIANT" heading of UNIQA (33 of the 39 chunks of § 3 do not say it in the text) or the "ROZDZIAŁ" of
-  PZU, which joins eight insurances in one document (46 of the 107 chunks about one of them do not say
+  PZU, which joins eight insurances in one document (46 of the 105 chunks about one of them do not say
   which: "Suma ubezpieczenia wynosi 4 000 000").
 - Open: 9 of the 56 Generali chunks about one of its four insurances do not name it. Two of the four names
   are plain text for Docling, so a rule for them needs its own look.
