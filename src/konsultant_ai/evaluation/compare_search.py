@@ -37,7 +37,7 @@ from konsultant_ai.retrieval.chunking import Chunk, chunks_to_index
 from konsultant_ai.retrieval.index import DBSF, RRF, Fusion, build, by_meaning, by_words, search
 from konsultant_ai.retrieval.lemmas import Lemmatize, lemmatizer, search_words
 from konsultant_ai.retrieval.models import BGE_M3, encoder, token_counter
-from konsultant_ai.retrieval.rerank import BGE, QWEN3, Points, reranker, top
+from konsultant_ai.retrieval.rerank import RERANKERS, Points, reranker, top
 from konsultant_ai.retrieval.vectors import Encode
 
 START, END = "<!-- make compare-search: start -->", "<!-- make compare-search: end -->"
@@ -56,8 +56,8 @@ SEARCHES = (MEANING, AS_WRITTEN, LEMMAS, LEMMAS_DBSF)
 CHOSEN = LEMMAS  # the search of the service (decision 0017): the rerankers are timed on its chunks
 
 NO_RERANKER = "none"
-RERANKERS = {model.name.split("/")[-1]: model for model in (BGE, QWEN3)}
-RERANKER_NAMES = tuple(RERANKERS)
+RERANKER_MODELS = {model.name.split("/")[-1]: model for model in RERANKERS}
+RERANKER_NAMES = tuple(RERANKER_MODELS)
 BGE_NAME, QWEN3_NAME = RERANKER_NAMES
 
 type Find = Callable[[str, set[str]], Awaitable[list[Chunk]]]  # question, documents -> chunks
@@ -158,7 +158,11 @@ def _once(points: Points) -> Points:
 
 @asynccontextmanager
 async def qdrant_searches(
-    client: AsyncQdrantClient, chunks: list[Chunk], encode: Encode, lemmatize: Lemmatize
+    client: AsyncQdrantClient,
+    chunks: list[Chunk],
+    encode: Encode,
+    lemmatize: Lemmatize,
+    limit: int = FOUND,
 ) -> AsyncGenerator[dict[str, Find]]:
     """The four searches over the chunks, in two collections that are gone afterwards."""
 
@@ -174,7 +178,7 @@ async def qdrant_searches(
         async def find(question: str, documents: set[str]) -> list[Chunk]:
             [vector] = encode([question])
             lists = [by_meaning(vector, documents, LIST), *second(question, documents)]
-            return await search(client, collection, lists, FOUND, fusion)
+            return await search(client, collection, lists, limit, fusion)
 
         return find
 
@@ -259,7 +263,7 @@ async def measure(first: int | None, short: bool) -> dict[Row, list[Result]]:
         items = of_a_few_words(items, SHORT_QUERIES.read_text(encoding="utf-8"))
     items = items[:first]
     chunks = chunks_to_index(benchmark.documents, token_counter())
-    rerankers = {name: reranker(model) for name, model in RERANKERS.items()}
+    rerankers = {name: reranker(model) for name, model in RERANKER_MODELS.items()}
     client = AsyncQdrantClient(url=Settings().qdrant_url, timeout=QDRANT_TIMEOUT_S)
     try:
         encode, lemmatize = encoder(BGE_M3), lemmatizer()

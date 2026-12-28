@@ -52,12 +52,14 @@ def cut(
     ]
 
 
-def chunks_to_index(documents: dict[str, list[Block]], count: CountTokens) -> list[Chunk]:
+def chunks_to_index(
+    documents: dict[str, list[Block]], count: CountTokens, overlap: int = OVERLAP
+) -> list[Chunk]:
     """The chunks of the best way of cutting (`by_heading`), each with its variant."""
     return [
         Chunk(document, text, variant)
         for document, blocks in documents.items()
-        for text, variant in _with_variants(blocks, MAX_TOKENS, OVERLAP, count)
+        for text, variant in _with_variants(blocks, MAX_TOKENS, overlap, count)
     ]
 
 
