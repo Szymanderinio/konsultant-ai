@@ -4,7 +4,7 @@
 the answer sees no more than that.
 """
 
-from math import log2
+from math import comb, log2
 
 
 def recall_at_k(found: list[str], good: set[str], k: int) -> float:
@@ -38,3 +38,13 @@ def ndcg_at_k(found: list[str], grades: dict[str, int], k: int) -> float:
     got = [grades.get(chunk, 0) for chunk in found[:k]]
     ideal = sorted(grades.values(), reverse=True)[:k]
     return dcg(got) / dcg(ideal)
+
+
+def sign_test(only_a: int, only_b: int) -> float:
+    """How often chance splits the questions that differ at least this unevenly (exact, two-sided).
+
+    A question that both ways find, or neither, says nothing about which is better and is left out.
+    """
+    n = only_a + only_b
+    tail = sum(comb(n, k) for k in range(min(only_a, only_b) + 1))
+    return min(1.0, 2 * tail / (1 << n))

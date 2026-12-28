@@ -3,7 +3,8 @@
 One record per choice that someone could reasonably make differently, from
 [`0000-template.md`](0000-template.md). A record is `Proposed` until the project owner accepts it;
 a later record can supersede an earlier one, which then says so. `make docs-check` fails when a record
-misses one of the template's sections or this index.
+misses one of the template's sections or this index. A milestone reaches `main` as one squashed commit; the
+commits a record names are in its pull request on GitHub (`gh pr view <number> --json commits`).
 
 | Record | Status |
 |---|---|
@@ -18,3 +19,9 @@ misses one of the template's sections or this index.
 | [0009 Ranking metrics: our own, checked against scikit-learn](0009-ranking-metrics.md) | Accepted |
 | [0010 Chunking: at most 450 tokens, an overlap of 90, cut from Docling's JSON](0010-chunking.md) | Accepted |
 | [0011 Embedding models run with sentence-transformers, tokens counted with tokenizers](0011-running-embedding-models.md) | Accepted |
+| [0012 Tables are in the chunks, one line per row with its column names](0012-tables-in-chunks.md) | Accepted |
+| [0013 Polish word forms for BM25: spaCy, its model downloaded apart](0013-polish-word-forms.md) | Accepted |
+| [0014 Qdrant through qdrant-client, BM25 from its text index](0014-qdrant-client-and-bm25.md) | Accepted |
+| [0015 The reranker reads the variant in front of the text](0015-variant-for-the-reranker.md) | Accepted |
+| [0016 Token weights of bge-m3: its own layer on top of sentence-transformers](0016-token-weights-from-bge-m3.md) | Superseded by 0017 |
+| [0017 Which search the service uses](0017-search-for-the-service.md) | Accepted |

@@ -5,7 +5,14 @@ import random
 import pytest
 
 from konsultant_ai.corpus.blocks import Block
-from konsultant_ai.retrieval.chunking import CHUNKERS, by_heading, by_paragraph, by_size
+from konsultant_ai.retrieval.chunking import (
+    CHUNKERS,
+    Chunk,
+    by_heading,
+    by_paragraph,
+    by_size,
+    chunks_to_index,
+)
 
 
 def words(text: str) -> int:
@@ -91,6 +98,122 @@ def test_by_heading_keeps_the_text_before_the_first_heading() -> None:
 def test_by_heading_cuts_a_long_section_by_paragraph() -> None:
     blocks = [heading("Kradzież"), paragraph("a b c"), paragraph("d e"), paragraph("f g")]
     assert by_heading(blocks, 6, 2, words) == ["Kradzież a b c d e", "d e f g"]
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        ["§ 12. Wariant Plus"],
+        ["Zakres ubezpieczenia § 3"],
+        ["ROZDZIAŁ II"],
+        ["Rozdział 3", "Składka"],
+    ],
+)
+def test_by_heading_puts_the_chapter_title_in_front_of_every_chunk(title: list[str]) -> None:
+    blocks = [*map(heading, title), paragraph("a b c"), heading("Holowanie"), paragraph("d e f g")]
+    chapter = " ".join(title)
+
+    chunks = by_heading(blocks, words(chapter) + 4, 0, words)
+
+    assert chunks == [f"{chapter} a b c", f"{chapter} Holowanie", f"{chapter} d e f g"]
+
+
+def test_by_heading_changes_the_title_with_the_chapter() -> None:
+    blocks = [
+        paragraph("wstęp"),
+        heading("§ 1"), paragraph("a"), heading("Kradzież z § 9 umowy"), paragraph("b"),
+        heading("§ 2"), paragraph("c"), heading("Szkoda"), paragraph("d"),
+    ]  # fmt: skip
+    assert by_heading(blocks, 10, 0, words) == [
+        "wstęp", "§ 1 a", "§ 1 Kradzież z § 9 umowy b", "§ 2 c", "§ 2 Szkoda d",
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("title", "first", "second"),
+    [
+        (["§ 9. Wypłata"], "Kradzież", "Szkoda całkowita"),
+        (["WYPŁATA", "§ 9"], "Kradzież", "Szkoda całkowita"),
+        (["Rozdział 12", "Świadczenia"], "1. Holowanie", "2. Nocleg"),
+    ],
+)
+def test_the_title_of_a_chapter_ends_before_its_first_subsection(
+    title: list[str], first: str, second: str
+) -> None:
+    blocks = [
+        *map(heading, title),
+        heading(first), paragraph("a"),
+        heading(second), paragraph("b"),
+    ]  # fmt: skip
+    chapter = " ".join(title)
+
+    assert by_heading(blocks, 10, 0, words) == [f"{chapter} {first} a", f"{chapter} {second} b"]
+
+
+def test_a_chapter_without_text_does_not_give_its_title_to_the_next_one() -> None:
+    blocks = [
+        heading("Rozdział 9"), heading("(pominięty)"),
+        heading("Rozdział 10"), heading("Przepisy końcowe"), paragraph("a"),
+    ]  # fmt: skip
+    assert by_heading(blocks, 10, 0, words) == [
+        "Rozdział 9 (pominięty)", "Rozdział 10 Przepisy końcowe a",
+    ]  # fmt: skip
+
+
+def test_a_chapter_without_text_keeps_its_title() -> None:
+    assert by_heading([heading("§ 7"), heading("(uchylony)")], 10, 0, words) == ["§ 7 (uchylony)"]
+
+
+def test_a_chunk_that_mentions_its_chapter_still_gets_the_title() -> None:
+    blocks = [heading("§ 8"), paragraph("a b c d"), paragraph("jak w § 8 ust. 2")]
+    assert by_heading(blocks, 9, 0, words) == ["§ 8 a b c d", "§ 8 jak w § 8 ust. 2"]
+
+
+# what goes to the index: the same chunks, with the variant beside the text
+
+
+def test_a_chunk_names_its_variant_beside_the_text_until_the_next_chapter() -> None:
+    blocks = [
+        heading("Zakres § 3"), paragraph("wspólne"),
+        heading("WARIANT KOMFORT"), paragraph("4 dni"),
+        heading("WARIANT VIP"), paragraph("15 dni"), heading("Hotel"), paragraph("3 doby"),
+        heading("§ 4"), paragraph("wyłączenia"),
+    ]  # fmt: skip
+
+    chunks = chunks_to_index({"uniqa": blocks}, words)
+
+    assert [(chunk.variant, chunk.text) for chunk in chunks] == [
+        ("", "Zakres § 3 wspólne"),
+        ("WARIANT KOMFORT", "Zakres § 3 WARIANT KOMFORT 4 dni"),
+        ("WARIANT VIP", "Zakres § 3 WARIANT VIP 15 dni"),
+        ("WARIANT VIP", "Zakres § 3 Hotel 3 doby"),
+        ("", "§ 4 wyłączenia"),
+    ]
+
+
+def test_the_chunks_in_the_index_repeat_the_end_of_the_one_before() -> None:
+    sentences = [f"zdanie{n} " + "słowo " * 59 for n in range(10)]  # 60 words each
+
+    first, second = chunks_to_index({"uniqa": [paragraph(s.strip()) for s in sentences]}, words)
+
+    assert (first.text.split()[0], words(first.text)) == ("zdanie0", 420)
+    assert second.text.split()[0] == "zdanie6"  # the last of the first chunk: 60 of the 90 words
+
+
+def test_a_chunk_names_the_insurance_of_its_part_until_the_next_part() -> None:
+    blocks = [
+        heading("ROZDZIAŁ II"), heading("PZU AUTO AC"), heading("§ 7"), paragraph("a"),
+        heading("SUMA § 8"), paragraph("b"),
+        heading("ROZDZIAŁ III"), heading("OCHRONA"), heading("§ 21"), paragraph("c"),
+    ]  # fmt: skip
+
+    chunks = chunks_to_index({"pzu": blocks}, words)
+
+    assert chunks == [
+        Chunk("pzu", "ROZDZIAŁ II PZU AUTO AC § 7 a", "ROZDZIAŁ II PZU AUTO AC"),
+        Chunk("pzu", "SUMA § 8 b", "ROZDZIAŁ II PZU AUTO AC"),
+        Chunk("pzu", "ROZDZIAŁ III OCHRONA § 21 c", "ROZDZIAŁ III OCHRONA"),
+    ]
 
 
 # what holds for every way of cutting

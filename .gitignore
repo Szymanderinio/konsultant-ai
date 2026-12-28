@@ -16,6 +16,7 @@ dist/
 data/raw/
 data/converted/
 data/cache/
+data/models/
 
 # Throwaway scripts and notes (CLAUDE.md, rule 11)
 scratch/

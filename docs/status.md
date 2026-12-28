@@ -8,7 +8,7 @@ passes; the row then names the commit.
 | M0 Foundation | done | `make ci` and `make test-integration` green, 2026-12-21, `9fe5330`; first audit in [`audits/2026-12-21.md`](audits/2026-12-21.md) |
 | M1 Corpus and golden set | done | `make corpus`, `make test`, `pytest -m corpus` green, 2026-12-22, `58b6506`; decisions 0007–0008 accepted; audited with M2 in [`audits/2026-12-26.md`](audits/2026-12-26.md) |
 | M2 Chunking and embeddings | done | `make ci`, `pytest -m corpus` and `make compare` green, 2026-12-26, pull request 1; table in the README; decisions 0009–0011 accepted; audit in [`audits/2026-12-26.md`](audits/2026-12-26.md) |
-| M3 Hybrid search and reranking | not started | |
+| M3 Hybrid search and reranking | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare` and `make compare-search` green, 2026-12-28, pull request 3; tables in the README; the search for M4 chosen (decision 0017); decisions 0012–0015 and 0017 accepted; audit in [`audits/2026-12-28-2.md`](audits/2026-12-28-2.md) |
 | M4 Answering service | not started | |
 | M5 Agent | not started | |
 | M6 Evaluation | not started | |
@@ -19,11 +19,14 @@ passes; the row then names the commit.
 
 ## Open items
 
-- The repository is private until M3 is done (the owner's decision, 2026-12-26). Before that the README
-  gets its final order: results first, one real question with the passage that answers it, then how
-  the project is built.
-- No question names a paragraph or a point ("§ 12 ust. 3"), and the number of a list item is not in its
-  chunk (decision 0010). Both matter for a search by words: decide before measuring M3.
-- 10 tables are not in the chunks, among them the cover of each assistance variant (decision 0010).
-- No person has read the 90 questions against the documents (`eval/README.md`). The owner
-  reads a sample of about 10 before publication (agreed 2026-12-26); M6 needs 30 human labels in any case.
+- The repository is private until the owner says otherwise. What had to come first is done: M3 and the final order
+  of the README.
+- No question names a paragraph or a point ("§ 12 ust. 3"). Customers hardly ever do: 2 of 14,698
+  questions in [InsuranceQA](https://huggingface.co/datasets/rvpierre/insurance-qa-en), read on
+  2026-12-27. The number of a list item is still not in its chunk (decision 0010); M4 needs it to cite
+  a point.
+- 9 of the 56 Generali chunks about one of its four insurances do not say which one (decision 0010).
+- The chosen search misses 14 of 122 answers, 8 of them among the 15 questions about the statute; for 11 of
+  the 14 the chunk is not in the first 20 (README, decision 0017).
+- The owner has read 10 of the 137 questions with their quotes (2026-12-28, `eval/README.md`), the sample agreed
+  before publication; no person has read the others. M6 needs 30 human labels in any case.

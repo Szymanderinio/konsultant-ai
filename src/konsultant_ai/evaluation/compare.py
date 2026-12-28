@@ -56,14 +56,18 @@ class Score:
 
 
 def holds_answer(item: GoldenItem, chunk: Chunk) -> bool:
-    if item.quote is None:
+    """The whole quote, under the variant the question names. Only the chunks of the index know
+    their variant (`chunks_to_index`); for the others the quote decides."""
+    if item.quote is None or chunk.document != item.document:
         return False
-    return chunk.document == item.document and normalize(item.quote) in normalize(chunk.text)
+    if item.variant and chunk.variant and chunk.variant != item.variant:
+        return False
+    return normalize(item.quote) in normalize(chunk.text)
 
 
 def score(item: GoldenItem, ranking: list[Chunk]) -> Score:
     """The metrics of one question. Two chunks can hold the same quote, from the overlap or because
-    the document says it twice (8 of the 75 quotes); the higher one is the answer, and the copy
+    the document says it twice (16 of the 122 quotes); the higher one is the answer, and the copy
     below it neither helps nor hurts."""
     found = [str(place) for place in range(len(ranking))]
     good = next((str(p) for p, chunk in enumerate(ranking) if holds_answer(item, chunk)), None)
@@ -107,13 +111,13 @@ def table_row(model: str, chunker: str, chunks: int, scores: list[Score]) -> str
     return f"| {' | '.join(cells)} |"
 
 
-def put_table(readme: str, table: str) -> str:
+def put_table(readme: str, table: str, start: str = START, end: str = END) -> str:
     """The README with the text between the two markers replaced."""
-    before, start, rest = readme.partition(START)
-    _, end, after = rest.partition(END)
-    if not (start and end):
-        raise ValueError(f"the README has no `{START}` ... `{END}`")
-    return f"{before}{START}\n\n{table}\n\n{END}{after}"
+    before, has_start, rest = readme.partition(start)
+    _, has_end, after = rest.partition(end)
+    if not (has_start and has_end):
+        raise ValueError(f"the README has no `{start}` ... `{end}`")
+    return f"{before}{start}\n\n{table}\n\n{end}{after}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,7 +131,7 @@ def load_benchmark() -> Benchmark:
     sources = load_sources(SOURCES)
     return Benchmark(
         sources=sources,
-        documents={source.id: load_blocks(CONVERTED, source.id) for source in sources},
+        documents={source.id: load_blocks(CONVERTED, source) for source in sources},
         items=load_golden(GOLDEN),
     )
 

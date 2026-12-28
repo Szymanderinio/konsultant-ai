@@ -4,13 +4,10 @@ tokenizer (17 MB)."""
 import pytest
 
 from konsultant_ai.evaluation.compare import holds_answer, load_benchmark
-from konsultant_ai.retrieval.chunking import CHUNKERS, MAX_TOKENS, OVERLAP, cut
+from konsultant_ai.retrieval.chunking import CHUNKERS, MAX_TOKENS, OVERLAP, chunks_to_index, cut
 from konsultant_ai.retrieval.models import token_counter
 
 pytestmark = pytest.mark.corpus
-
-# Cutting by size loses one answer, the longest one (decision 0010).
-CUT_QUOTES = {"size": {"q019"}}
 
 
 @pytest.mark.parametrize("name", CHUNKERS)
@@ -23,4 +20,83 @@ def test_chunks_fit_and_hold_the_quotes_whole(name: str) -> None:
     assert max(count(chunk.text) for chunk in chunks) <= MAX_TOKENS
     answerable = [item for item in benchmark.items if item.kind == "answerable"]
     lost = {i.id for i in answerable if not any(holds_answer(i, chunk) for chunk in chunks)}
-    assert lost == CUT_QUOTES.get(name, set())
+    assert lost == set()
+
+
+def test_a_question_whose_quote_is_in_two_variants_names_one_of_them() -> None:
+    benchmark = load_benchmark()
+    chunks = chunks_to_index(benchmark.documents, token_counter())
+    answerable = [item for item in benchmark.items if item.kind == "answerable"]
+
+    variants = {i.id: {c.variant for c in chunks if holds_answer(i, c)} for i in answerable}
+
+    assert {item_id: found for item_id, found in variants.items() if len(found) != 1} == {}
+
+
+def test_every_chunk_of_the_allianz_variants_says_which_one_it_is_about() -> None:
+    blocks = load_benchmark().documents["allianz-assistance"]
+    start, end = (
+        next(n for n, block in enumerate(blocks) if block.text.startswith(chapter))
+        for chapter in ("§10.", "§13.")
+    )
+
+    chunks = CHUNKERS["heading"](blocks[start:end], MAX_TOKENS, OVERLAP, token_counter())
+
+    assert len(chunks) > 30
+    names = (
+        "Wariant Assistance Podstawowy",
+        "Wariant Assistance Standard",
+        "Wariant Assistance Plus",
+    )
+    assert [chunk[:60] for chunk in chunks if not any(name in chunk for name in names)] == []
+
+
+@pytest.mark.parametrize(
+    ("document", "chapter", "subsection"),
+    [
+        ("allianz-ac", "§ 9. Zasady ustalania", "odszkodowań w przypadku Kradzieży Ubezpieczonego"),
+        ("generali-assistance", "Rozdział 12 Świadczenia", "1. Holowanie pojazdu"),
+        ("oc-ustawa", "Rozdział 10 Przepisy epizodyczne", "Rozdział 9 Zmiany"),
+    ],
+)
+def test_a_chapter_title_does_not_name_a_subsection_or_another_chapter(
+    document: str, chapter: str, subsection: str
+) -> None:
+    blocks = load_benchmark().documents[document]
+
+    chunks = CHUNKERS["heading"](blocks, MAX_TOKENS, OVERLAP, token_counter())
+
+    of_chapter = [chunk for chunk in chunks if chunk.startswith(chapter)]
+    assert len(of_chapter) > 3
+    assert sum(subsection in chunk[:250] for chunk in of_chapter[1:]) <= 1
+
+
+def test_every_chunk_names_the_uniqa_variant_and_the_pzu_insurance_it_is_about() -> None:
+    chunks = chunks_to_index(load_benchmark().documents, token_counter())
+    uniqa = [c for c in chunks if c.document == "uniqa-assistance" and "Assistance § 3" in c.text]
+    pzu = [c for c in chunks if c.document == "pzu-auto"]
+
+    assert {chunk.variant for chunk in uniqa} == {
+        "",
+        "WARIANT PODSTAWOWY",
+        "WARIANT KOMFORT EXTRA",
+        "WARIANT PREMIUM EXTRA",
+        "WARIANT VIP EXTRA",
+    }
+    assert sum(not chunk.variant for chunk in uniqa) == 1  # what all four have in common
+    insurances = ("AC", "OCHRONA", "POMOC W DRODZE", "SZYBA", "NNW", "NNW MAX", "ZIELONA KARTA")
+    named = {chunk.variant for chunk in pzu}
+    assert [name for name in insurances if not any(name in variant for variant in named)] == []
+    parts = [c.variant.split()[1] for c in pzu if c.variant]
+    assert list(dict.fromkeys(parts)) == [
+        "I",
+        "II",
+        "III",
+        "IV",
+        "V",
+        "VI",
+        "VII",
+        "VIII",
+        "IX",
+        "X",
+    ]

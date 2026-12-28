@@ -1,14 +1,16 @@
 # Golden set
 
-[`golden.jsonl`](golden.jsonl): 90 items for M1 (docs/spec.md). 60 answerable questions in Polish,
-15 in English about the Polish documents, and 15 in Polish that the corpus does not answer. Each
-answerable item gives the document, the page and a verbatim quote that answers it, a short reference
-answer, and the customer's `insurer`: retrieval searches that insurer's documents plus the OC statute
-(decision [0008](../docs/decisions/0008-golden-set-drafting.md)). A question without an insurer, like
-the 15 about the statute, searches all six documents.
+[`golden.jsonl`](golden.jsonl): 137 items, 90 from M1 (docs/spec.md) and from M3 6 about tables and 41 about
+variants. 107 are answerable questions in Polish, 15 are in English about the Polish documents, and 15 in
+Polish are not answered by the corpus. Each answerable item gives the document, the page and a verbatim
+quote that answers it, a short reference answer, and the customer's `insurer`: retrieval searches that
+insurer's documents plus the OC statute (decision [0008](../docs/decisions/0008-golden-set-drafting.md)). A
+question without an insurer, like the 15 about the statute, searches all six documents. A question about a
+variant (UNIQA) or one insurance (PZU) from M3 also has `variant`, written as in the chunks: the right chunk
+holds the quote and is about that variant.
 
-`make test` checks the counts, ids, pages and insurer scope; `uv run pytest -m corpus`, after
-`make corpus`, checks that every quote is on its page.
+`make test` checks the counts, ids, pages and insurer scope; `make test-corpus`, after
+`make corpus`, checks that every quote is on its page and under one variant.
 
 ## How it was made (2026-12-22)
 
@@ -28,14 +30,69 @@ the answer before and after, are in [`drafts/review-changes.jsonl`](drafts/revie
 verification then changed 8 answers once more (q002, q006, q015, q022, q027, q034, q040, q050); the raw drafts are in
 [`drafts/golden-draft.jsonl`](drafts/golden-draft.jsonl).
 
+## Six questions about tables (2026-12-27)
+
+The drafting model read the text of the pages without the tables, so no question could be about one.
+q091–q096 were written by the Claude Code session that put the tables into the chunks (decision
+[0012](../docs/decisions/0012-tables-in-chunks.md)), each about a fact that is only in a table, and
+checked against the page of the PDF. A quote from a table is its row as the chunks have it, with the
+column names. On 2026-12-28 an agent that had not written them read them against the PDFs: the questions
+and quotes stood, four answers (q092, q094, q095, q096) lacked a condition from another paragraph and
+were completed.
+
+## 41 questions about variants (2026-12-28)
+
+Two agents wrote 49 questions that name the variant (UNIQA) or the insurance (PZU) from the documents,
+without knowing that they were for decision [0015](../docs/decisions/0015-variant-for-the-reranker.md)
+([`drafts/variant-questions.jsonl`](drafts/variant-questions.jsonl), the wording that was measured there).
+The owner's condition for the set: at least two or three rounds of review, and only questions with
+nothing left to doubt. The agents of rounds 2, 3 and 4 were new each time and did not see earlier findings.
+
+| Round | Who | Result |
+|---|---|---|
+| Before the measurement | an agent that did not draft | 2 of 49 refused: the answer left out a condition (p09, p24) |
+| 1 | the Claude Code session | 4 of 47 asked for a fact already in the set (q033, q034, q035, q066) and are out; the other 43 rewritten |
+| 2 | an agent that answered the questions from the terms, without the reference answers | the same answer to all 43; questions that left a condition open now state it |
+| 2 | an agent for the facts | 10 to fix: 6 quotes that did not name the benefit, 4 questions with an open condition |
+| 2 | an agent for the language | 18 of 43 with an unclear or unnatural sentence |
+| 3 | two new agents, facts and language | facts: no error, 2 details; language: 1 error |
+| 4 | two new agents, facts and language | no error in the 41 |
+
+Two of the 43 are not in the set, because their quote does not say what it is about: u09 (days of a
+replacement car after a breakdown, Komfort Extra) and p23 (the cost of a lawyer in a speeding case). The
+quote is one point of a long list, and the whole list does not fit in one chunk of every chunker.
+
+## 30 short queries (2026-12-28)
+
+The shortest question of the set has 7 words. [`short-queries.jsonl`](short-queries.jsonl) asks 30 of the
+same questions the way people type into a search box ("zgubiony kluczyk co zrobić"); the quote that answers
+stays. They are not part of the 137, and `make compare-search SHORT=1` measures them apart (decision
+[0017](../docs/decisions/0017-search-for-the-service.md)).
+
+- Which questions: every third of the 107 Polish ones with an answer, so nobody picked them. That is 36.
+- Who wrote them: an agent that saw only the questions, neither the documents nor the purpose. A phrase
+  copied from the terms would help the search by words.
+- What fell out: another agent dropped 5 phrases that ask about something else once shortened (q056, q062,
+  q091, q118, q130) and doubted q094. The table of the document has two limits for that phrase, so it is out.
+- The list was closed before the first search with it.
+
 ## Limits
 
-- The reviews were done by agents. The owner decided the insurer rule; no person has read all 90
-  items against the documents yet.
+- The reviews were done by agents. The owner decided the insurer rule and read 10 items with their quotes on
+  2026-12-28: every second one about tables (q091, q093, q095) and every sixth about variants (q097 to q133).
+  The one remark: an answer should speak to the customer, so three answers (q092, q094, q095) changed their
+  wording. No person has read the other 127 against the documents.
+- The questions are not spread evenly: 34 of the 122 with an answer are about PZU, 33 UNIQA, 25 Allianz,
+  15 Generali and 15 the statute.
+- 7 of the 41 quotes about variants are word for word under another variant too. The chunks of the index know
+  their variant, so there the wrong one is a miss; `make compare` cuts without variants and counts it as
+  a hit, for every chunker alike.
 - No question names a paragraph or a point ("§ 12 ust. 3"), so this set cannot show whether a search
   finds one.
 - The set reflects what the drafting model found worth asking; the reviews checked each item, not
   that every clause of every document is covered.
-- Two reference answers use a fact from a neighbouring page that the one-page quote cannot hold:
-  q002 (the policy does not renew if the premium is unpaid, statute p. 12) and q040 (a local tow is
-  refunded on a motorway, PZU p. 16).
+- Seven reference answers use a fact from a page that the one-page quote cannot hold:
+  q002 (the policy does not renew if the premium is unpaid, statute p. 12), q040 (a local tow is
+  refunded on a motorway, PZU p. 16), q092 (the hourly rate, Allianz AC p. 9), q094 (twice in the policy
+  period, Generali p. 9), q095 and q096 (the conditions and what is not paid, Generali p. 11). In q136
+  "OC" is an OC policy at PZU, a definition on p. 5.

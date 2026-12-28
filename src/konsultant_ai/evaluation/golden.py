@@ -6,6 +6,8 @@ Unanswerable items have no document; the right behaviour for them is a hand-off.
 `insurer` is the customer's insurer: retrieval searches only that insurer's documents plus the
 shared OC statute, as a contact centre serves one company's knowledge base (decision 0008). It is
 empty when the answer is the same for every insurer (the statute) and for unanswerable items.
+`variant` is the variant or the insurance the question names, written as in `Chunk.variant`: UNIQA
+repeats the same sentence under several variants, and only the one of the customer is the answer.
 """
 
 import json
@@ -21,9 +23,10 @@ from konsultant_ai.corpus.sources import Source
 
 GOLDEN = ROOT / "eval" / "golden.jsonl"
 
-# The M1 acceptance criterion: (language, kind) -> how many items.
+# (language, kind) -> items: the acceptance criterion of M1, and from M3 6 questions about tables
+# and 41 about variants.
 REQUIRED_COUNTS: dict[tuple[str, str], int] = {
-    ("pl", "answerable"): 60,
+    ("pl", "answerable"): 107,
     ("en", "answerable"): 15,
     ("pl", "unanswerable"): 15,
 }
@@ -41,6 +44,7 @@ class GoldenItem(BaseModel):
     quote: str | None = Field(default=None, min_length=20)
     answer: str = Field(min_length=10)
     insurer: str | None = None
+    variant: str | None = None
 
     @model_validator(mode="after")
     def _evidence_matches_kind(self) -> Self:

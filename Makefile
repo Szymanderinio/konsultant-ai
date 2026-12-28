@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration docs-check audit-due readme-media corpus compare ci
+.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model compare compare-search ci
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -32,6 +32,9 @@ test:  ## unit and tool tests: no services needed
 test-integration: up  ## tests against the compose services
 	uv run pytest -m integration
 
+test-corpus: lemma-model  ## tests on the real documents and Polish model (needs `make corpus`)
+	uv run --group lemmas pytest -m corpus
+
 docs-check:  ## links, CLAUDE.md budget, decision records
 	uv run python tools/docs_check.py
 
@@ -41,8 +44,14 @@ audit-due:  ## fails when the periodic audit is overdue
 corpus:  ## download the sources (hash-checked) and convert them with Docling
 	uv run --group corpus python -m konsultant_ai.corpus
 
+lemma-model:  ## download the Polish spaCy model (GPL-3.0, hash-checked) to data/models/
+	uv run python -m konsultant_ai.retrieval.lemmas
+
 compare:  ## compare embedding models and chunkers (needs `make corpus`), write the README table
 	uv run --group embeddings python -m konsultant_ai.evaluation.compare
+
+compare-search: up lemma-model  ## compare searches and rerankers (needs `make corpus`), write the README table
+	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_search $(if $(FIRST),--first $(FIRST)) $(if $(SHORT),--short)
 
 readme-media: up  ## recapture the README images from the running system
 	uv run python tools/readme_media.py

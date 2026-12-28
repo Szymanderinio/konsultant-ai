@@ -16,6 +16,7 @@ script, and a run with the wrong model, prompt or schema would have passed.
 - **Has fakes that remember what they were given.** A fake that swallows its arguments (`**_`) lets a
   wrong model, prompt or key through. Where the program pays, publishes or answers another program,
   assert what leaves it: the request, the table with its column titles, the hook's output.
+  What a fake returns comes from a run of the real thing, not from what it should have returned.
 - **Names the rule in its name:** `test_hanging_probe_times_out_within_the_deadline_and_is_cancelled`.
 - **Uses fakes for rules, real services for wiring.** Unit tests prove the runner's rules with fake
   probes; integration tests prove that each real client keeps them (it answers, and it yields to the
@@ -35,7 +36,7 @@ Framework behaviour (FastAPI routing, pydantic defaults), trivial wrappers and f
 | Unit, and the shape of the golden set | `tests/unit/` | nothing | `make test` |
 | Guardrails | `tests/repo_tools/` | git | `make test` |
 | Integration | `tests/integration/` | Docker (the command starts the services) | `make test-integration` |
-| Quotes and chunks in the corpus | `tests/corpus/` | `make corpus` | `uv run pytest -m corpus` |
+| Quotes, chunks, tables and Polish word forms on the real documents and model | `tests/corpus/` | `make corpus` (the command downloads the model) | `make test-corpus` |
 | Evaluation (planned, M6) | `eval/` | API keys, budget approval | by label in CI |
 
 `pytest` runs with `filterwarnings = error`, `--strict-markers` and `--strict-config`: a warning, an

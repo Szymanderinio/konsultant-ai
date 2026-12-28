@@ -17,11 +17,12 @@ Where things are, one place each:
 
 1. **Spec first.** Work starts from a milestone in `docs/spec.md` and its acceptance criteria. No
    criterion, no code: write the criterion first, as a command that passes or fails.
-2. **Never guess.** A model id, an API field, a CLI command, a library default or a price comes from a
-   source you read in this session (docs, the package source, a run), and the source goes in the
-   decision record or a code comment. Unsure: say so and measure. A recommendation to the user comes
-   with the measurement of the argument it rests on; no measurement yet means measure first, then
-   recommend.
+2. **No guessing, no conclusions without facts.** Every claim, recommendation and change rests on a
+   test, a measurement or a source read in this session, and names it; so do a model id, an API field,
+   a CLI command, a library default and a price. A proposal starts with how large production systems do
+   it (named source) and what the change costs the user of the product. A tie proves nothing, nor do
+   examples picked by the author. No facts yet: say so and measure first, with the deciding result
+   committed before the run. A yes from the user does not replace the test.
 3. **A result is a measurement.** README and docs quote numbers produced by a script in this repo, with
    the command and the date. An estimate is labelled as an estimate and never shown as a result.
 4. **Tests ship with the change** and follow `docs/testing.md`: each test asserts a real outcome and
@@ -41,7 +42,7 @@ Where things are, one place each:
    monthly PyPI downloads, last release, license, wheels for our Python and what it pulls into CI,
    next to at least two alternatives. The user sees these numbers before saying yes. Not widely used: not added.
 9. **Commits:** one finished step each, `make ci` green, explicit paths (`git add <path>`), English
-   conventional subject, no AI attribution. One branch per milestone (`m3-hybrid`), merged through a
+   conventional subject, no AI attribution. One branch per milestone (`feat/m3-hybrid-reranking`), merged through a
    pull request: CI green, the owner's yes, squash, branch deleted. Git hooks check the message and
    secrets, the Bash hook refuses `git add -A`; never bypass either.
 10. **Learn once.** A mistake goes to `docs/lessons.md`. The second time, it becomes a test, a hook or a
@@ -57,17 +58,17 @@ Where things are, one place each:
 src/konsultant_ai/
   api/        FastAPI transport: app factory, lifespan, routes, status codes
   health/     dependency probes and the readiness runner
-  corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`), text blocks
-  retrieval/  chunkers, embedding models, vectors on disk (M2); hybrid search and reranker (M3)
+  corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`), text and tables
+  retrieval/  chunkers, embedding models, vectors (M2); words for BM25, hybrid search, reranker (M3)
   evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the judge (M6)
   config.py   Settings from the environment and `.env` (read when present in the working dir)
 tests/
   unit/         fast, no services
   integration/  against compose.yaml (`-m integration`)
   repo_tools/   the guardrails in tools/
-  corpus/       quotes and chunks against the converted documents (`-m corpus`, after `make corpus`)
-eval/         golden.jsonl (90 questions) and how it was made
-data/         sources.toml (URLs and SHA-256, committed); raw/ and converted/ are git-ignored
+  corpus/       quotes, chunks and tables of the converted documents (`make test-corpus`)
+eval/         golden.jsonl (137 questions) and how it was made
+data/         sources.toml (URLs and SHA-256, committed); raw/, converted/, cache/, models/ are git-ignored
 tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, readme_media.py
 docs/         spec, status, architecture, decisions/, testing, contributing, lessons, audits/
 ```
@@ -78,7 +79,7 @@ Imports go down only; import-linter checks the layers (`docs/architecture.md`).
 
 - `make install` (uv sync + git hooks) · `make up` / `make down` (Qdrant, Redis, Postgres)
 - `make ci`: lint (ruff, format, basedpyright, import-linter), docs check, audit clock, tests
-- `make corpus` · `make compare` (3 models x 3 chunkers, writes the README table)
+- `make corpus` · `make lemma-model` · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers)
 - `make test` (no services) · `make test-integration` (starts the services) · `make dev` (API :8000)
 
 ## Skills

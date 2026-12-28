@@ -27,10 +27,13 @@ from konsultant_ai.evaluation.draft import (
 )
 from konsultant_ai.evaluation.golden import REQUIRED_COUNTS, GoldenItem
 
+WRITTEN_LATER = 6 + 41  # in M3: about tables, which the drafting model did not see, and variants
 
-def test_the_plan_drafts_every_source_and_exactly_the_m1_counts() -> None:
+
+def test_the_plan_drafts_every_source_and_the_counts_without_the_ones_written_later() -> None:
     assert set(PLAN) == {s.id for s in load_sources(SOURCES)}
-    assert sum(pl for pl, _ in PLAN.values()) == REQUIRED_COUNTS[("pl", "answerable")]
+    drafted = REQUIRED_COUNTS[("pl", "answerable")] - WRITTEN_LATER
+    assert sum(pl for pl, _ in PLAN.values()) == drafted
     assert sum(en for _, en in PLAN.values()) == REQUIRED_COUNTS[("en", "answerable")]
     assert REQUIRED_COUNTS[("pl", "unanswerable")] == UNANSWERABLE
 

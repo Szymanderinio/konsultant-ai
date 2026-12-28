@@ -18,7 +18,9 @@ from typing import cast
 
 import httpx
 
+from konsultant_ai.corpus.blocks import page_of
 from konsultant_ai.corpus.sources import Source, load_sources
+from konsultant_ai.corpus.tables import table_rows
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCES = ROOT / "data" / "sources.toml"
@@ -62,14 +64,19 @@ def convert(raw_dir: Path, out_dir: Path) -> None:
     _ = subprocess.run(command, check=True)  # noqa: S603
 
 
-def page_texts(docling_doc: dict[str, object]) -> dict[int, str]:
-    """The text of each page, in document order, from Docling's JSON export."""
+def page_texts(
+    docling_doc: dict[str, object], skipped_table_pages: tuple[int, ...] = ()
+) -> dict[int, str]:
+    """The text of each page, in document order, then its table rows, from Docling's JSON export."""
     pages: dict[int, list[str]] = {}
     texts = cast(list[dict[str, object]], docling_doc.get("texts", []))
     for item in texts:
         text = cast(str, item.get("text", ""))
         for prov in cast(list[dict[str, object]], item.get("prov", [])):
             pages.setdefault(cast(int, prov["page_no"]), []).append(text)
+    for table in cast(list[dict[str, object]], docling_doc.get("tables", [])):
+        if page_of(table) not in skipped_table_pages:
+            pages.setdefault(page_of(table), []).extend(table_rows(table))
     return {page: "\n".join(parts) for page, parts in sorted(pages.items())}
 
 
@@ -81,7 +88,8 @@ def write_pages(out_dir: Path, source: Source) -> Path:
     if converted != source.pages:
         raise ValueError(f"{source.id}: {converted} pages converted, the source has {source.pages}")
     target = out_dir / f"{source.id}.pages.json"
-    pages = {str(page): text for page, text in page_texts(docling_doc).items()}
+    texts = page_texts(docling_doc, source.skipped_table_pages)
+    pages = {str(page): text for page, text in texts.items()}
     target.write_text(json.dumps(pages, ensure_ascii=False, indent=1), encoding="utf-8")
     return target
 
