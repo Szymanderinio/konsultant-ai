@@ -15,6 +15,7 @@ from konsultant_ai.api.app import create_app
 from konsultant_ai.config import Settings
 from konsultant_ai.health.probes import PostgresProbe, Probe, QdrantProbe, RedisProbe
 from konsultant_ai.health.runner import HealthReport, run_probes
+from tests.fakes import no_answerer
 
 pytestmark = pytest.mark.integration
 
@@ -23,7 +24,7 @@ CLOSED = "127.0.0.1:9"
 
 
 async def test_ready_is_ok_against_the_compose_services() -> None:
-    app = create_app(Settings())
+    app = create_app(Settings(), no_answerer)
     transport = httpx.ASGITransport(app=app)
     async with (
         app.router.lifespan_context(app),

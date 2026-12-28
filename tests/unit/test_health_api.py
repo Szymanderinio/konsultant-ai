@@ -14,6 +14,7 @@ from konsultant_ai.api.health import get_probes
 from konsultant_ai.config import Settings
 from konsultant_ai.health.probes import Probe
 from konsultant_ai.health.runner import HealthReport
+from tests.fakes import no_answerer
 
 
 @final
@@ -124,7 +125,7 @@ async def test_lifespan_gives_readiness_three_probes_and_closes_the_redis_client
         return fake
 
     monkeypatch.setattr(aioredis.Redis, "from_url", from_url)
-    app = create_app(Settings())
+    app = create_app(Settings(), no_answerer)
 
     async with app.router.lifespan_context(app):
         assert not fake.closed

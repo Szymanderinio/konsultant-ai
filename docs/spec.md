@@ -116,8 +116,8 @@ Search code for M4 to use and a comparison of its variants; the service does not
 - The customer reads short, full sentences in plain language, in the second person ("zgłoś", not "klient
   zgłasza"), never a pasted clause. The document and the page are shown under the answer; the exact quote
   is stored with it, so a person or a test can check it.
-- Without a quote from the retrieved text there is no answer: the assistant says the terms do not mention it and
-  asks whether to connect the customer with a consultant. It never turns silence of the terms into "not covered".
+- Without a quote from the retrieved text there is no answer: the assistant says that it does not find one in the
+  terms and asks whether to connect the customer with a consultant. It never turns silence of the terms into "not covered".
 - LiteLLM (version pinned with hashes) routes Claude and a local Bielik through Ollama; Langfuse traces.
 - Output: time to first token, p95, cost per question.
 

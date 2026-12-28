@@ -11,6 +11,7 @@ The diagram of the target system, with what is built and what is planned, is in 
 |---|---|---|
 | `konsultant_ai.api` | The app factory, lifespan (clients open and close), routes, status codes | What "healthy" means |
 | `konsultant_ai.health` | The probes and the readiness runner: concurrency, deadlines, the report | HTTP |
+| `konsultant_ai.answering` | One answer from the search to the last word: the prompt, the call through LiteLLM, the check of the quotes in the stream, the backup model, deadlines (M4) | HTTP, the fixed sentences of the endpoint: that is `api` |
 | `konsultant_ai.retrieval` | The three chunkers, the embedding models, vectors on disk, search by similarity (M2); the words of a text for BM25, the index in Qdrant, hybrid search and the reranker (M3); `TermsSearch`, the search the service calls, and `make index` (M4) | Whether the results are good: that is `evaluation` |
 | `konsultant_ai.corpus` | The source list, hash-checked downloads, Docling conversion in a subprocess, text per page; headings, paragraphs and table rows in reading order | Chunking and search |
 | `konsultant_ai.evaluation` | The golden set (M1), ranking metrics and the comparison tables (M2, M3), the judge (from M6) | How the search works |
@@ -18,8 +19,8 @@ The diagram of the target system, with what is built and what is planned, is in 
 
 ## Layer rules
 
-- Imports go down only: `api` → `health` | `evaluation` → `retrieval` → `corpus` → `config`; siblings
-  on one layer do not import each other. The evaluation runs the retrieval it scores, and the golden
+- Imports go down only: `api` → `health` | `evaluation` → `answering` → `retrieval` → `corpus` → `config`; siblings
+  on one layer do not import each other. The evaluation runs the search and the answering it scores, and the golden
   set points at corpus documents, so `evaluation` sits above both. import-linter checks it in
   `make lint`.
 - A new package gets its place in the `layers` contract in `pyproject.toml` in the same commit.
@@ -55,4 +56,8 @@ The diagram of the target system, with what is built and what is planned, is in 
   layers contract; experiments that are not product code go under `experiments/`, outside the package.
 - A new dependency goes in the main group when the service always needs it, in `dev` otherwise (also
   `anthropic`, which only the drafting script imports). The models have their own groups: `embeddings`
-  (sentence-transformers, torch) and `lemmas` (spaCy). `make dev` loads neither until M4 needs them.
+  (sentence-transformers, torch) and `lemmas` (spaCy). `make dev` starts with both. CI has neither: a test that
+  starts the app gives it `no_answerer` from `tests/fakes.py`.
+- An answering model: an `AnswerModel` in `answering/gateway.py`, its place in the order of `open_answerer`
+  (`api/answers.py`), and a row in `MODELS` of `evaluation/compare_answers.py`.
+- A sentence that the customer reads and no model writes: `api/answers.py`, in Polish and in English.

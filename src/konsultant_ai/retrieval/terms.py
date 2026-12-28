@@ -58,6 +58,10 @@ class TermsSearch:
         found = await search(self._client, self._index, lists, FOUND)
         return await self._in_models_thread(partial(top, question, found, self._points, SHOWN))
 
+    async def load(self) -> None:
+        """Load the models now: they load at their first use, and that would be a customer."""
+        await self._in_models_thread(lambda: (self._read("OC"), self._points("OC", ["OC"])))
+
     def close(self) -> None:
         self._models.shutdown(wait=False, cancel_futures=True)
 

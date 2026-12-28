@@ -13,8 +13,8 @@ up:  ## start Qdrant, Redis, Postgres and wait until healthy
 down:  ## stop the services (data volumes stay)
 	docker compose down
 
-dev:  ## the API on :8000 (needs `make up`)
-	uv run uvicorn konsultant_ai.api.app:create_app --factory --reload --port 8000
+dev: up lemma-model  ## the API on :8000 (needs `make index` once)
+	uv run --group embeddings --group lemmas uvicorn konsultant_ai.api.app:create_app --factory --reload --port 8000
 
 format:  ## apply ruff formatting and safe fixes
 	uv run ruff format .
@@ -59,7 +59,7 @@ compare-search: up lemma-model  ## compare searches and rerankers (needs `make c
 compare-answers: up lemma-model  ## compare the answering models (needs `make index` and a Claude key; costs about 2 USD)
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_answers $(if $(FIRST),--first $(FIRST))
 
-readme-media: up  ## recapture the README images from the running system
-	uv run python tools/readme_media.py
+readme-media: up lemma-model  ## recapture the README images from the running system
+	uv run --group embeddings --group lemmas python tools/readme_media.py
 
 ci: lint docs-check audit-due test  ## what every commit must pass

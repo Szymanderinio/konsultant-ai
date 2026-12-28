@@ -39,3 +39,12 @@ def load_sources(path: Path) -> list[Source]:
     if duplicates:
         raise ValueError(f"duplicate document ids: {', '.join(duplicates)}")
     return sources
+
+
+def insurers(sources: list[Source]) -> set[str]:
+    return {source.publisher for source in sources if source.scope != "oc"}
+
+
+def documents_for(insurer: str, sources: list[Source]) -> set[str]:
+    """What a customer of this insurer may be told from: its own terms and the shared OC statute."""
+    return {s.id for s in sources if s.publisher == insurer or s.scope == "oc"}
