@@ -38,6 +38,13 @@ column names. On 2026-12-28 an agent that had not written them read them against
 and quotes stood, four answers (q092, q094, q095, q096) lacked a condition from another paragraph and
 were completed.
 
+## Drafts about variants (2026-12-28), not in the set
+
+[`drafts/variant-questions.jsonl`](drafts/variant-questions.jsonl): 49 questions that name the variant (UNIQA)
+or the insurance (PZU), for decision [0015](../docs/decisions/0015-variant-for-the-reranker.md). Two agents
+wrote them from the documents without knowing what they were for. A third one read them against the
+terms and refused two answers that left out a condition (p09, p24). The owner has not read them yet.
+
 ## Limits
 
 - The reviews were done by agents. The owner decided the insurer rule; no person has read all 96

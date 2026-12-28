@@ -28,10 +28,8 @@ passes; the row then names the commit.
   a point.
 - The owner has not yet read the six questions about tables (q091–q096).
 - 9 of the 56 Generali chunks about one of its four insurances do not say which one (decision 0010).
-- Open for the owner: the reranker reads the variant in front of the text. On the 41 questions
-  that search in UNIQA or PZU (26 about them, 15 about the statute) it is a tie: 30 and 29 in the first
-  5, MRR 0.58 and 0.54. Three questions written for it ("how many days in VIP Extra?") move from
-  places 2, 6, 5 to 1, 1, 1.
+- Open for the owner: whether the 47 questions of decision 0015 join the golden set. The set as it is could
+  not show what they showed: only 6 of its 26 questions about UNIQA and PZU name a variant.
 - Embeddings alone, hybrid search and hybrid search with a reranker are a tie in the first 5 since the
   chunks have chapter titles (decision 0014, a throwaway script). `make compare-search` has to show it,
   with the time, before M4 picks one.

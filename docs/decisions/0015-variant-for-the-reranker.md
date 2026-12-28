@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed (2026-12-28). The rule below was written before the questions it needs were searched.
+Accepted (2026-12-28, by the rule below). The rule (`d771d50`) and the closed list of questions
+(`cbb82be`) were committed before the measurement. The owner agreed to the change and asked for the test.
 
 ## Context
 
@@ -17,7 +18,8 @@ name a variant, so the set cannot answer this.
 
 ## Decision
 
-Measure first, on new questions that name the variant or the insurance:
+The reranker reads the variant and the text of a chunk. The rule that decided, on new questions that name
+the variant or the insurance:
 
 - About 49 questions: 25 about the four variants of UNIQA, 24 about the eight insurances of PZU. Agents
   write them from the documents alone, without knowing what is measured; another agent checks them.
@@ -29,6 +31,17 @@ Measure first, on new questions that name the variant or the insurance:
 - The reranker reads the variant if more right chunks are in the first 5 and an exact sign test on the
   questions that differ gives p < 0.05. Otherwise it reads the text alone.
 
+Result, 47 questions, 2026-12-28 (a throwaway script on `retrieval/index.py`; 43 right chunks are among
+the 20 candidates, so 43 is the most a reranker can reach):
+
+| Order of the 20 candidates | In the first 5 | First | MRR | First chunk is of another variant |
+|---|---|---|---|---|
+| hybrid search, no reranker | 32 | 11 | 0.40 | 11 |
+| reranker on the text | 37 | 21 | 0.57 | 8 |
+| reranker on the variant and the text | **43** | 34 | 0.80 | 1 |
+
+In the first 5, 6 questions are found only with the variant and none only without it: p = 0.031.
+
 ## Alternatives
 
 - The variant in the searched text: measured, loses two questions with both models (decision 0010).
@@ -36,4 +49,9 @@ Measure first, on new questions that name the variant or the insurance:
 
 ## Consequences
 
-Open until the measurement.
+- Every pair for the reranker is a little longer; the time of both goes to `make compare-search`.
+- 6 questions that differ, all one way, is the least that gives p < 0.05. The first place says the same
+  (14 against 1), but it was not the number that decides.
+- Not covered: Allianz has the variant in the chapter title, Generali has no `variant` at all. Questions that
+  do not name a variant are the older set, where it is a tie (30 and 29 of 41).
+- 4 of the 47 right chunks are not among the 20 candidates. No reranker can find those.
