@@ -9,9 +9,11 @@ from konsultant_ai.evaluation.compare_answers import (
     Outcome,
     Question,
     Record,
+    formal,
     is_good,
     kind_of,
     known_records,
+    not_good,
     step_line,
     table_row,
 )
@@ -49,6 +51,7 @@ def record(
     document: str = "oc",
     checked_s: float | None = 1.0,
     whole_s: float = 1.5,
+    answer: str = "Masz siedem dni.",
 ) -> Record:
     cited = [Citation(document, "", 3, quote)] if outcome == "answered" else []
     return Record(
@@ -56,7 +59,7 @@ def record(
         request="r",
         outcome=outcome,
         citations=cited,
-        answer="Masz siedem dni.",
+        answer=answer,
         checked_s=checked_s,
         whole_s=whole_s,
         usd=0.001,
@@ -115,6 +118,26 @@ def test_a_step_counts_the_questions_that_are_good_on_one_side_only() -> None:
     assert step_line("a", questions, simpler, other) == (
         "- a: 3 questions gained, 1 lost, p = 0.625"
     )
+
+
+def test_the_formal_address_is_counted_in_the_polish_answers_only() -> None:
+    english = Question(ANSWERABLE.model_copy(update={"lang": "en"}), [TERMS])
+    said = [
+        (FOUND, "Ma Pan siedem dni."),
+        (FOUND, "Dostanie Pan/Pani auto."),
+        (FOUND, "Masz siedem dni. Panuje mróz."),
+        (english, "Pan is not a word of ours."),
+        (FOUND, ""),
+    ]
+    questions = [question for question, _ in said]
+    records = [record(answer=answer) for _, answer in said[:-1]] + [record("not_in_terms")]
+    assert formal(questions, records) == "2 of 3"
+
+
+def test_a_wrong_answer_is_listed_next_to_the_right_one() -> None:
+    lines = not_good([FOUND, FOUND], [record(), record(quote="Składka jest płatna z góry.")])
+    assert len(lines) == 1
+    assert all(part in lines[0] for part in ("q001", "Ile mam dni?", "Masz siedem dni."))
 
 
 def test_a_paid_answer_is_used_again_only_for_the_same_request(tmp_path: Path) -> None:

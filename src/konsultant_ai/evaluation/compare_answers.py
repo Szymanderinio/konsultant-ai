@@ -13,6 +13,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import re
 import sys
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import aclosing
@@ -291,6 +292,34 @@ def step_line(
     return f"- {name}: {gained} questions gained, {lost} lost, p = {sign_test(gained, lost):.3f}"
 
 
+_FORMAL = re.compile(r"\b(Pan|Pana|Panu|Panem|Pani|Panią|Państwo|Państwa|Państwu)\b")
+
+
+def formal(questions: Sequence[Question], records: Sequence[Record]) -> str:
+    """Polish answers that say "Pan" or "Pani"; the spec wants "ty"."""
+    polish = [
+        record.answer
+        for question, record in zip(questions, records, strict=True)
+        if question.item.lang == "pl" and record.outcome == "answered"
+    ]
+    return f"{sum(bool(_FORMAL.search(answer)) for answer in polish)} of {len(polish)}"
+
+
+def not_good(questions: Sequence[Question], records: Sequence[Record]) -> list[str]:
+    """To be read one by one: the mark looks at the quote, a person looks at the answer."""
+    return [
+        "\n".join(
+            [
+                f"{q.item.id} ({kind_of(q)}, {r.outcome}) {q.item.question}",
+                f"  right: {q.item.answer}",
+                f"  given: {r.answer}",
+            ]
+        )
+        for q, r in zip(questions, records, strict=True)
+        if not is_good(q, r)
+    ]
+
+
 async def load_questions(first: int | None = None) -> tuple[list[Question], dict[str, str]]:
     sources = load_sources(SOURCES)
     questions = await find_passages(load_golden(GOLDEN), sources)
@@ -319,7 +348,8 @@ async def run_model(
     return [given[question.item.id] for question in questions]
 
 
-async def measure(first: int | None) -> str:
+async def measure(first: int | None) -> tuple[str, list[str]]:
+    """The text for the README, and the answers of the chosen model that are not good."""
     questions, titles = await load_questions(first)
     few = questions[::EVERY]
     backup, *of_claude = await asyncio.gather(
@@ -330,7 +360,12 @@ async def measure(first: int | None) -> str:
         table_row(name, questions, records) for name, records in zip(CLAUDE, of_claude, strict=True)
     ]
     haiku, sonnet = of_claude
-    return "\n".join(
+    said = [
+        f"Haiku {formal(questions, haiku)}",
+        f"Sonnet {formal(questions, sonnet)}",
+        f"Bielik {formal(few, backup)}",
+    ]
+    table = "\n".join(
         [
             f"`make compare-answers`, {date.today().isoformat()}:",
             "",
@@ -339,16 +374,18 @@ async def measure(first: int | None) -> str:
             table_row(BACKUP, few, backup),
             "",
             step_line("Sonnet instead of Haiku", questions, haiku, sonnet),
+            f'- "Pan" or "Pani" in the Polish answers: {", ".join(said)}',
         ]
     )
+    return table, not_good(questions, sonnet)
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Compare the answering models.")
     parser.add_argument("--first", type=int, help="only this many questions, and only print")
     first = cast(int | None, parser.parse_args(argv).first)
-    table = asyncio.run(measure(first))
-    print(table)
+    table, wrong = asyncio.run(measure(first))
+    print(table, "", "Sonnet, not good:", *wrong, sep="\n")
     if first is None:
         readme = README.read_text(encoding="utf-8")
         README.write_text(put_table(readme, table, START, END), encoding="utf-8")
