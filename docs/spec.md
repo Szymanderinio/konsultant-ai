@@ -218,6 +218,22 @@ without thinking and with it. Every candidate gets the same rubric and three set
 - When none is fit, the rubric may change, at most three times; every round is reported. After that the owner decides
   about a paid model of another family.
 
+**The gate in CI** (`make gate`), written on 2026-12-30 before its first run. DoorDash blocks a changed prompt in the
+same way, with a suite of tests that every change of a prompt starts
+([a summary](https://www.zenml.io/llmops-database/rag-based-dasher-support-automation-with-llm-guardrails-and-quality-monitoring);
+the original did not open).
+
+- 20 questions of the golden set, drawn with a fixed seed: 14 whose passages hold the answer, 2 where the search missed
+  it, 4 that the terms do not answer. The passages are fixed by their hash, so the gate checks the prompt, the model and
+  the check of the reply. The search has `make compare-search`. The judge is not in it: it needs a laptop with Ollama.
+- A reply is good when `make compare-answers` calls it good, and every number in it is in its quotes or in the question.
+- The limit is the lowest count of good replies in 10 runs of the prompt as it is.
+- The gate must refuse each of three broken versions in 3 runs of 3: the prompt without its rule 3 (say nothing when the
+  passages do not answer), the prompt cut to one sentence, and the sentences numbered one too high. A version that gets
+  through is reported here.
+- Haiku instead of Sonnet runs 3 times too, only to be reported: on the whole golden set it has 126 good replies and
+  Sonnet 133, and 20 questions may be too few to see that.
+
 ### M7 Guardrails
 
 - Presidio with Polish recognizers: PESEL (built in), NIP, phone, plate number, policy number;
