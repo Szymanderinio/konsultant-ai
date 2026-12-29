@@ -110,3 +110,11 @@ result on the 20; when it has to be, the README says so next to the marks.
 
 What they do not show: the customer follows a script, so a question of the agent that the script does not expect is
 answered with a line that does not fit. Real customers write in more ways than 20.
+
+## 45 answers for the judge (2026-12-29)
+
+[`answers-to-label.jsonl`](answers-to-label.jsonl): answers of the service's three models to the golden set, drawn by
+`uv run python -m konsultant_ai.evaluation.labels` with a fixed seed, one to a question: 27 of Bielik 7B, 9 of Haiku, 9 of
+Sonnet. The owner marks each as good or bad against its own quote, without knowing the model; the rule for "bad" and
+the pass marks of the judge are in [`docs/spec.md`](../docs/spec.md), M6, committed before the draw. The first 15
+(`tuning`) are for the rubric and the choice of the judge, the other 30 (`exam`) are read by the judge once.

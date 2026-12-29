@@ -2,7 +2,7 @@
 
     uv run python -m konsultant_ai.evaluation.labels   # draws eval/answers-to-label.jsonl
 
-Only kept answers are drawn, so nothing is paid; it stops when one is missing.
+The answers kept in `data/cache/answers/` are free; a missing one is asked for, and Claude is paid.
 """
 
 import asyncio
