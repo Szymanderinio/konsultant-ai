@@ -186,9 +186,11 @@ printed for reading, not scored.
   quality, cost and latency per conversation.
 - A CI regression gate on 10–20 examples, run by label; large runs through the Batch API.
 
-**The judge** reads one answer with its quote and says good or bad, with a reason. Bad: the answer says something that the
-quote does not say, says it differently, or leaves out a condition without which the customer understands it wrongly.
-Length, tone and what the other passages say do not count. Agreed with the owner on 2026-12-29, before any label:
+**The judge** reads one answer with its quotes and the variant above them, and says good or bad, with a reason. Bad: the
+answer changes a number, a date, a condition or who has to act, or it adds or leaves out something that changes what the
+customer gets or has to do, even when the other passages say so. A small addition that changes neither is not bad (the
+owner, after the first 15 labels and before the exam). Length, tone and language do not count. Agreed with the owner on
+2026-12-29, before any label:
 
 - The owner labels 45 answers that the service's models gave to the golden set: 27 of Bielik 7B, 9 of Haiku, 9 of Sonnet,
   drawn with a fixed seed, one answer to a question. Bielik has the most because it errs the most. The sheet does not name the model.

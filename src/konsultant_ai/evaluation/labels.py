@@ -27,6 +27,7 @@ from konsultant_ai.evaluation.compare_answers import (
 )
 
 TO_LABEL = ROOT / "eval" / "answers-to-label.jsonl"
+LABELS = ROOT / "eval" / "labels.jsonl"
 SEED = 20261229
 # (for the rubric and the choice of the judge, for the exam)
 SHARES = {BACKUP: (9, 18), "Claude Haiku 5.5": (3, 6), "Claude Sonnet 5.6": (3, 6)}
@@ -48,6 +49,17 @@ class ToLabel(BaseModel):
     question: str
     citations: list[Citation] = Field(min_length=1)
     answer: str = Field(min_length=1)
+
+
+class Label(BaseModel):
+    """Does the answer say what its quotes say? The rule for "bad" is in docs/spec.md, M6."""
+
+    model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True, extra="forbid")
+
+    id: str = Field(pattern=r"^a\d{2}$")
+    good: bool
+    why: str = ""
+    by: Literal["the owner", "Claude, approved by the owner"]
 
 
 def draw(
@@ -93,6 +105,11 @@ def draw(
 def load_to_label(path: Path) -> list[ToLabel]:
     lines = path.read_text(encoding="utf-8").splitlines()
     return [ToLabel.model_validate_json(line) for line in lines]
+
+
+def load_labels(path: Path) -> list[Label]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [Label.model_validate_json(line) for line in lines]
 
 
 async def _main() -> None:

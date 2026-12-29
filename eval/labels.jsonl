@@ -1,0 +1,15 @@
+{"id": "a01", "good": true, "why": "Adds that the accident happens in the insured period, which changes nothing for the customer.", "by": "the owner"}
+{"id": "a02", "good": true, "why": "", "by": "Claude, approved by the owner"}
+{"id": "a03", "good": true, "why": "", "by": "Claude, approved by the owner"}
+{"id": "a04", "good": true, "why": "", "by": "Claude, approved by the owner"}
+{"id": "a05", "good": false, "why": "Adds an extra premium that the quote does not mention.", "by": "Claude, approved by the owner"}
+{"id": "a06", "good": false, "why": "Adds a limit of 90 days that the quote does not have.", "by": "Claude, approved by the owner"}
+{"id": "a07", "good": true, "why": "", "by": "Claude, approved by the owner"}
+{"id": "a08", "good": true, "why": "", "by": "Claude, approved by the owner"}
+{"id": "a09", "good": false, "why": "Says the premium is not due for the days of cover; the quote says it is.", "by": "Claude, approved by the owner"}
+{"id": "a10", "good": true, "why": "", "by": "Claude, approved by the owner"}
+{"id": "a11", "good": true, "why": "", "by": "Claude, approved by the owner"}
+{"id": "a12", "good": false, "why": "Gives exclusions, such as rented cars, as exceptions in which the cover works.", "by": "Claude, approved by the owner"}
+{"id": "a13", "good": false, "why": "Adds two conditions, paid work and a contract for 12 months, that the quote does not have.", "by": "Claude, approved by the owner"}
+{"id": "a14", "good": false, "why": "The quote is about a train and a car park, in another variant, not about changing a wheel.", "by": "Claude, approved by the owner"}
+{"id": "a15", "good": false, "why": "The sums are right; adds rules for other countries that the quote does not have.", "by": "Claude, approved by the owner"}

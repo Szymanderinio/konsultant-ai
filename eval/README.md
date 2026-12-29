@@ -115,6 +115,8 @@ answered with a line that does not fit. Real customers write in more ways than 2
 
 [`answers-to-label.jsonl`](answers-to-label.jsonl): answers of the service's three models to the golden set, drawn by
 `uv run python -m konsultant_ai.evaluation.labels` with a fixed seed, one to a question: 27 of Bielik 7B, 9 of Haiku, 9 of
-Sonnet. The owner marks each as good or bad against its own quote, without knowing the model; the rule for "bad" and
+Sonnet. Each is marked as good or bad against its own quotes, without the name of the model, in
+[`labels.jsonl`](labels.jsonl); the rule for "bad" and
 the pass marks of the judge are in [`docs/spec.md`](../docs/spec.md), M6, committed before the draw. The first 15
-(`tuning`) are for the rubric and the choice of the judge, the other 30 (`exam`) are read by the judge once.
+(`tuning`) are for the rubric and the choice of the judge: Claude marked 14 of them and the owner approved the marks
+after reading the reasons; the owner decided the one in doubt. The other 30 (`exam`) are labelled by the owner alone, and the judge reads them once.

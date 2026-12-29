@@ -5,7 +5,13 @@ import pytest
 from konsultant_ai.answering.reply import Citation
 from konsultant_ai.evaluation.compare_answers import Outcome, Question, Record
 from konsultant_ai.evaluation.golden import GoldenItem
-from konsultant_ai.evaluation.labels import draw
+from konsultant_ai.evaluation.labels import (
+    LABELS,
+    TO_LABEL,
+    draw,
+    load_labels,
+    load_to_label,
+)
 
 
 def pair(number: int, outcome: Outcome = "answered") -> tuple[Question, Record]:
@@ -79,3 +85,18 @@ def test_only_what_a_customer_read_as_an_answer_is_drawn() -> None:
 def test_too_few_answers_stop_the_draw() -> None:
     with pytest.raises(ValueError, match="small: 10 answers, 11 needed"):
         _ = draw(GIVEN, {"small": (5, 6)}, seed=1)
+
+
+def test_an_answer_of_the_exam_is_labelled_by_the_owner_alone() -> None:
+    parts = {one.id: one.part for one in load_to_label(TO_LABEL)}
+    labels = load_labels(LABELS)
+
+    assert len({label.id for label in labels}) == len(labels)
+    assert {label.id for label in labels if parts[label.id] == "tuning"} == {
+        f"a{number:02}" for number in range(1, 16)
+    }
+    assert {label.by for label in labels if parts[label.id] == "exam"} <= {"the owner"}
+
+
+def test_a_bad_answer_has_a_reason() -> None:
+    assert [label.id for label in load_labels(LABELS) if not label.good and not label.why] == []
