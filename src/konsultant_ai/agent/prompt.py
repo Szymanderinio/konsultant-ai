@@ -1,4 +1,6 @@
-"""What the model of the agent reads: its rules, and the results of its tools.
+"""What the model of the agent reads: its rules, and the fixed results of its tools.
+
+The results with data in them, such as the number of a claim, are written in `steps.py`.
 
 The rules are saved with a conversation and stay the same in it.
 """

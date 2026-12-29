@@ -189,6 +189,24 @@ def test_decision_record_needs_its_sections_and_an_index_entry(repo: Path) -> No
     ]
 
 
+def test_a_table_of_evidence_names_the_command_that_made_it(repo: Path) -> None:
+    folder = repo / "docs" / "decisions"
+    folder.mkdir(parents=True)
+    table = "| Way | good |\n|---|---|\n| a | 5 |\n"
+    rest = "## Status\n## Context\n## Decision\n## Alternatives\n## Consequences\n"
+    (folder / "README.md").write_text("[1](0001-agent.md)\n")
+    record = folder / "0001-agent.md"
+
+    by_hand = f"`make compare`:\n\n{table}\nBy hand.\n\n{table}"
+    record.write_text(f"{rest}{table}## Evidence\n\n{by_hand}")
+    assert docs_check.decision_records(repo) == [
+        "0001-agent.md: table 2 of the evidence names no `make` target or `experiments/` script"
+    ]
+
+    record.write_text(f"{rest}## Evidence\n\n{table}\n`experiments/ways.py`, 2026.\n\nMore.\n")
+    assert docs_check.decision_records(repo) == []
+
+
 def test_readme_test_counts_must_match_the_collected_tests(repo: Path) -> None:
     tests = repo / "tests" / "unit"
     tests.mkdir(parents=True)

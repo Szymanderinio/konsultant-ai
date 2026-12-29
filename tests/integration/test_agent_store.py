@@ -12,9 +12,11 @@ from datetime import date
 import httpx
 import pytest
 from psycopg import AsyncConnection
+from psycopg.errors import QueryCanceled
 from psycopg.sql import SQL, Identifier
 
 from konsultant_ai.agent import agent as agent_module
+from konsultant_ai.agent import store as store_module
 from konsultant_ai.agent.agent import Agent, open_agent
 from konsultant_ai.agent.events import AgentEvent, HandedOff, Offered, Opened, Said, ToConfirm
 from konsultant_ai.agent.handoff import HandOff
@@ -60,17 +62,21 @@ PAIRS = 20
 
 
 @pytest.fixture
-async def dsn() -> AsyncGenerator[str]:
+async def empty() -> AsyncGenerator[str]:
     schema = f"test_{uuid.uuid4().hex}"
     whole = Settings().postgres_dsn.get_secret_value()
     async with await AsyncConnection.connect(whole, autocommit=True) as connection:
         await connection.execute(SQL("create schema {}").format(Identifier(schema)))
         try:
-            own = in_schema(whole, schema)
-            await create_tables(own, [POLICY, *pairs_of_policies()])
-            yield own
+            yield in_schema(whole, schema)
         finally:
             await connection.execute(SQL("drop schema {} cascade").format(Identifier(schema)))
+
+
+@pytest.fixture
+async def dsn(empty: str) -> str:
+    await create_tables(empty, [POLICY, *pairs_of_policies()])
+    return empty
 
 
 def pairs_of_policies() -> list[Policy]:
@@ -249,6 +255,30 @@ async def test_a_summary_changes_only_the_texts_of_a_hand_off(dsn: str) -> None:
         await store.hand_off(conversation, first.model_copy(update={**texts, "reason": "upset"}))
     saved = await rows(dsn, "select reason, customer_wants, summary, tools from hand_offs")
     assert saved == [("too_long", "duplikat", "Zgubiona polisa.", ["search_terms"])]
+
+
+async def test_a_query_that_hangs_is_stopped(dsn: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Also the reads and writes of LangGraph, which have no deadline of their own."""
+    monkeypatch.setattr(store_module, "QUERY_MS", 50)
+    async with open_pool(dsn, 1) as pool, pool.connection() as connection:
+        with pytest.raises(QueryCanceled):
+            await connection.execute("select pg_sleep(5)")
+
+
+async def test_the_tables_are_created_while_others_use_the_database(
+    empty: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LangGraph builds its indexes `concurrently`: Postgres waits for the transactions of others,
+    and an answer to a customer is one."""
+    monkeypatch.setattr(store_module, "QUERY_MS", 50)
+    async with (
+        await AsyncConnection.connect(empty, autocommit=True) as other,
+        asyncio.timeout(10),
+        asyncio.TaskGroup() as tasks,
+    ):
+        _ = tasks.create_task(other.execute("select pg_sleep(0.5)"))
+        await asyncio.sleep(0.05)
+        await create_tables(empty, [POLICY])
 
 
 async def test_a_message_during_another_one_is_refused_at_once(dsn: str) -> None:

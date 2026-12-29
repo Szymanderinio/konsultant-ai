@@ -27,8 +27,8 @@ Where things are, one place each:
    the command and the date. An estimate is labelled as an estimate and never shown as a result.
 4. **Tests ship with the change** and follow `docs/testing.md`: each test asserts a real outcome and
    fails on the bug it guards. A bug fix starts with a test that reproduces it.
-5. **Async all the way.** Request paths are `async def` with async clients. A blocking call goes
-   through `asyncio.to_thread`, a model through `TermsSearch`. Every external call has a deadline (`asyncio.timeout`).
+5. **Async all the way.** Request paths are `async def` with async clients. A blocking call goes through
+   `asyncio.to_thread`, a model through `TermsSearch`. Every external call has a deadline (`asyncio.timeout`, `open_pool`).
 6. **Secrets stay in `.env`.** Never read, print or copy `.env`; the names are in `.env.example`.
    Code gets a key only as a `SecretStr` field of `Settings` (`src/konsultant_ai/config.py`).
    Errors that leave the process carry the exception type, not its message.
@@ -62,7 +62,7 @@ src/konsultant_ai/
   retrieval/  chunkers, embedding models, vectors (M2); words for BM25, hybrid search, reranker (M3); `terms.py`, the search of the service (M4)
   answering/  numbered sentences, the prompt, the call through LiteLLM, the check of the streamed reply, the breaker (M4)
   agent/      a conversation in LangGraph: steps, four tools, the yes before a claim, tables in Postgres (M5)
-  evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the agent on scripts (M5); the judge (M6)
+  evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the agent on scripts (M5); from M6 the judge
   config.py   Settings from the environment and `.env` (read when present in the working dir)
 tests/
   unit/         fast, no services

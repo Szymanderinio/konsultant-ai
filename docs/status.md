@@ -30,3 +30,7 @@ passes; the row then names the commit.
   words. A change of the prompt is measured first, with a rule for the count and for the good replies.
 - The owner has read 10 of the 137 questions with their quotes (2026-12-28, `eval/README.md`), the sample agreed
   before publication; no person has read the others. M6 needs 30 human labels in any case.
+- M6 cannot be started from the spec alone (audit of 2026-12-29). Open: the model of the judge (another family than
+  Claude, and the project has a key only for Claude); what the 30 labels are about (answers or hand-offs), who gives them
+  and which agreement passes; whether 4 conversations of 20 that end with a consultant are enough; what the CI gate runs
+  without models, index and key.

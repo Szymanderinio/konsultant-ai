@@ -2,6 +2,7 @@
 
     make compare-agent             # the 20 conversations, 4 times each: the README table
     make compare-agent TUNING=1    # the 6 for writing the prompt, once each, only printed
+    make compare-agent TUNING=1 RUNS=4 HAIKU=1   # the steps by Haiku, the answers by Sonnet
 
 The model, the search and Postgres are the real ones; each conversation has tables of its own, which
 are dropped at the end. Ends with 1 when a mark is missed (docs/spec.md, M5). Needs `make index` and
@@ -41,7 +42,7 @@ from konsultant_ai.agent.steps import Records
 from konsultant_ai.agent.store import Claim, Conversation, Store, create_tables, in_schema
 from konsultant_ai.agent.tools import open_calls
 from konsultant_ai.answering.answer import Answerer, Text
-from konsultant_ai.answering.gateway import SONNET, Call, GatewayModel, Step
+from konsultant_ai.answering.gateway import HAIKU, SONNET, AnswerModel, Call, GatewayModel, Step
 from konsultant_ai.answering.prompt import Message
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import ROOT, SOURCES
@@ -79,6 +80,7 @@ class Meter:
     """Counts what one conversation costs, and is the model of the agent and of the answers."""
 
     model: GatewayModel
+    steps: GatewayModel | None = None  # another model for the agent
     calls: list[Call] = field(default_factory=list[Call])
     tools: list[str] = field(default_factory=list[str])
     context: int = 0  # tokens of the agent's last request and its reply
@@ -103,7 +105,7 @@ class Meter:
         step: Step,
     ) -> AsyncGenerator[str]:
         self.calls.append(step)
-        async with aclosing(self.model.step(messages, tools, step)) as words:
+        async with aclosing((self.steps or self.model).step(messages, tools, step)) as words:
             async for word in words:
                 yield word
         self.context = step.tokens_in + step.tokens_out
@@ -234,6 +236,7 @@ class Tools:
     model: GatewayModel
     search: TermsSearch
     sources: list[Source]
+    steps: GatewayModel | None = None
 
 
 @asynccontextmanager
@@ -253,7 +256,7 @@ async def talk(scenario: Scenario, tools: Tools) -> Talk:
     def records(store: Store) -> Records:
         return PoliciesDown(store) if scenario.policies_down else store
 
-    meter = Meter(tools.model)
+    meter = Meter(tools.model, tools.steps)
     # Not secrets: Langfuse wants some key even when it records nothing.
     traces = Langfuse(public_key="none", secret_key="none", tracing_enabled=False)  # noqa: S106
     answers = Answerer(tools.search, [meter], tools.sources, traces)
@@ -428,15 +431,16 @@ def written(done: Sequence[Talk]) -> str:
     return "\n".join(lines)
 
 
-async def measure(scenarios: Sequence[Scenario]) -> list[Talk]:
+async def measure(scenarios: Sequence[Scenario], steps: AnswerModel = SONNET) -> list[Talk]:
     settings = Settings()
     client = AsyncQdrantClient(url=settings.qdrant_url, timeout=QDRANT_TIMEOUT_S)
     search = TermsSearch(client, encoder(BGE_M3), lemmatizer(), reranker(BGE))
     try:
         await search.load()
         model = GatewayModel(SONNET, settings.anthropic_api_key)
+        picks = GatewayModel(steps, settings.anthropic_api_key)
         dsn = settings.postgres_dsn.get_secret_value()
-        return await talks(scenarios, Tools(dsn, model, search, load_sources(SOURCES)))
+        return await talks(scenarios, Tools(dsn, model, search, load_sources(SOURCES), picks))
     finally:
         search.close()
         await client.close()
@@ -446,14 +450,16 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Let the agent talk through the scripts.")
     parser.add_argument("--tuning", action="store_true", help="the 6 others, once, only printed")
     parser.add_argument("--runs", type=int, help="how many times each, only printed")
+    parser.add_argument("--haiku", action="store_true", help="for the steps, only printed")
     args = parser.parse_args(argv)
     tuning, runs = cast(bool, args.tuning), cast(int | None, args.runs)
+    steps = HAIKU if cast(bool, args.haiku) else SONNET
     scenarios = load_scenarios(TUNING if tuning else SCENARIOS)
     each = runs or (1 if tuning else RUNS)
-    done = asyncio.run(measure([scenario for scenario in scenarios for _ in range(each)]))
+    done = asyncio.run(measure([scenario for scenario in scenarios for _ in range(each)], steps))
     lines = table(done)
     print(written(done), "", *lines, sep="\n")
-    if tuning or runs:
+    if tuning or runs or steps is HAIKU:
         return 0
     TALKS.write_text(written(done), encoding="utf-8")
     text = "\n".join([f"`make compare-agent`, {date.today().isoformat()}:", "", *lines])

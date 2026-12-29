@@ -5,7 +5,7 @@ The lifespan builds the real probes, the answerer and the agent from `Settings`,
 shutdown. It loads the models of the search first, so the API takes its first request when it can
 answer it. Tests replace a part with `app.dependency_overrides`, and the models with
 `open_answerer`.
-Run: `uv run uvicorn konsultant_ai.api.app:create_app --factory`.
+Run: `make dev`, which adds the models of the search.
 """
 
 from collections.abc import AsyncGenerator, Callable

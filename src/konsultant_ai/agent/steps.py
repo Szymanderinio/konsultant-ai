@@ -186,7 +186,7 @@ class Steps:
         empty = state["empty"]
         if any(end.answered for _, end in ends):
             empty = 0
-        elif because in ("not_in_terms", "disputed"):
+        elif because in ("not_in_terms", "disputed") and not state["offered"]:
             empty += 1
         policy = next((end.policy for _, end in ends if end.policy), state["policy_number"])
         update = Update(

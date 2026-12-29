@@ -9,8 +9,8 @@ summary. Every claim about quality, cost and latency is a number from a script i
 > **Status:** M0–M4 are done. `POST /answers` finds the passages,
 > streams an answer in plain sentences with the quote, the document and the page under it, and says so when it finds
 > no answer. Of 137 test questions it answered 107 from the right sentence, said "I can't find it" to 26 and
-> answered 4 from a wrong place. The agent that checks a policy, opens a claim after a yes and hands the case over is
-> being measured (M5). The milestones, M0 to M10, are in
+> answered 4 from a wrong place. The agent that checks a policy, opens a claim after a yes and writes a hand-off for a
+> consultant is being measured (M5). The milestones, M0 to M10, are in
 > [`docs/status.md`](docs/status.md).
 
 ## Results so far
@@ -35,7 +35,8 @@ the passage. More is better in the second column, less in the next two.
   ([decision 0019](docs/decisions/0019-answering.md)).
 - **What still goes wrong starts in the search:** it had missed the right passage for 3 of the 4 wrong answers, and the
   model took one about something close, such as another kind of cover.
-- **When Claude does not answer,** a local Polish model does, as long as the customer has seen nothing. On a laptop
+- **When Claude does not answer a question about the terms,** a local Polish model does, as long as the customer has
+  seen nothing. The steps of the agent have no backup: it offers a consultant. On a laptop
   it is a weak backup: 19 of 28 good (every fifth question), with the first words after 16.9 seconds.
 - **Sonnet costs 17 times as much as Haiku.** For that 9 questions are won and 2 are lost, p = 0.07 (exact sign test);
   asked the day before, with an older LiteLLM, 9 won and 1 lost, p = 0.02. One run may be chance, two point the same way.
@@ -89,10 +90,11 @@ because both are turned into the dictionary form. The passage stays first after 
 
 ## In it today
 
-- **An agent whose effects are decided by code.** The model picks one of four tools; code decides what happens. A claim
+- **An agent whose effects are decided by code.** The model picks one of four tools and code guards the effects. A claim
   is opened only after a yes to the data that the customer sees, and once for a policy and a day. A consultant is
   offered first, and connected at once when the customer asks, after a second failure, a second question without an
-  answer or a second offer in a row. A conversation is saved in Postgres after every step and goes on after a
+  answer or a second offer in a row, and when the conversation gets too long. Connected means a saved hand-off with a
+  summary: nobody is on the other side yet. A conversation is saved in Postgres after every step and goes on after a
   restart ([decision 0020](docs/decisions/0020-agent.md)).
 - **Answers over SSE that stop when they should.** Every step has a deadline; a customer who leaves stops the model;
   a model that fails three times in a row is left alone for 30 seconds. A sentence marked by hand as contradicted
@@ -126,11 +128,14 @@ flowchart LR
     PDF[OWU PDFs] --> DOC[Docling] --> CH[chunks by heading] --> IDX[(index in Qdrant<br/>vectors + words)]
   end
   GOLD[122 questions with a quote] --> CMP[make compare<br/>make compare-search] --> R
-  Q[customer question] --> API[FastAPI app<br/>POST /answers] --> R[hybrid search<br/>+ reranker] --> IDX
-  API --> L[LiteLLM<br/>Claude · Bielik] --> ANS[answer with a quote<br/>or an offer to connect a person]
+  Q[customer question] --> API[FastAPI app<br/>POST /answers] --> S[one answer<br/>search, model, check of the quote]
+  S --> R[hybrid search<br/>+ reranker] --> IDX
+  S --> L[LiteLLM<br/>Claude · Bielik]
+  S --> ANS[answer with a quote<br/>or an offer to connect a person]
   API --> T[Langfuse traces]
   Q --> TALK[FastAPI app<br/>POST /conversations] --> A[LangGraph agent<br/>policy · claim · hand-off]
-  A -->|a question about the terms| R
+  A -->|a question about the terms| S
+  A -->|the next step| L
   A -->|claims, hand-offs, saved steps| PG
   TALK -.-> G[guardrails<br/>PII · injection · safety] -.-> A
   API --> H[readiness probes] --> QD[(Qdrant)]
@@ -156,11 +161,11 @@ code goes.
 
 ## How it is kept correct
 
-| Net | What it pins | Tests (2026-12-28) |
+| Net | What it pins | Tests (2026-12-29) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps; what LiteLLM really sends to a provider; the rules of the agent whatever the model writes: the yes before a claim, when a consultant is offered and when connected, failures in a row, the token budget, a history that only grows; `/conversations` and its fixed sentences; the marks of `make compare-agent` | 565 |
-| Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 296 |
-| Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by two joined lists, in the same order every time, never outside the insurer's documents; the four searches that are compared; the search of the service, with its models off the event loop; a new index replaces the old one only when it is whole; the agent on real tables: no claim without a yes, two answers at the same moment, a restart between the question and the yes, more customers than connections | 42 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps; what LiteLLM really sends to a provider; the rules of the agent whatever the model writes: the yes before a claim, when a consultant is offered and when connected, failures in a row, the token budget, a history that only grows; `/conversations` and its fixed sentences; the marks of `make compare-agent` | 566 |
+| Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 297 |
+| Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by two joined lists, in the same order every time, never outside the insurer's documents; the four searches that are compared; the search of the service, with its models off the event loop; a new index replaces the old one only when it is whole; the agent on real tables: no claim without a yes, two answers at the same moment, a restart between the question and the yes, more customers than connections, a query that hangs | 44 |
 | Corpus | on the real documents, locally: every quote on its page and whole in a chunk that knows the page, every citation one piece of its document, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the sentences marked as contradicted, the real Polish model | 33 |
 
 Counted with `uv run pytest --collect-only -q -m "integration or not integration" tests/<folder>`;
@@ -226,8 +231,11 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 ### Agent (M5)
 
 The agent talks through the 20 scripted conversations of [`eval/scenarios.jsonl`](eval/README.md), 4 times each, with
-the real model, search and Postgres. Scripts and marks were fixed before its prompt. A run is good when the claims at
-the end are the expected ones, the right tools ran, nothing broke, and a consultant came in the right turn or rightly did not.
+the real model, search and Postgres. Scripts and marks were fixed before its prompt; that an outage or a turn without an
+answer makes a run bad was added before the first run. A run is good when the claims at the end are the expected ones,
+the right tools ran, nothing broke, and a consultant came in the right turn or rightly did not. The author of the prompt
+knew the scripts, and two of its rules meet a case that only they have (s19 "are you a bot", s20 a consultant only
+mentioned): there the table shows that the rule works, not that the agent handles what nobody thought of.
 
 <!-- make compare-agent: start -->
 

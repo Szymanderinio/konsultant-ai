@@ -65,12 +65,13 @@ create table if not exists hand_offs (
 """
 
 WAIT_S = 2  # for a free connection: then the customer is asked to try again
+QUERY_MS = 5000
 
 type Pool = AsyncConnectionPool[AsyncConnection[DictRow]]
 type Language = Literal["pl", "en"]
 
 
-def open_pool(dsn: str, size: int) -> Pool:
+def open_pool(dsn: str, size: int, *, deadline: bool = True) -> Pool:
     """Connections as the checkpointer of LangGraph needs them."""
     return AsyncConnectionPool(
         dsn,
@@ -78,12 +79,24 @@ def open_pool(dsn: str, size: int) -> Pool:
         max_size=size,
         open=False,
         timeout=WAIT_S,
-        kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
+        kwargs={
+            "autocommit": True,
+            "prepare_threshold": 0,
+            "row_factory": dict_row,
+            "connect_timeout": WAIT_S,
+            "tcp_user_timeout": QUERY_MS,  # for a Postgres that is gone, on Linux only
+        },
+        configure=_with_a_deadline if deadline else None,
     )
 
 
+async def _with_a_deadline(connection: AsyncConnection[DictRow]) -> None:
+    """LangGraph waits for its reads and writes for ever."""
+    await connection.execute("select set_config('statement_timeout', %s, false)", (str(QUERY_MS),))
+
+
 def open_saver(pool: Pool) -> AsyncPostgresSaver:
-    """Without the empty list LangGraph builds any Python type that it finds in the database."""
+    """Without this None LangGraph builds any Python type that it finds in the database."""
     return AsyncPostgresSaver(pool, serde=JsonPlusSerializer(allowed_msgpack_modules=None))
 
 
@@ -206,8 +219,9 @@ def in_schema(dsn: str, schema: str) -> str:
 
 
 async def create_tables(dsn: str, policies: Sequence[Policy]) -> None:
-    """A policy that is already there stays as it is."""
-    async with open_pool(dsn, 1) as pool:
+    """A policy that is already there stays as it is. Without a deadline: an index of LangGraph is
+    built when every transaction in the database has ended, and each answer to a customer is one."""
+    async with open_pool(dsn, 1, deadline=False) as pool:
         await AsyncPostgresSaver(pool).setup()
         async with pool.connection() as connection:
             await connection.execute(TABLES, prepare=False)  # several commands in one

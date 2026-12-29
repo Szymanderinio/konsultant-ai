@@ -54,6 +54,10 @@ OPENED_BEFORE: dict[Language, str] = {
     "pl": "Szkoda z tego dnia jest już zgłoszona. Jej numer to {number}.",
     "en": "A claim for that day is already reported. Its number is {number}.",
 }
+ANOTHER_EVENT: dict[Language, str] = {
+    "pl": "Jeśli to było inne zdarzenie, napisz, że chcesz rozmawiać z konsultantem.",
+    "en": "If this was another event, write that you want to talk to a consultant.",
+}
 CONNECT: dict[Language, str] = {
     "pl": "Łączę Cię z konsultantem.",
     "en": "I'm connecting you with a consultant.",
@@ -171,8 +175,8 @@ def _shown(event: AgentEvent, language: Language, titles: dict[str, str]) -> Ser
                 description=claim.description,
             )
         case Opened(number, new):
-            sentence = (OPENED if new else OPENED_BEFORE)[language]
-            return fixed("opened", sentence.format(number=number), number=number)
+            sentence = (OPENED if new else OPENED_BEFORE)[language].format(number=number)
+            return fixed("opened", sentence, "" if new else ANOTHER_EVENT[language], number=number)
         case Offered(because):
             return fixed("offer", WHY[because][language], ASK[language])
         case HandedOff(_, because):

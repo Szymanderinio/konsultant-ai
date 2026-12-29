@@ -11,12 +11,12 @@ The diagram of the target system, with what is built and what is planned, is in 
 |---|---|---|
 | `konsultant_ai.api` | The app factory, lifespan (clients open and close), routes, status codes | What "healthy" means |
 | `konsultant_ai.health` | The probes and the readiness runner: concurrency, deadlines, the report | HTTP |
-| `konsultant_ai.agent` | One conversation (M5): the order of the steps (`graph.py`), what each step does (`steps.py`), what is saved (`state.py`), the four tools as the model sees them (`tools.py`) and every sentence it reads (`prompt.py`), the tables and the lock of a conversation (`store.py`), one message from the lock to the last event (`agent.py`) | The words about cover: `answering`. The fixed sentences: `api` |
+| `konsultant_ai.agent` | One conversation (M5): the order of the steps (`graph.py`), what each step does (`steps.py`), what is saved (`state.py`), the four tools as the model sees them (`tools.py`), its rules and the fixed results of its tools (`prompt.py`), the tables and the lock of a conversation (`store.py`), one message from the lock to the last event (`agent.py`) | The words about cover: `answering`. The fixed sentences: `api` |
 | `konsultant_ai.answering` | One answer from the search to the last word: the prompt, the call through LiteLLM, the sentences with numbers, the check of the reply in the stream, the backup model and the breaker in front of each, deadlines, the trace in Langfuse (M4) | HTTP, the fixed sentences of the endpoint: that is `api` |
 | `konsultant_ai.retrieval` | The three chunkers, the embedding models, vectors on disk, search by similarity (M2); the words of a text for BM25, the index in Qdrant, hybrid search and the reranker (M3); `TermsSearch`, the search the service calls, and `make index` (M4) | Whether the results are good: that is `evaluation` |
 | `konsultant_ai.corpus` | The source list, hash-checked downloads, Docling conversion in a subprocess, text per page; headings, paragraphs and table rows in reading order | Chunking and search |
-| `konsultant_ai.evaluation` | The golden set (M1), ranking metrics and the comparison tables (M2, M3, M4), the judge (from M6) | How the search works |
-| `konsultant_ai.config` | Every setting and its default; secrets as `SecretStr`; reads `.env` when present | Where the deployment puts its secrets |
+| `konsultant_ai.evaluation` | The golden set (M1), ranking metrics and the comparison tables (M2, M3, M4), the agent on scripted conversations (M5), the judge (from M6) | How the search works |
+| `konsultant_ai.config` | What differs between deployments, with its default: addresses, and keys as `SecretStr`; reads `.env` when present | Where the deployment puts its secrets. Deadlines and limits: constants next to the code that uses them |
 
 ## Layer rules
 
@@ -36,9 +36,9 @@ The diagram of the target system, with what is built and what is planned, is in 
 - What an endpoint streams is opened and closed by a `yield` dependency (`open_events` in `api/answers.py`, `open_turn`
   in `api/conversations.py`). When a customer leaves while words wait to be sent, FastAPI does not close the generator
   of the endpoint; for a conversation that would also keep its lock.
-- An effect of the agent (a claim, a hand-off) is a step of its own: LangGraph runs a step again from its first line
-  after `interrupt`, so `confirm` does nothing but ask. A step may run twice after a crash, so its write must be safe
-  to repeat (a unique key in Postgres).
+- LangGraph runs a step again from its first line after `interrupt`, so `confirm` does nothing but ask, and the claim
+  is opened by the step after it. Any step may run twice after a crash, so what it writes must be safe to repeat: a
+  claim and a hand-off have a unique key in Postgres.
 - The history of a conversation only grows. Claude refuses a request in which an earlier message has changed.
 
 ## Where new code goes
@@ -60,11 +60,11 @@ The diagram of the target system, with what is built and what is planned, is in 
   and a few minutes of its GPU, a repeated run reads the saved vectors.
 - A reranker: a `Reranker` with a pinned revision in `retrieval/rerank.py`, added to `RERANKERS`;
   `make compare-search` picks it up.
-- A field that a search result carries: `Chunk`, and its payload in `build` and `_chunk`. A script that
+- A field that a search result carries: `Chunk`, and its payload in `build` and `chunk_of`. A script that
   scores something: `evaluation/`.
 - A tool of the agent: its arguments and what the model reads about it in `agent/tools.py`, its step in
-  `agent/steps.py`, its place in `onward` (`agent/graph.py`), and a script that needs it in `eval/scenarios.jsonl`. A
-  tool that changes something waits for a yes, like `open_claim`.
+  `agent/steps.py`, its place in `onward` (`agent/graph.py`), its name in `Tool` (`evaluation/scenarios.py`), and
+  a script that needs it in `eval/scenarios.jsonl` (a test counts 20, so one is replaced). A tool that changes something waits for a yes, like `open_claim`.
 - A table: `TABLES` in `agent/store.py`, then `make tables`. It creates what is missing and changes nothing.
 - Guardrails (M7): a package of their own under `src/konsultant_ai/`, below `evaluation` and above `answering` in the
   layers contract; experiments that are not product code go under `experiments/`, outside the package.

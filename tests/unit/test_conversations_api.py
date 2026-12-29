@@ -101,7 +101,10 @@ async def test_a_claim_is_shown_with_its_data_and_then_gets_its_number() -> None
     await chat.send(text="Zgłoś jeszcze raz")
     [(name, data)] = await chat.send(text="tak")
     assert name == "opened"
-    assert data["text"] == "Szkoda z tego dnia jest już zgłoszona. Jej numer to SZK-000001."
+    assert data["text"] == (
+        "Szkoda z tego dnia jest już zgłoszona. Jej numer to SZK-000001. "
+        "Jeśli to było inne zdarzenie, napisz, że chcesz rozmawiać z konsultantem."
+    )
 
 
 async def test_the_reason_of_an_offer_and_of_a_hand_off_is_said_first() -> None:

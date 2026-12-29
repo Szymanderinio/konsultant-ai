@@ -619,8 +619,11 @@ async def test_of_two_hand_offs_the_one_with_its_texts_is_used() -> None:
 
 async def test_two_empty_searches_one_after_another_are_one_turn_without_an_answer() -> None:
     first = calls(("search_terms", {"question": "A?"}), ("check_policy", {"policy_number": "X"}))
-    talk = Talk([first, searches()], [NOTHING_FOUND, NOTHING_FOUND])
+    replies = [first, searches(), says("Dzień dobry."), hands_off("upset")]
+    talk = Talk(replies, [NOTHING_FOUND, NOTHING_FOUND])
     assert await talk.says("A?") == [Checking(), Offered("not_in_terms"), Checking()]
+    await talk.says("Dzień dobry")
+    assert await talk.says("To jest kpina!") == [Offered("upset")]
     assert talk.records.hand_offs == {}
 
 

@@ -21,7 +21,7 @@ from konsultant_ai.agent.events import (
 )
 from konsultant_ai.agent.store import Claim
 from konsultant_ai.answering.answer import Done, Text
-from konsultant_ai.answering.gateway import SONNET, GatewayModel, Step
+from konsultant_ai.answering.gateway import HAIKU, SONNET, AnswerModel, GatewayModel, Step
 from konsultant_ai.evaluation import compare_agent as comparison
 from konsultant_ai.evaluation.compare import README, put_table
 from konsultant_ai.evaluation.compare_agent import (
@@ -216,12 +216,15 @@ def test_a_conversation_can_be_read() -> None:
 async def test_the_meter_counts_the_calls_the_tools_and_the_money(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    asked: list[str] = []
+
     async def words(
-        _model: GatewayModel,
+        model: GatewayModel,
         _messages: Sequence[Mapping[str, object]],
         _tools: Sequence[Mapping[str, object]],
         step: Step,
     ) -> AsyncGenerator[str]:
+        asked.append(model.name)
         yield "Sprawdzam."
         step.message = calls(("check_policy", {}), ("search_terms", {}), words="Sprawdzam.")
         step.usd, step.tokens_in, step.tokens_out = 0.01, 1000, 50
@@ -233,6 +236,9 @@ async def test_the_meter_counts_the_calls_the_tools_and_the_money(
     assert (meter.usd, len(meter.calls), meter.context) == (0.02, 2, 1050)
     assert meter.tools == ["check_policy", "search_terms"] * 2
     assert (meter.asides, meter.unpriced) == (2 * len("Sprawdzam."), 0)
+    meter = Meter(GatewayModel(SONNET), steps=GatewayModel(HAIKU))
+    _ = [word async for word in meter.step([], [], Step())]
+    assert asked == [SONNET.name, SONNET.name, HAIKU.name]
 
 
 async def test_the_run_stops_when_it_costs_too_much(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -268,6 +274,7 @@ async def test_the_meter_counts_a_call_that_was_cut(monkeypatch: pytest.MonkeyPa
         ([], [], 1, 80),
         (["--runs", "2"], [], 0, 40),
         (["--tuning"], [], 0, 6),
+        (["--tuning", "--haiku"], [], 0, 6),
     ],
 )
 def test_a_missed_mark_fails_the_command_and_a_trial_writes_nothing(
@@ -276,7 +283,8 @@ def test_a_missed_mark_fails_the_command_and_a_trial_writes_nothing(
 ) -> None:  # fmt: skip
     asked: list[Scenario] = []
 
-    async def measure(scenarios: Sequence[Scenario]) -> list[Talk]:
+    async def measure(scenarios: Sequence[Scenario], steps: AnswerModel) -> list[Talk]:
+        assert steps is (HAIKU if "--haiku" in argv else SONNET)
         asked.extend(scenarios)
         return [replace(GOOD, tools=tools) for _ in scenarios]
 
