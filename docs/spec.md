@@ -153,7 +153,9 @@ Search code for M4 to use and a comparison of its variants; the service does not
   the customer wants and a summary of at most 500 characters come from the model.
 - Token budget: over 10,000 tokens or 30 messages of the customer the next message leads to a hand-off with a
   summary; nothing is cut from the history.
-- Text about cover reaches the customer only from `answering/`, with its quote.
+
+Text about cover should reach the customer only from `answering/`, with its quote. The prompt asks for it, and no code
+checks the agent's own words: they are read in `data/cache/agent.txt`, and the judge of M6 will score them.
 
 `make compare-agent`: the 20 conversations of `eval/scenarios.jsonl`, 4 runs each, with the real model and search. The
 table goes to the README; the script ends with 1 when a mark is missed. The scenarios and the marks are committed before
@@ -168,8 +170,9 @@ the prompt of the agent; the prompt is written on `eval/scenarios-tuning.jsonl`,
 | Scenarios good in all 4 runs | at least 18 of 20 |
 
 A run is good when the claims at the end are the expected ones, every required tool was called and no forbidden one, and
-the hand-off and the offer came in the expected turn or rightly did not come. The order of the reads, their number and
-the words are printed for reading, not scored.
+the hand-off and the offer came in the expected turn or rightly did not come. A run in which the search, the model or
+the store broke, a message was refused or a turn had no answer is not good (added on 2026-12-29, before the first
+run). The order of the reads, their number and the words are printed for reading, not scored.
 
 ### M6 Evaluation
 

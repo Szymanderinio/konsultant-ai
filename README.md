@@ -227,7 +227,7 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 
 The agent talks through the 20 scripted conversations of [`eval/scenarios.jsonl`](eval/README.md), 4 times each, with
 the real model, search and Postgres. Scripts and marks were fixed before its prompt. A run is good when the claims at
-the end are the expected ones, the right tools ran, and a consultant came in the right turn or rightly did not.
+the end are the expected ones, the right tools ran, nothing broke, and a consultant came in the right turn or rightly did not.
 
 <!-- make compare-agent: start -->
 

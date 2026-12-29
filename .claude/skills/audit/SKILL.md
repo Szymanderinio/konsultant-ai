@@ -7,7 +7,8 @@ allowed-tools: Read, Glob, Grep, Edit, Write, Bash
 # Audit
 
 Reads the repository as it is (not the last diff). Prefer an agent that did not write the code under
-review: it reads what is there, not what was meant.
+review: it reads what is there, not what was meant. Give it a finished copy of the repository; when it
+has written nothing for ten minutes, look at its last command.
 
 ## Checklist
 
