@@ -75,6 +75,7 @@ Limits of the parts:
 9. **LiteLLM 1.114.3** instead of 1.114.2, before the first loop. It stays when `make compare-answers` gives Sonnet at
    least 131 of 137 good replies (134 on 2026-12-28; one question changed its mark over three runs, decision 0019; 3 fewer
    is the room we leave, not a computed limit). Otherwise 1.114.2 stays and the order of the blocks is mended by us.
+   Result, 2026-12-29: 133, so 1.114.3 stays. The one lost question (q110) changed its mark in decision 0019 too.
 
 ## Evidence
 

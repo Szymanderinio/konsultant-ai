@@ -8,8 +8,8 @@ summary. Every claim about quality, cost and latency is a number from a script i
 
 > **Status:** M0–M4 are done. `POST /answers` finds the passages,
 > streams an answer in plain sentences with the quote, the document and the page under it, and says so when it finds
-> no answer. Of 137 test questions it answered 108 from the right sentence, said "I can't find it" to 26 and
-> answered 3 from a wrong place. The agent that checks a policy, opens a claim and hands the case over comes after
+> no answer. Of 137 test questions it answered 107 from the right sentence, said "I can't find it" to 26 and
+> answered 4 from a wrong place. The agent that checks a policy, opens a claim and hands the case over comes after
 > that (M5). The milestones, M0 to M10, are in
 > [`docs/status.md`](docs/status.md).
 
@@ -24,21 +24,21 @@ the passage. More is better in the second column, less in the next two.
 
 | Model | Good replies | Seconds to the first words (median) | USD per 1000 questions |
 |---|---|---|---|
-| Claude Sonnet 5.6 (chosen) | 134 of 137 | 2.6 | 12.31 |
+| Claude Sonnet 5.6 (chosen) | 133 of 137 | 2.6 | 12.37 |
 | Claude Haiku 5.5 | 126 of 137 | 3.4 | 0.71 |
 
-- **What the customer gets with Sonnet.** Of the 122 questions that the terms answer: 108 answers from the right
-  sentence, 11 times "I can't find it", 3 answers from a wrong place. Of the 15 that they do not answer: 15 times "I
+- **What the customer gets with Sonnet.** Of the 122 questions that the terms answer: 107 answers from the right
+  sentence, 11 times "I can't find it", 4 answers from a wrong place. Of the 15 that they do not answer: 15 times "I
   can't find it". The marks look at the quote; whether the words of the answer say the same is measured in M6.
 - **A quote cannot be made up.** Every sentence of the passages has a number; the model names the numbers, and code
   puts the text of the terms in. The customer sees the first word only after that
   ([decision 0019](docs/decisions/0019-answering.md)).
-- **What still goes wrong starts in the search:** it had missed the right passage for all 3 wrong answers, and the
+- **What still goes wrong starts in the search:** it had missed the right passage for 3 of the 4 wrong answers, and the
   model took one about something close, such as another kind of cover.
 - **When Claude does not answer,** a local Polish model does, as long as the customer has seen nothing. On a laptop
   it is a weak backup: 19 of 28 good (every fifth question), with the first words after 16.9 seconds.
-- **Sonnet costs 17 times as much as Haiku.** For that 9 questions are won and 1 is lost, p = 0.02 (exact sign test,
-  one run each).
+- **Sonnet costs 17 times as much as Haiku.** For that 9 questions are won and 2 are lost, p = 0.07 (exact sign test);
+  asked the day before, with an older LiteLLM, 9 won and 1 lost, p = 0.02. One run may be chance, two point the same way.
 - **The customer waits 4.3 seconds** for the first text (20 questions one by one, median of the 18 that got an
   answer, slowest 6.5), with the search on a laptop included: `experiments/over_http.py`, 2026-12-28. The table above
   is the model alone.
@@ -210,7 +210,7 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 | Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (96 and 92 of 122), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | a reranker: from 96 to 107 of 122; BM25 beside it: a tie, with or without lemmatisation (108 and 106), table below |
 | Does the hand-off summary spare the consultant a question back to the customer? | M6 | not measured yet |
-| How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 134 of 137; the model's first words after 2.6 s; 12.31 USD per 1000 questions, table below |
+| How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 133 of 137; the model's first words after 2.6 s; 12.37 USD per 1000 questions, table below |
 | Do the words of the answer say what its quote says? | M6 | not measured yet |
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
@@ -222,20 +222,20 @@ search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth
 
 <!-- make compare-answers: start -->
 
-`make compare-answers`, 2026-12-28:
+`make compare-answers`, 2026-12-29:
 
 | Model | good | right quote | answered without a basis | first words, s (median, p95) | whole answer, s (median, p95) | USD per 1000 questions |
 |---|---|---|---|---|---|---|
 | Claude Haiku 5.5 | 126 of 137 | 104 of 108 | 7 of 29 | 3.4, 5.9 | 3.4, 5.9 | 0.71 |
-| Claude Sonnet 5.6 | 134 of 137 | 108 of 108 | 3 of 29 | 2.6, 4.2 | 2.7, 4.5 | 12.31 |
+| Claude Sonnet 5.6 | 133 of 137 | 107 of 108 | 3 of 29 | 2.6, 3.9 | 2.7, 4.1 | 12.37 |
 | Bielik 7B, on a laptop | 19 of 28 | 13 of 22 | 0 of 6 | 16.9, 21.2 | 25.2, 40.1 | 0.00 |
 
 - Claude Haiku 5.5: of 122 questions that the terms answer, 104 answered from the right sentence, 8 from another, 10 without an answer, 0 broke off; of 15 that they do not answer, 14 without an answer
-- Claude Sonnet 5.6: of 122 questions that the terms answer, 108 answered from the right sentence, 3 from another, 11 without an answer, 0 broke off; of 15 that they do not answer, 15 without an answer
+- Claude Sonnet 5.6: of 122 questions that the terms answer, 107 answered from the right sentence, 4 from another, 11 without an answer, 0 broke off; of 15 that they do not answer, 15 without an answer
 - Bielik 7B, on a laptop: of 25 questions that the terms answer, 13 answered from the right sentence, 5 from another, 7 without an answer, 0 broke off; of 3 that they do not answer, 3 without an answer
-- Claude Sonnet 5.6 instead of Claude Haiku 5.5: 9 questions gained, 1 lost, p = 0.021
+- Claude Sonnet 5.6 instead of Claude Haiku 5.5: 9 questions gained, 2 lost, p = 0.065
 - "Pan" or "Pani" in the Polish answers: Claude Haiku 5.5 0 of 99, Claude Sonnet 5.6 0 of 96, Bielik 7B, on a laptop 0 of 17
-- a sentence over 30 words in the answers: Claude Haiku 5.5 11 of 113, Claude Sonnet 5.6 16 of 111, Bielik 7B, on a laptop 8 of 18
+- a sentence over 30 words in the answers: Claude Haiku 5.5 11 of 113, Claude Sonnet 5.6 15 of 111, Bielik 7B, on a laptop 8 of 18
 
 <!-- make compare-answers: end -->
 

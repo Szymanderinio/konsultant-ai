@@ -34,7 +34,7 @@ BIELIK = AnswerModel(
 )
 
 
-# What LiteLLM 1.114.2 does not know about our models.
+# What LiteLLM 1.114.3 does not know about our models.
 litellm.register_model(
     {
         # Without this it asks for the reply through a tool, which does not promise that the
