@@ -132,7 +132,7 @@ with the fix.
 
 | Model of the steps | good runs | USD per conversation |
 |---|---|---|
-| Sonnet 5.6 | 24 of 24 | 0.017 |
+| Sonnet 5.6 | 24 of 24 | 0.018 |
 | Haiku 5.5 | 21 of 24 | 0.009 |
 
 Twice Haiku offered a consultant in its own words instead of calling the tool, so code did not know of the offer; the
