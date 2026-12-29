@@ -14,6 +14,7 @@ from typing import ClassVar, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from konsultant_ai.answering.gateway import BIELIK
+from konsultant_ai.answering.reply import Citation
 from konsultant_ai.corpus.build import ROOT
 from konsultant_ai.evaluation.compare_answers import (
     BACKUP,
@@ -35,7 +36,8 @@ type Drawn = tuple[str, Question, Record]  # the model, what it was asked, what 
 
 
 class ToLabel(BaseModel):
-    """One answer as the customer reads it: the words, and the quotes under them."""
+    """One answer as the customer reads it: the words, and under them each quote with its place. The
+    variant is a part of the evidence: the same sentence can hold for one variant only."""
 
     model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True, extra="forbid")
 
@@ -44,7 +46,7 @@ class ToLabel(BaseModel):
     model: str
     question_id: str
     question: str
-    quotes: list[str] = Field(min_length=1)
+    citations: list[Citation] = Field(min_length=1)
     answer: str = Field(min_length=1)
 
 
@@ -81,7 +83,7 @@ def draw(
             model=model,
             question_id=question.item.id,
             question=question.item.question,
-            quotes=[citation.text for citation in record.citations],
+            citations=record.citations,
             answer=record.answer,
         )
         for number, (part, (model, question, record)) in enumerate(ordered, start=1)

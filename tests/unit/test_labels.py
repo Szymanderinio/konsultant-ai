@@ -20,7 +20,7 @@ def pair(number: int, outcome: Outcome = "answered") -> tuple[Question, Record]:
         id=item.id,
         request="r",
         outcome=outcome,
-        citations=[Citation("oc", "", 3, f"Cytat {number}.")],
+        citations=[Citation("oc", "WARIANT EXTRA", 3, f"Cytat {number}.")],
         answer=f"Odpowiedź {number}.",
         checked_s=1.0,
         whole_s=2.0,
@@ -54,11 +54,12 @@ def test_a_question_is_drawn_once_whichever_model_answered_it(seed: int) -> None
     assert len({one.question_id for one in drawn}) == len(drawn)
 
 
-def test_the_words_and_the_quotes_are_those_of_the_same_answer() -> None:
+def test_an_answer_comes_with_its_own_quote_and_the_variant_above_it() -> None:
     for one in draw(GIVEN, SHARES, seed=1):
         number = int(one.question_id[1:])
-        said = (one.question, one.quotes, one.answer)
-        assert said == (f"Pytanie {number}?", [f"Cytat {number}."], f"Odpowiedź {number}.")
+        quote = Citation("oc", "WARIANT EXTRA", 3, f"Cytat {number}.")
+        said = (one.question, one.citations, one.answer)
+        assert said == (f"Pytanie {number}?", [quote], f"Odpowiedź {number}.")
 
 
 def test_the_same_seed_draws_the_same_answers_and_another_one_does_not() -> None:
