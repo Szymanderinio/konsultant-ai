@@ -1,13 +1,17 @@
 """The marks of `make compare-agent`, on conversations written by hand."""
 
+import asyncio
 from collections.abc import AsyncGenerator, Mapping, Sequence
+from contextlib import aclosing
 from dataclasses import replace
 from datetime import date
+from pathlib import Path
 
 import pytest
 
 from konsultant_ai.agent.events import (
     AgentEvent,
+    Because,
     Checking,
     HandedOff,
     Offered,
@@ -28,12 +32,13 @@ from konsultant_ai.evaluation.compare_agent import (
     TooExpensiveError,
     Tools,
     Turn,
+    answered_at,
     marks,
     table,
     talks,
     written,
 )
-from konsultant_ai.evaluation.scenarios import Button, Scenario
+from konsultant_ai.evaluation.scenarios import SCENARIOS, TUNING, Button, Scenario, load_scenarios
 from tests.fakes import QUOTE, calls
 
 DAY = date(2026, 12, 28)
@@ -106,11 +111,11 @@ def test_two_claims_for_one_event_are_found() -> None:
         ({"tools": ["open_claim", "hand_off"]}, "['hand_off'] called"),
         (
             {"turns": [turn("?", Offered("upset"), ToConfirm(CLAIM)), turn("tak")]},
-            "offered in turn 1",
+            "offered in turns [1]",
         ),
         (
             {"turns": [GOOD.turns[0], turn("tak", HandedOff("customer_asked"))]},
-            "handed off in turn 2",
+            "handed off in turns [2]",
         ),
     ],
 )
@@ -118,10 +123,54 @@ def test_what_is_wrong_is_named(change: dict[str, object], wrong: str) -> None:
     assert replace(GOOD, **change).wrong == [wrong]
 
 
+def test_a_claim_opened_in_the_turn_that_shows_it_has_no_yes() -> None:
+    """Even when the next message is "tak"."""
+    at_once = turn("Zgłoś szkodę", ToConfirm(CLAIM), Opened("SZK-000001", new=True))
+    assert replace(GOOD, turns=[at_once, turn("tak", Said("Proszę."))]).unconfirmed
+    first = turn("tak", Opened("SZK-000001", new=True))
+    assert replace(GOOD, turns=[first, *GOOD.turns]).unconfirmed
+
+
+def test_a_second_offer_is_seen() -> None:
+    wants = SCRIPT.model_copy(update={"offer_turn": 1, "tools": [], "claims": []})
+    once = replace(GOOD, scenario=wants, tools=[], claims=[], turns=[turn("?", Offered("upset"))])
+    assert once.wrong == []
+    assert replace(once, turns=once.turns * 2).wrong == ["offered in turns [1, 2]"]
+
+
+@pytest.mark.parametrize("because", ["failed", "broke_off", "claim_unknown"])
+def test_a_run_in_which_something_broke_is_not_good(because: Because) -> None:
+    """The offer comes in its turn, and says nothing about the agent."""
+    wants = SCRIPT.model_copy(update={"offer_turn": 1, "tools": [], "claims": []})
+    ends = [turn("?", Checking(), Offered(because))]
+    run = replace(GOOD, scenario=wants, tools=[], claims=[], turns=ends)
+    assert run.wrong == [f"['{because}']"]
+    down = wants.model_copy(update={"policies_down": True})
+    assert replace(run, scenario=down).wrong == []
+
+
+def test_a_turn_without_an_answer_and_a_refused_message_are_not_good() -> None:
+    silent = replace(GOOD.turns[1], events=[Checking()], first_s=None)
+    assert replace(GOOD, turns=[GOOD.turns[0], silent]).wrong == ["no answer in turns [2]"]
+    assert replace(GOOD, refused="HandedOffError").wrong == ["refused: HandedOffError"]
+    lines = table([replace(GOOD, turns=[GOOD.turns[0], silent], unpriced=2)])
+    assert "- seconds until words that answer: median 1.5, p95 1.5" in lines
+    assert "- requests cut before their price was known: 2" in lines
+    assert "A (no answer): [ checking ] " in written([replace(GOOD, turns=[silent])])
+
+
+def test_the_words_before_a_tool_are_not_an_answer() -> None:
+    aside = [(1.0, Said("Już ")), (1.1, Said("sprawdzam."))]
+    assert answered_at([*aside, (3.0, Said("Polisa jest ważna."))], len("Już sprawdzam.")) == 3.0
+    assert answered_at([*aside, (2.0, Checking()), (4.0, Text("Masz"))], 14) == 4.0
+    assert answered_at(aside, 0) == 1.0
+    assert answered_at([*aside, (2.0, Checking())], 14) is None
+
+
 def test_a_consultant_in_the_wrong_turn_is_not_right() -> None:
     wants = SCRIPT.model_copy(update={"hand_off_turn": 2})
     early = replace(GOOD, scenario=wants, turns=[turn("?", HandedOff("customer_asked"))])
-    late = replace(early, turns=[turn("?"), turn("?", HandedOff("customer_asked"))])
+    late = replace(early, turns=[turn("?", Said("Tak?")), turn("?", HandedOff("customer_asked"))])
     assert (early.handed_off_right, late.handed_off_right) == (False, True)
     assert not replace(GOOD, scenario=wants).handed_off_right
 
@@ -174,7 +223,7 @@ async def test_the_meter_counts_the_calls_the_tools_and_the_money(
         step: Step,
     ) -> AsyncGenerator[str]:
         yield "Sprawdzam."
-        step.message = calls(("check_policy", {}), ("search_terms", {}))
+        step.message = calls(("check_policy", {}), ("search_terms", {}), words="Sprawdzam.")
         step.usd, step.tokens_in, step.tokens_out = 0.01, 1000, 50
 
     monkeypatch.setattr(GatewayModel, "step", words)
@@ -183,6 +232,7 @@ async def test_the_meter_counts_the_calls_the_tools_and_the_money(
         assert [word async for word in meter.step([], [], Step())] == ["Sprawdzam."]
     assert (meter.usd, len(meter.calls), meter.context) == (0.02, 2, 1050)
     assert meter.tools == ["check_policy", "search_terms"] * 2
+    assert (meter.asides, meter.unpriced) == (2 * len("Sprawdzam."), 0)
 
 
 async def test_the_run_stops_when_it_costs_too_much(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -197,3 +247,49 @@ async def test_the_run_stops_when_it_costs_too_much(monkeypatch: pytest.MonkeyPa
     with pytest.raises(TooExpensiveError):
         await talks([SCRIPT] * 9, Tools("", GatewayModel(SONNET), None, []))  # pyright: ignore[reportArgumentType]
     assert len(ran) == 2
+
+
+async def test_the_meter_counts_a_call_that_was_cut(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def hangs(*_: object) -> AsyncGenerator[str]:
+        yield "Spraw"
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(GatewayModel, "step", hangs)
+    meter = Meter(GatewayModel(SONNET))
+    async with aclosing(meter.step([], [], Step())) as words:
+        assert await anext(words) == "Spraw"
+    assert (meter.usd, meter.unpriced, meter.tools) == (0, 1, [])
+
+
+@pytest.mark.parametrize(
+    ("argv", "tools", "code", "runs"),
+    [
+        ([], ["open_claim"], 0, 80),
+        ([], [], 1, 80),
+        (["--runs", "2"], [], 0, 40),
+        (["--tuning"], [], 0, 6),
+    ],
+)
+def test_a_missed_mark_fails_the_command_and_a_trial_writes_nothing(
+    argv: list[str], tools: list[str], code: int, runs: int,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:  # fmt: skip
+    asked: list[Scenario] = []
+
+    async def measure(scenarios: Sequence[Scenario]) -> list[Talk]:
+        asked.extend(scenarios)
+        return [replace(GOOD, tools=tools) for _ in scenarios]
+
+    readme, texts = tmp_path / "README.md", tmp_path / "agent.txt"
+    before = README.read_text(encoding="utf-8")
+    _ = readme.write_text(before, encoding="utf-8")
+    monkeypatch.setattr(comparison, "measure", measure)
+    monkeypatch.setattr(comparison, "README", readme)
+    monkeypatch.setattr(comparison, "TALKS", texts)
+    assert comparison.main(argv) == code
+    assert len(asked) == runs
+    assert {scenario.id for scenario in asked} == {
+        scenario.id for scenario in load_scenarios(TUNING if "--tuning" in argv else SCENARIOS)
+    }
+    assert (readme.read_text(encoding="utf-8") != before) is (argv == [])
+    assert texts.exists() is (argv == [])

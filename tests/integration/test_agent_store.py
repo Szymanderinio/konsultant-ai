@@ -16,15 +16,26 @@ from psycopg.sql import SQL, Identifier
 
 from konsultant_ai.agent import agent as agent_module
 from konsultant_ai.agent.agent import Agent, open_agent
-from konsultant_ai.agent.events import AgentEvent, HandedOff, Opened, Said, ToConfirm
+from konsultant_ai.agent.events import AgentEvent, HandedOff, Offered, Opened, Said, ToConfirm
+from konsultant_ai.agent.handoff import HandOff
 from konsultant_ai.agent.policies import Policy
-from konsultant_ai.agent.store import Claim, create_tables, in_schema
+from konsultant_ai.agent.store import (
+    Claim,
+    Conversation,
+    Store,
+    create_tables,
+    in_schema,
+    open_pool,
+)
 from konsultant_ai.agent.tools import Sent
-from konsultant_ai.answering.answer import Answerer, Event
+from konsultant_ai.answering.answer import Answerer, Event, Failed
 from konsultant_ai.api.answers import get_answerer
 from konsultant_ai.api.app import create_app
 from konsultant_ai.api.conversations import get_agent
 from konsultant_ai.config import Settings
+from konsultant_ai.evaluation import compare_agent as comparison
+from konsultant_ai.evaluation.compare_agent import Tools, talk
+from konsultant_ai.evaluation.scenarios import Button, Scenario
 from tests.fakes import (
     ANSWER,
     CLAIM,
@@ -86,6 +97,7 @@ async def rows(dsn: str, query: str) -> list[tuple[object, ...]]:
         return await (await connection.execute(query.encode())).fetchall()
 
 
+SCHEMAS = "select count(*) from pg_namespace where nspname like 'talk_%'"
 CLAIMS = "select policy_number, event_date, description from claims order by id"
 
 
@@ -208,3 +220,106 @@ async def test_a_claim_and_a_hand_off_do_not_wait_for_the_lock_of_their_turn(dsn
         async with asyncio.timeout(2):
             assert await send(agent, conversation, "tak") == [Opened("SZK-000001", new=True)]
             assert await send(agent, conversation, "Daj człowieka") == [HandedOff("customer_asked")]
+
+
+async def test_a_policy_is_seen_only_on_the_line_of_its_insurer(dsn: str) -> None:
+    async with open_pool(dsn, 1) as pool:
+        store = Store(pool, pool)
+        assert await store.policy(POLICY.number, "PZU") == POLICY
+        assert await store.policy(POLICY.number, "UNIQA") is None
+
+
+async def test_the_tables_can_be_made_again_without_a_change_to_the_customers(dsn: str) -> None:
+    await create_tables(dsn, [POLICY.model_copy(update={"insurer": "UNIQA"})])
+    async with open_pool(dsn, 1) as pool:
+        assert await Store(pool, pool).policy(POLICY.number, "PZU") == POLICY
+
+
+async def test_a_summary_changes_only_the_texts_of_a_hand_off(dsn: str) -> None:
+    first = HandOff(
+        reason="too_long", customer_wants="", summary="", policy_number=None, claim_number=None,
+        tools=["search_terms"], failed=[],
+    )  # fmt: skip
+    texts = {"customer_wants": "duplikat", "summary": "Zgubiona polisa."}
+    async with open_pool(dsn, 1) as pool:
+        store = Store(pool, pool)
+        id = await store.start("PZU", "pl")
+        conversation = Conversation(id, "PZU", "pl", handed_off=False)
+        await store.hand_off(conversation, first)
+        await store.hand_off(conversation, first.model_copy(update={**texts, "reason": "upset"}))
+    saved = await rows(dsn, "select reason, customer_wants, summary, tools from hand_offs")
+    assert saved == [("too_long", "duplikat", "Zgubiona polisa.", ["search_terms"])]
+
+
+async def test_a_message_during_another_one_is_refused_at_once(dsn: str) -> None:
+    async with agent_of(dsn, [says("Tak?")]) as (agent, _), client_of(agent) as client:
+        conversation = await agent.start("PZU", "pl")
+        async with agent.turn(conversation, "Halo"), asyncio.timeout(1):
+            url = f"/conversations/{conversation}/messages"
+            assert (await client.post(url, json={"text": "Halo"})).status_code == 409
+
+
+async def test_only_the_first_message_after_a_claim_can_be_its_yes(dsn: str) -> None:
+    async with open_pool(dsn, 1) as pool:
+        store = Store(pool, pool)
+        id = await store.start("PZU", "pl")
+        conversation = Conversation(id, "PZU", "pl", handed_off=False)
+        assert not await store.take_sent_claim(conversation)
+        for _ in range(2):  # the same claim can be shown again
+            await store.claim_was_sent(conversation)
+        assert [await store.take_sent_claim(conversation) for _ in range(2)] == [True, False]
+
+
+@pytest.mark.parametrize("what", ["offers", "failures"])
+async def test_the_second_one_in_a_row_connects_after_a_restart(dsn: str, what: str) -> None:
+    """The counts are in Postgres, so another process goes on with them."""
+    failed: list[Event] = [Failed(after_words=False)]
+    replies = [hands_off("upset")] * 2 if what == "offers" else [searches(), searches()]
+    events = [] if what == "offers" else [failed, failed]
+    async with agent_of(dsn, replies[:1], events[:1]) as (agent, _):
+        conversation = await agent.start("PZU", "pl")
+        assert isinstance((await send(agent, conversation, "A?"))[-1], Offered)
+    async with agent_of(dsn, [*replies[1:], hands_off("upset")], events[1:]) as (agent, _):
+        assert isinstance((await send(agent, conversation, "B?"))[-1], HandedOff)
+    assert len(await rows(dsn, "select reason from hand_offs")) == 1
+
+
+async def test_a_scripted_conversation_is_measured_as_it_went(
+    dsn: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`make compare-agent` with the replies of a script: its own tables, buttons, times, claims."""
+    asks = calls(("open_claim", {**CLAIM, "policy_number": "PL-318542"}), words="Już.")
+    model = Scripted([asks, says("Co zmienić?"), asks])
+    no, yes = Button(button="no"), Button(button="yes")
+    script = Scenario(
+        id="s01", kind="claim", insurer="PZU", language="pl",
+        turns=["Zgłoś szkodę", no, "Zgłoś", yes, yes, "Halo?"], tools=["open_claim"],
+        never=[], offer_turn=None, hand_off_turn=None, claims=[], policies_down=False,
+    )  # fmt: skip
+    tools = Tools(dsn, model, NoSearch(), [])  # pyright: ignore[reportArgumentType]
+    monkeypatch.setattr(comparison, "TODAY", date(2026, 12, 28))
+    before = await rows(dsn, SCHEMAS)
+    seen = await talk(script, tools)
+    assert await rows(dsn, SCHEMAS) == before
+    kinds = [[type(event) for event in turn.events] for turn in seen.turns]
+    assert kinds == [[Said, ToConfirm], [Said], [Said, ToConfirm], [Opened]]
+    assert seen.refused == "NothingToConfirmError"
+    claim = Claim("PL-318542", date(2026, 12, 28), "Rysa.")
+    assert (seen.claims, seen.confirmed) == ([claim], [claim])
+    first, second = seen.turns[:2]
+    assert (first.first_s or 0) > (first.sign_s or 0)  # "Już." is a sign, and no answer
+    assert second.first_s == second.sign_s
+    assert (seen.tools, seen.calls, seen.context) == (["open_claim"] * 2, 3, 100)
+    assert "<today>2026-12-28</today>" in str(model.asked[0][-1]["content"])
+
+
+async def test_a_measured_conversation_can_have_a_broken_policy_system(dsn: str) -> None:
+    check = calls(("check_policy", {"policy_number": "PL-318542"}))
+    model = Scripted([check, says("Nie działa."), check, hands_off("upset")])
+    script = Scenario(
+        id="s16", kind="system down", insurer="PZU", language="pl", turns=["Sprawdź", "Jeszcze"],
+        tools=["check_policy"], never=["open_claim"], offer_turn=None, hand_off_turn=2, claims=[],
+        policies_down=True,
+    )  # fmt: skip
+    seen = await talk(script, Tools(dsn, model, NoSearch(), []))  # pyright: ignore[reportArgumentType]
+    assert seen.wrong == []

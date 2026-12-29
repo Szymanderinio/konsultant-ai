@@ -1,5 +1,6 @@
 """Parts of the app that tests use in the place of the real ones."""
 
+import asyncio
 import copy
 import json
 import uuid
@@ -10,6 +11,7 @@ from datetime import date
 
 from langfuse import Langfuse
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from psycopg_pool import PoolTimeout
 
 from konsultant_ai.agent.handoff import HandOff
 from konsultant_ai.agent.policies import Policy
@@ -115,6 +117,11 @@ class Scripted:
     replies: list[Sent | Exception]
     tokens: int = 100
     name: str = "test/model"
+    first_words_s: float = 1.0
+    stop: str = "stop"
+    hangs: bool = False  # after the words
+    usd: float = 0.0
+    closed: int = 0
     asked: list[list[Mapping[str, object]]] = field(
         default_factory=list[list[Mapping[str, object]]]
     )
@@ -133,10 +140,16 @@ class Scripted:
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
-        if isinstance(words := reply.get("content"), str):
-            yield words
+        try:
+            if isinstance(words := reply.get("content"), str):
+                yield words
+            if self.hangs:
+                await asyncio.Event().wait()
+        finally:
+            self.closed += 1
         step.message = reply
-        step.tokens_in, step.tokens_out = self.tokens, 0
+        step.tokens_in, step.tokens_out, step.stop = self.tokens, 0, self.stop
+        step.usd = self.usd
 
 
 @dataclass
@@ -160,18 +173,23 @@ class Memory:
         self.busy: set[uuid.UUID] = set()
         self.claims: dict[tuple[str, date], Claim] = {}
         self.hand_offs: dict[uuid.UUID, HandOff] = {}
+        self.shown: set[uuid.UUID] = set()
         self.broken: set[str] = set()  # the methods that raise
+        self.slow: set[str] = set()  # the methods that never end
+        self.full: bool = False  # no free connection
 
-    def _works(self, name: str) -> None:
+    async def _works(self, name: str) -> None:
+        if name in self.slow:
+            await asyncio.Event().wait()
         if name in self.broken:
             raise ConnectionError(name)
 
     async def policy(self, number: str, insurer: str) -> Policy | None:
-        self._works("policy")
+        await self._works("policy")
         return POLICY if (number, insurer) == (POLICY.number, POLICY.insurer) else None
 
     async def open_claim(self, claim: Claim, conversation: Conversation) -> tuple[str, bool]:
-        self._works("open_claim")
+        await self._works("open_claim")
         assert conversation.id in self.conversations
         day = (claim.policy_number, claim.event_date)
         new = day not in self.claims
@@ -179,10 +197,24 @@ class Memory:
         return f"SZK-{list(self.claims).index(day) + 1:06}", new
 
     async def hand_off(self, conversation: Conversation, hand_off: HandOff) -> None:
-        self._works("hand_off")
-        self.hand_offs[conversation.id] = hand_off
+        await self._works("hand_off")
+        first = self.hand_offs.setdefault(conversation.id, hand_off)
+        texts = {"customer_wants": hand_off.customer_wants, "summary": hand_off.summary}
+        self.hand_offs[conversation.id] = first.model_copy(update=texts)
+
+    async def claim_was_sent(self, conversation: Conversation) -> None:
+        await self._works("claim_was_sent")
+        self.shown.add(conversation.id)
+
+    async def take_sent_claim(self, conversation: Conversation) -> bool:
+        await self._works("take_sent_claim")
+        was = conversation.id in self.shown
+        self.shown.discard(conversation.id)
+        return was
 
     async def start(self, insurer: str, language: Language) -> uuid.UUID:
+        if self.full:
+            raise PoolTimeout
         conversation = uuid.uuid4()
         self.conversations[conversation] = (insurer, language)
         return conversation

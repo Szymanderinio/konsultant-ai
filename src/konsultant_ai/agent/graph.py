@@ -24,6 +24,8 @@ def onward(state: State) -> Next:
     """Every call gets its result before the model is asked again: the API refuses a history with an
     open call."""
     names = {call.name for call in open_calls(state["messages"])}
+    if state["reason"] and names:  # a consultant takes over: all that is left is the summary
+        return "hand_off" if "hand_off" in names else "__end__"
     if names - {"open_claim", "hand_off"}:
         return "reads"
     if "open_claim" in names:
@@ -39,8 +41,9 @@ def after_draft(state: State) -> Next | Literal["confirm"]:
     return "confirm" if state["claim"] else onward(state)
 
 
-def after_confirm(state: State) -> Next | Literal["open_claim"]:
-    return "open_claim" if state["confirmed"] else onward(state)
+def after_confirm(state: State) -> Literal["open_claim", "enter"]:
+    """Without a yes it is a message like any other."""
+    return "open_claim" if state["confirmed"] else "enter"
 
 
 def build(steps: Steps, saver: BaseCheckpointSaver[str]) -> Graph:

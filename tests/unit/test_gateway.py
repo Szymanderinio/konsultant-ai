@@ -20,7 +20,6 @@ from konsultant_ai.answering.gateway import (
     Call,
     GatewayModel,
     Step,
-    reply_pieces,
 )
 from konsultant_ai.answering.prompt import Message
 
@@ -160,8 +159,18 @@ async def test_a_step_of_the_agent_goes_back_as_it_came() -> None:
     assert [block.get("signature") for block in back] == ["signed A", None, "signed B", None]
 
 
+async def test_a_step_is_asked_for_with_the_effort_and_the_limit_of_the_model() -> None:
+    provider = Provider(claude_thinks_between_its_words())
+    async with running(provider, replace(SONNET, effort="low", max_tokens=1234)) as local:
+        model = GatewayModel(local, SecretStr("a-key"))
+        _ = [word async for word in model.step(SENT, described(), Step())]
+    assert provider.body["max_tokens"] == 1234
+    assert provider.body["output_config"] == {"effort": "low"}
+
+
+@pytest.mark.parametrize("step", [False, True])
 async def test_a_reply_that_is_no_longer_wanted_closes_the_connection(
-    monkeypatch: pytest.MonkeyPatch,
+    step: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     held: list[object] = []  # a stream that nobody holds is closed by Python, by chance in time
     ask = litellm.acompletion
@@ -173,7 +182,9 @@ async def test_a_reply_that_is_no_longer_wanted_closes_the_connection(
     monkeypatch.setattr(litellm, "acompletion", acompletion)
     provider = Provider(claude(*WORDS), hangs=True)
     async with running(provider, SONNET) as local:
-        async with aclosing(reply_pieces(local, SENT, SecretStr("a-key"), Call())) as pieces:
+        model = GatewayModel(local, SecretStr("a-key"))
+        words = model.step(SENT, described(), Step()) if step else model.reply(SENT, Call())
+        async with aclosing(words) as pieces:
             assert await anext(pieces) == WORDS[0]
         _ = await asyncio.wait_for(provider.left.wait(), 2)
 

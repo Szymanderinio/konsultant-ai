@@ -177,3 +177,39 @@ async def test_when_the_store_breaks_in_the_middle_the_customer_is_told() -> Non
     [(name, data)] = await chat.send(text="Daj człowieka")
     assert name == "offer"
     assert CONSULTANT in str(data)
+
+
+async def test_the_no_button_does_not_open_the_claim() -> None:
+    chat = Chat([calls(("open_claim", CLAIM)), says("Co zmienić?")])
+    await chat.send(text="Zgłoś szkodę")
+    assert await chat.send(confirm=False) == [("said", {"text": "Co zmienić?"})]
+    assert chat.records.claims == {}
+
+
+async def test_the_customer_is_not_told_that_a_claim_is_saved_when_nobody_knows() -> None:
+    chat = Chat([calls(("open_claim", CLAIM))])
+    chat.records.broken = {"open_claim"}
+    await chat.send(text="Zgłoś szkodę")
+    unknown = f"Nie mam potwierdzenia, że zgłoszenie się zapisało. {CONSULTANT}"
+    assert await chat.send(confirm=True) == [("offer", {"text": unknown})]
+
+
+async def test_an_angry_customer_reads_only_the_question() -> None:
+    assert await Chat([hands_off("upset")]).send(text="Skandal") == [
+        ("offer", {"text": CONSULTANT})
+    ]
+
+
+async def test_a_claim_is_reported_in_the_language_of_the_window() -> None:
+    chat = Chat([calls(("open_claim", CLAIM))])
+    await chat.start(language="en")
+    await chat.send(text="Report it")
+    [(_, data)] = await chat.send(text="yes")
+    assert data["text"] == "The claim is reported. Its number is SZK-000001."
+
+
+async def test_without_a_free_connection_a_new_conversation_is_told_to_try_again() -> None:
+    chat = Chat([])
+    chat.records.full = True
+    response = await chat.client.post("/conversations", json={"insurer": "PZU"})
+    assert response.status_code == 503

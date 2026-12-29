@@ -29,10 +29,12 @@ from konsultant_ai.agent.handoff import SUMMARY, WANTS, HandOff, Reason
 from konsultant_ai.agent.policies import Policy
 from konsultant_ai.agent.state import (
     Answer,
+    Part,
     SavedClaim,
     State,
     Turn,
     Update,
+    counted,
     from_customer,
     later,
     next_turn,
@@ -59,6 +61,7 @@ STEPS = 6  # replies of the model in one turn
 TWICE = 2
 TOKENS = 10_000
 HEARD = 30  # messages of the customer
+READS: tuple[Part, ...] = ("search", "policies")
 
 
 class Answers(Protocol):
@@ -93,6 +96,10 @@ class EmptyReplyError(Exception):
     """No words and no tool."""
 
 
+class CutReplyError(Exception):
+    """Over the limit of tokens: the arguments of a tool can end in the middle."""
+
+
 class TooManyStepsError(Exception):
     """The model goes round in circles."""
 
@@ -102,6 +109,7 @@ class Read:
     """How a tool that changes nothing ended, and what the model is told about it."""
 
     content: str
+    part: Part | None = None  # None: nothing was asked, the arguments were wrong
     because: Because | None = None  # why the customer has no answer
     answered: bool = False
     broken: bool = False
@@ -123,12 +131,14 @@ class Steps:
         rules: list[Sent] = []
         if not state["messages"]:
             rules = [{"role": "system", "content": prompt.SYSTEM}]
-        message = from_customer(state["said"], runtime.context.today)
         update = next_turn(state)
+        notes = [prompt.JUST_OFFERED] if state["offered"] else []
         if state["tokens"] >= TOKENS or state["heard"] >= HEARD:
-            message["content"] = f"{message['content']}\n<system>{prompt.CONNECTING}</system>"
             update |= await self._connect(state, runtime, "too_long")
-        update["messages"] = [*rules, *late, message]
+            notes = [prompt.CONNECTING]
+        update["messages"] = [*rules, *late]
+        if state["said"] is not None or notes:
+            update["messages"].append(from_customer(state["said"], runtime.context.today, notes))
         return update
 
     async def model(self, state: State, runtime: Runtime[Turn]) -> Update:
@@ -145,23 +155,33 @@ class Steps:
                             _write(runtime, Said(word))
                 if not step.message.get("content") and not step.message.get("tool_calls"):
                     raise EmptyReplyError
+                if step.stop == "length":
+                    raise CutReplyError
         except Exception:  # whatever broke is in the log and in the trace
             if state["reason"] is not None:  # the consultant gets the facts without a summary
                 return Update(over=True)
-            failed = Update(over=True, failures=state["failures"] + 1, failed=["model"])
+            failures = counted(state, "model", broken=True)
+            failed = Update(over=True, failures=failures, failed=["model"])
             because: Because = "broke_off" if said else "failed"
             return failed | await self._settle(later(state, failed), runtime, because)
-        tokens = step.tokens_in + step.tokens_out
-        return Update(messages=[step.message], tokens=tokens, steps=state["steps"] + 1)
+        return Update(
+            messages=[step.message],
+            tokens=step.tokens_in + step.tokens_out,
+            steps=state["steps"] + 1,
+            failures=counted(state, "model", broken=False),
+        )
 
     async def reads(self, state: State, runtime: Runtime[Turn]) -> Update:
         """The tools that change nothing run without a question to the customer."""
         calls = open_calls(state["messages"])
         mine = [call for call in calls if call.name not in ("open_claim", "hand_off")]
         ends = [(call, await self._read(call, runtime)) for call in mine]
-        failures = state["failures"]
-        for _, end in ends:
-            failures = failures + 1 if end.broken else 0
+        after = state
+        for part in READS:
+            used = [end for _, end in ends if end.part == part]
+            if used:
+                broken = any(end.broken for end in used)
+                after = later(after, Update(failures=counted(after, part, broken=broken)))
         because: Because | None = next((end.because for _, end in ends if end.because), None)
         empty = state["empty"]
         if any(end.answered for _, end in ends):
@@ -172,7 +192,7 @@ class Steps:
         update = Update(
             ran=[call.name for call in mine],
             failed=[call.name for call, end in ends if end.broken],
-            failures=failures,
+            failures=after["failures"],
             empty=empty,
             policy_number=policy,
         )
@@ -187,7 +207,7 @@ class Steps:
             messages += [result(call, prompt.A_PERSON_NOW) for call in claims]
         update["messages"] = messages
         # What the customer has read needs no word of the model after it.
-        update["over"] = not connected and all(call.name == "search_terms" for call in mine)
+        update["over"] = not connected and all(end.answered or end.because for _, end in ends)
         return update
 
     async def draft(self, state: State, runtime: Runtime[Turn]) -> Update:
@@ -198,39 +218,38 @@ class Steps:
         try:
             asked = OpenClaim.model_validate_json(call.arguments)
         except ValidationError as error:
-            return Update(messages=[*others, result(call, _what_is_wrong(error))])
+            return Update(messages=[*others, result(call, _what_is_wrong(error))], over=False)
         try:
             policy = await self._policy(asked.policy_number, runtime.context)
         except Exception as error:
             _log("the policy system", error)
-            failed = Update(failures=state["failures"] + 1, failed=["open_claim"])
+            failures = counted(state, "policies", broken=True)
+            failed = Update(failures=failures, failed=["open_claim"], over=False)
             failed |= await self._settle(later(state, failed), runtime, None)
             text = prompt.POLICIES_DOWN
             if failed.get("reason"):
                 text = f"{text} {prompt.CONNECTING}"
             failed["messages"] = [*others, result(call, text)]
             return failed
+        failures = counted(state, "policies", broken=False)
         if problem := _cannot_open(asked, policy, runtime.context.today):
-            return Update(messages=[*others, result(call, problem)], failures=0)
+            return Update(messages=[*others, result(call, problem)], failures=failures, over=False)
         claim = SavedClaim(
             policy_number=asked.policy_number,
             event_date=asked.event_date.isoformat(),
             description=asked.description,
         )
         number = asked.policy_number
-        return Update(messages=others, claim=claim, policy_number=number, failures=0)
+        return Update(messages=others, claim=claim, policy_number=number, failures=failures)
 
-    async def confirm(self, state: State, runtime: Runtime[Turn]) -> Update:
+    async def confirm(self, state: State) -> Update:
         """Runs again from its first line when the customer answers, so it does nothing else."""
         answer = cast(Answer, interrupt(state["claim"]))
-        update = next_turn(state)
         if answer["yes"]:
-            return update | Update(confirmed=True, claim=state["claim"])
+            return next_turn(state) | Update(confirmed=True, claim=state["claim"])
         [call] = open_calls(state["messages"])
         messages = [result(call, prompt.NOT_CONFIRMED)]
-        if answer["said"] is not None:
-            messages.append(from_customer(answer["said"], runtime.context.today))
-        return update | Update(confirmed=False, messages=messages)
+        return Update(confirmed=False, messages=messages, said=answer["said"])
 
     async def open_claim(self, state: State, runtime: Runtime[Turn]) -> Update:
         [call] = open_calls(state["messages"])
@@ -245,30 +264,37 @@ class Steps:
                 _ = span.update(output=number)
         except Exception as error:
             _log("open_claim", error)
-            failed = done | Update(failures=state["failures"] + 1, failed=["open_claim"])
+            failures = counted(state, "claims", broken=True)
+            failed = done | Update(failures=failures, failed=["open_claim"])
             failed |= await self._settle(later(state, failed), runtime, "claim_unknown")
             return failed | Update(messages=[result(call, prompt.CLAIM_UNKNOWN)])
         _write(runtime, Opened(number, new))
         known = "is open now" if new else "was open before: one policy has one claim for one day"
         content = f"The customer said yes. Claim {number} {known}. They have read its number."
-        return done | Update(messages=[result(call, content)], claim_number=number, failures=0)
+        failures = counted(state, "claims", broken=False)
+        messages = [result(call, content)]
+        return done | Update(messages=messages, claim_number=number, failures=failures)
 
     async def hand_off(self, state: State, runtime: Runtime[Turn]) -> Update:
-        call, *others = open_calls(state["messages"])
-        messages = [result(other, prompt.CONNECTED) for other in others]
-        try:
-            asked = HandOffTo.model_validate_json(call.arguments)
-        except ValidationError as error:
-            return Update(messages=[*messages, result(call, _what_is_wrong(error))])
+        calls = open_calls(state["messages"])
+        asked: HandOffTo | None = None
+        problems: list[Sent] = []
+        for call in calls:
+            try:
+                asked = asked or HandOffTo.model_validate_json(call.arguments)
+            except ValidationError as error:
+                problems.append(result(call, _what_is_wrong(error)))
+        if asked is None:
+            return Update(messages=problems, over=False)
         if state["reason"] is not None:  # code has connected before, and this is the summary
             await self._save(state, runtime.context, state["reason"], asked)
-            return Update(messages=[*messages, result(call, prompt.CONNECTED)], over=True)
+            return Update(messages=[result(call, prompt.CONNECTED) for call in calls], over=True)
         if asked.reason == "customer_asked":
             update = await self._connect(state, runtime, "customer_asked", None, asked)
         else:
             update = await self._settle(state, runtime, asked.reason, asked)
         told = prompt.CONNECTED if update.get("reason") else prompt.OFFERED
-        return update | Update(messages=[*messages, result(call, told)], over=True)
+        return update | Update(messages=[result(call, told) for call in calls], over=True)
 
     async def _read(self, call: ToolCall, runtime: Runtime[Turn]) -> Read:
         try:
@@ -307,9 +333,10 @@ class Steps:
             _ = span.update(output=because or words)
         if because is None:
             told = f"The customer has read this answer with its quote: {words}"
-            return Read(told, answered=True)
+            return Read(told, "search", answered=True)
         broken = because in ("failed", "broke_off")
-        return Read(f"{prompt.NOT_ANSWERED[because]} {prompt.TOLD}", because, broken=broken)
+        told = f"{prompt.NOT_ANSWERED[because]} {prompt.TOLD}"
+        return Read(told, "search", because, broken=broken)
 
     async def _check(self, number: str, turn: Turn) -> Read:
         try:
@@ -318,11 +345,11 @@ class Steps:
                 _ = span.update(output=policy.model_dump(mode="json") if policy else None)
         except Exception as error:
             _log("the policy system", error)
-            return Read(prompt.POLICIES_DOWN, broken=True)
+            return Read(prompt.POLICIES_DOWN, "policies", broken=True)
         if policy is None:
-            return Read(prompt.NO_POLICY)
+            return Read(prompt.NO_POLICY, "policies")
         facts = policy.model_dump(mode="json") | {"valid_today": policy.covers_day(turn.today)}
-        return Read(json.dumps(facts, ensure_ascii=False), policy=policy.number)
+        return Read(json.dumps(facts, ensure_ascii=False), "policies", policy=policy.number)
 
     async def _policy(self, number: str, turn: Turn) -> Policy | None:
         async with asyncio.timeout(STORE_S):
@@ -336,7 +363,7 @@ class Steps:
         texts: HandOffTo | None = None,
     ) -> Update:
         """Offers a consultant, or connects one when this was the second time in a row."""
-        if state["failures"] >= TWICE:
+        if sum(state["failures"].values()) >= TWICE:
             return await self._connect(state, runtime, "failed_twice", because or "failed", texts)
         if because is None or state["offered"]:
             return Update()

@@ -1,16 +1,19 @@
 """What is saved of a conversation after every step, and what a step knows besides."""
 
 import operator
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from html import escape
-from typing import Annotated, TypedDict
+from typing import Annotated, Literal, TypedDict
 
 from langfuse import LangfuseAgent
 
 from konsultant_ai.agent.handoff import Reason
 from konsultant_ai.agent.store import Conversation
 from konsultant_ai.agent.tools import Sent, described
+
+type Part = Literal["model", "search", "policies", "claims"]  # that can fail
 
 
 class SavedClaim(TypedDict):
@@ -29,7 +32,7 @@ class Answer(TypedDict):
 class State(TypedDict):
     """Only what JSON has, so a new process can go on with it."""
 
-    said: str  # what the customer wrote now
+    said: str | None  # what the customer wrote now; None: they pressed the no
     messages: Annotated[list[Sent], operator.add]  # only grows: the API refuses a changed history
     tools: list[Sent]  # as they were when the conversation began
     heard: int  # messages of the customer
@@ -39,7 +42,7 @@ class State(TypedDict):
     offered: bool  # a consultant, in this turn
     offered_before: bool  # in the turn before
     empty: int  # turns without an answer, one after another
-    failures: int  # one after another
+    failures: dict[Part, int]  # of each part, since it last worked
     reason: Reason | None  # a consultant takes over
     claim: SavedClaim | None  # shown to the customer, waits for the yes
     confirmed: bool
@@ -50,6 +53,7 @@ class State(TypedDict):
 
 
 class Update(TypedDict, total=False):
+    said: str | None
     messages: list[Sent]
     heard: int
     tokens: int
@@ -58,7 +62,7 @@ class Update(TypedDict, total=False):
     offered: bool
     offered_before: bool
     empty: int
-    failures: int
+    failures: dict[Part, int]
     reason: Reason | None
     claim: SavedClaim | None
     confirmed: bool
@@ -80,7 +84,7 @@ class Turn:
 def first_state(said: str) -> State:
     return State(
         said=said, messages=[], tools=described(), heard=0, tokens=0, steps=0, over=False,
-        offered=False, offered_before=False, empty=0, failures=0, reason=None, claim=None,
+        offered=False, offered_before=False, empty=0, failures={}, reason=None, claim=None,
         confirmed=False, policy_number=None, claim_number=None, ran=[], failed=[],
     )  # fmt: skip
 
@@ -96,10 +100,19 @@ def next_turn(state: State) -> Update:
     )
 
 
-def from_customer(said: str, today: date) -> Sent:
-    """The date comes with the message, because the rules in front of it stay as they were."""
-    content = f"<today>{today.isoformat()}</today>\n{escape(said, quote=False)}"
-    return {"role": "user", "content": content}
+def from_customer(said: str | None, today: date, notes: Sequence[str]) -> Sent:
+    """The date and the notes come with the message, because what is in front of it stays as it
+    was. Only the system can write a tag."""
+    lines = [f"<today>{today.isoformat()}</today>", *(f"<note>{note}</note>" for note in notes)]
+    if said is not None:
+        lines.append(escape(said, quote=False))
+    return {"role": "user", "content": "\n".join(lines)}
+
+
+def counted(state: State, part: Part, *, broken: bool) -> dict[Part, int]:
+    """The failures after one more use of this part."""
+    before = state["failures"]
+    return {**before, part: before.get(part, 0) + 1 if broken else 0}
 
 
 def later(state: State, update: Update) -> State:

@@ -13,6 +13,7 @@ from datetime import date
 from typing import Literal, LiteralString, cast
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from psycopg import AsyncConnection
 from psycopg.conninfo import make_conninfo
 from psycopg.errors import LockNotAvailable
@@ -47,6 +48,9 @@ create table if not exists claims (
     created_at timestamptz not null default now(),
     unique (policy_number, event_date)
 );
+create table if not exists sent_claims (
+    conversation uuid primary key references conversations
+);
 create table if not exists hand_offs (
     conversation uuid primary key references conversations,
     reason text not null,
@@ -76,6 +80,11 @@ def open_pool(dsn: str, size: int) -> Pool:
         timeout=WAIT_S,
         kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
     )
+
+
+def open_saver(pool: Pool) -> AsyncPostgresSaver:
+    """Without the empty list LangGraph builds any Python type that it finds in the database."""
+    return AsyncPostgresSaver(pool, serde=JsonPlusSerializer(allowed_msgpack_modules=None))
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,6 +170,19 @@ class Store:
                 cast(Language, row["language"]),
                 cast(bool, row["over"]),
             )
+
+    async def claim_was_sent(self, conversation: Conversation) -> None:
+        """The customer has the data of the claim in front of them, and may say yes to it."""
+        query = "insert into sent_claims values (%s) on conflict do nothing"
+        async with self._pool.connection() as connection:
+            await connection.execute(query, (conversation.id,))
+
+    async def take_sent_claim(self, conversation: Conversation) -> bool:
+        """Whether the last thing sent was a claim. Only the first message after it gets a yes."""
+        query = "delete from sent_claims where conversation = %s returning conversation"
+        async with self._pool.connection() as connection:
+            row = await (await connection.execute(query, (conversation.id,))).fetchone()
+        return row is not None
 
     async def hand_off(self, conversation: Conversation, hand_off: HandOff) -> None:
         """Saved when the customer is told, and again when the model has written the summary."""

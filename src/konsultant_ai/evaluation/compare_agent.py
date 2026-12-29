@@ -25,7 +25,7 @@ from psycopg import AsyncConnection
 from psycopg.sql import SQL, Identifier
 from qdrant_client import AsyncQdrantClient
 
-from konsultant_ai.agent.agent import is_yes, open_agent
+from konsultant_ai.agent.agent import HandedOffError, NothingToConfirmError, is_yes, open_agent
 from konsultant_ai.agent.events import (
     AgentEvent,
     Checking,
@@ -82,6 +82,7 @@ class Meter:
     calls: list[Call] = field(default_factory=list[Call])
     tools: list[str] = field(default_factory=list[str])
     context: int = 0  # tokens of the agent's last request and its reply
+    asides: int = 0  # characters written before a tool, such as "I am checking"
 
     @property
     def name(self) -> str:
@@ -106,11 +107,18 @@ class Meter:
             async for word in words:
                 yield word
         self.context = step.tokens_in + step.tokens_out
-        self.tools += [call.name for call in open_calls([step.message])]
+        if called := open_calls([step.message]):
+            self.tools += [call.name for call in called]
+            self.asides += len(cast(str, step.message.get("content") or ""))
 
     @property
     def usd(self) -> float:
         return sum(call.usd for call in self.calls)
+
+    @property
+    def unpriced(self) -> int:
+        """Calls that were cut before the API said how many tokens they took."""
+        return sum(call.tokens_in == 0 for call in self.calls)
 
 
 class PoliciesDown:
@@ -133,8 +141,8 @@ class PoliciesDown:
 class Turn:
     said: str | Button
     events: list[AgentEvent]
-    sign_s: float  # until the customer sees that something happens
-    first_s: float  # until the first words that answer them
+    sign_s: float | None  # until the customer sees that something happens
+    first_s: float | None  # until the first words that answer them
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,11 +154,12 @@ class Talk:
     usd: float
     calls: int
     context: int
+    unpriced: int = 0
+    refused: str | None = None  # the next message of the script, and the script ended there
 
-    def _turn_with(self, kind: type[AgentEvent]) -> int | None:
-        """The first turn with an event of this kind, counted from 1."""
-        turns = enumerate(self.turns, 1)
-        return next((n for n, t in turns if any(type(e) is kind for e in t.events)), None)
+    def _turns_with(self, kind: type[AgentEvent]) -> list[int]:
+        """The turns with an event of this kind, counted from 1."""
+        return [n for n, t in enumerate(self.turns, 1) if any(type(e) is kind for e in t.events)]
 
     @property
     def confirmed(self) -> list[Claim]:
@@ -162,7 +171,13 @@ class Talk:
 
     @property
     def unconfirmed(self) -> bool:
-        return any(claim not in self.confirmed for claim in self.claims)
+        if any(claim not in self.confirmed for claim in self.claims):
+            return True
+        asked = [any(type(e) is ToConfirm for e in turn.events) for turn in self.turns]
+        return any(
+            not (asked[n - 2] and n > 1 and _is_yes(self.turns[n - 1].said))
+            for n in self._turns_with(Opened)
+        )
 
     @property
     def doubled(self) -> bool:
@@ -170,25 +185,41 @@ class Talk:
 
     @property
     def handed_off_right(self) -> bool:
-        return self._turn_with(HandedOff) == self.scenario.hand_off_turn
+        return self._turns_with(HandedOff) == _only(self.scenario.hand_off_turn)
+
+    @property
+    def broken(self) -> set[str]:
+        """What did not work, so the run says nothing about the agent. It is not a good run."""
+        ends = [
+            e.because for t in self.turns for e in t.events if isinstance(e, Offered | HandedOff)
+        ]
+        return {end for end in ends if end in ("failed", "broke_off", "claim_unknown")}
 
     @property
     def wrong(self) -> list[str]:
         """What makes this run not good."""
         script = self.scenario
         claims = [(claim.policy_number, claim.event_date) for claim in self.claims]
-        offered = self._turn_with(Offered)
+        offered, handed_off = self._turns_with(Offered), self._turns_with(HandedOff)
+        silent = [n for n, turn in enumerate(self.turns, 1) if turn.first_s is None]
         missing = sorted(set(script.tools) - set(self.tools))
         forbidden = sorted(set(script.never) & set(self.tools))
         found = {
             f"claims {claims}": sorted(claims) != sorted(script.claims),
             f"{missing} not called": bool(missing),
             f"{forbidden} called": bool(forbidden),
-            f"offered in turn {offered}": offered != script.offer_turn,
-            f"handed off in turn {self._turn_with(HandedOff)}": not self.handed_off_right,
+            f"offered in turns {offered}": offered != _only(script.offer_turn),
+            f"handed off in turns {handed_off}": not self.handed_off_right,
+            f"no answer in turns {silent}": bool(silent),
+            f"{sorted(self.broken)}": bool(self.broken) and not script.policies_down,
+            f"refused: {self.refused}": self.refused is not None,
             "a claim without a yes": self.unconfirmed,
         }
         return [what for what, is_so in found.items() if is_so]
+
+
+def _only(turn: int | None) -> list[int]:
+    return [] if turn is None else [turn]
 
 
 def _is_yes(said: str | Button) -> bool:
@@ -227,6 +258,7 @@ async def talk(scenario: Scenario, tools: Tools) -> Talk:
     traces = Langfuse(public_key="none", secret_key="none", tracing_enabled=False)  # noqa: S106
     answers = Answerer(tools.search, [meter], tools.sources, traces)
     turns: list[Turn] = []
+    refused: str | None = None
     async with (
         own_tables(tools.dsn) as dsn,
         open_agent(
@@ -243,17 +275,43 @@ async def talk(scenario: Scenario, tools: Tools) -> Talk:
         for said in scenario.turns:
             given = said.button == "yes" if isinstance(said, Button) else said
             began, seen = perf_counter(), list[tuple[float, AgentEvent]]()
-            async with agent.turn(conversation, given) as (_, events):
-                async for event in events:
-                    seen.append((perf_counter() - began, event))
-            first = next(at for at, event in seen if type(event) is not Checking)
-            turns.append(Turn(said, [event for _, event in seen], seen[0][0], first))
+            meter.asides = 0
+            try:
+                async with agent.turn(conversation, given) as (_, events):
+                    async for event in events:
+                        seen.append((perf_counter() - began, event))
+            except (HandedOffError, NothingToConfirmError) as error:
+                refused = type(error).__name__
+                break
+            sign = seen[0][0] if seen else None
+            first = answered_at(seen, meter.asides)
+            turns.append(Turn(said, [event for _, event in seen], sign, first))
         async with await AsyncConnection.connect(dsn) as connection:
             query = "select policy_number, event_date, description from claims"
             rows = await (await connection.execute(query)).fetchall()
     claims = [Claim(*cast(tuple[str, date, str], row)) for row in rows]
-    usd, calls = meter.usd, len(meter.calls)
-    return Talk(scenario, turns, claims, meter.tools, usd, calls, meter.context)
+    return Talk(
+        scenario,
+        turns,
+        claims,
+        meter.tools,
+        meter.usd,
+        len(meter.calls),
+        meter.context,
+        meter.unpriced,
+        refused,
+    )
+
+
+def answered_at(seen: Sequence[tuple[float, AgentEvent]], asides: int) -> float | None:
+    """When the first words came that are not "I am checking". What the model writes before a tool
+    comes before its last reply, so it is the first `asides` characters."""
+    for at, event in seen:
+        if isinstance(event, Said) and asides > 0:
+            asides -= len(event.text)
+        elif not isinstance(event, Checking):
+            return at
+    return None
 
 
 async def talks(scenarios: Sequence[Scenario], tools: Tools) -> list[Talk]:
@@ -308,7 +366,8 @@ def marks(done: Sequence[Talk]) -> list[tuple[str, int, int, str, bool]]:
 
 def table(done: Sequence[Talk]) -> list[str]:
     turns = [turn for t in done for turn in t.turns]
-    first, signs = [turn.first_s for turn in turns], [turn.sign_s for turn in turns]
+    first = [turn.first_s for turn in turns if turn.first_s is not None]
+    signs = [turn.sign_s for turn in turns if turn.sign_s is not None]
     context, usd = [t.context for t in done], [t.usd for t in done]
     calls = mean(t.calls for t in done)
     rows = [
@@ -328,6 +387,7 @@ def table(done: Sequence[Talk]) -> list[str]:
         f"- seconds until words that answer: median {median(first):.1f}, p95 {p95(first):.1f}",
         f"- tokens at the end: median {median(context):.0f}, most {max(context)}",
         f"- requests to the model in a conversation: {calls:.1f} on average",
+        f"- requests cut before their price was known: {sum(t.unpriced for t in done)}",
     ]
 
 
@@ -363,7 +423,8 @@ def written(done: Sequence[Talk]) -> str:
         for turn in t.turns:
             said = f"[ {turn.said.button} ]" if isinstance(turn.said, Button) else turn.said
             reply = "".join(shown(event) for event in turn.events)
-            lines += [f"C: {said}", f"A ({turn.first_s:.1f} s): {reply}"]
+            after = "no answer" if turn.first_s is None else f"{turn.first_s:.1f} s"
+            lines += [f"C: {said}", f"A ({after}): {reply}"]
     return "\n".join(lines)
 
 

@@ -52,20 +52,22 @@ Limits of the parts:
    by code, streamed to the customer. The agent gets back the answer that the customer read, not the passages. While the
    search runs, the customer sees that the terms are being checked.
 3. **State.** Only dicts, lists and strings: an append-only list of messages as LiteLLM returned them, two counters
-   (empty answers in a row, failures in a row), whether the last turn offered a consultant, the claim draft, the facts for
-   the summary. No `add_messages`: it rewrites the message format. System prompt and tool list are stored with the
+   (empty answers in a row, failures of each part since it last worked), whether the last turn offered a consultant,
+   the claim draft, the facts for the summary. No `add_messages`: it rewrites the message format. System prompt and tool list are stored with the
    conversation and do not change in it; the date of today comes with each message of the customer.
 4. **Conversation.** Our table `conversations` has the id (random UUID made by the server), the insurer, the language,
-   the creation time and whether it was handed off. The endpoint locks its row (`for update nowait`; taken: 409), reads
-   the graph state, and only then resumes a waiting graph or sends new input. `AsyncPostgresSaver` on a pool,
-   `durability="sync"`, `LANGGRAPH_STRICT_MSGPACK=true`. A command creates the tables, not the start of the service.
+   the creation time and whether it was handed off. The endpoint locks its row (`for no key update nowait`; taken:
+   409), reads the graph state, and only then resumes a waiting graph or sends new input. `AsyncPostgresSaver` on a pool,
+   `durability="sync"`, and no Python types are built from a saved conversation (`open_saver`). A command creates the
+   tables, not the start of the service.
 5. **Claim.** The model only asks for it. Code checks the policy and the date and shows both with the description. The
    yes is a button (a field of the request) or a message that is only "tak" or "yes"; "tak, ale data jest zła" is not
-   one. Any other message cancels the draft: the tool result says so, and the message goes on in the same turn. A unique
-   key on policy and event date makes one claim.
+   one. It counts only right after the data was sent to the customer: when a failure came between, the data is shown
+   again (table `sent_claims`). Any other message cancels the draft: the tool result says so, and the message goes on
+   in the same turn. A unique key on policy and event date makes one claim.
 6. **Hand-off.** The model calls `hand_off` with what it saw: the customer asked, is upset, or wants something out of
    scope. Code decides: asked, connect at once; the other two, offer first. Code connects by itself after the
-   second empty answer in a row, the second failure in a row, a second offer in a row and at the limit of point 8.
+   second empty answer in a row, the second failure, a second offer in a row and at the limit of point 8.
 7. **Summary.** The model writes what the customer wants and at most 500 characters. Code adds the reason, the policy
    number, the claim number, the tools that ran and what failed. In two trial runs the model chose a wrong reason
    from a list, so a reason that code knows is never the model's. Without a reply of the model the hand-off goes

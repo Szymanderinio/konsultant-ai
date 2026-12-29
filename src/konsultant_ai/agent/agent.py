@@ -9,18 +9,19 @@ from typing import Protocol, cast
 
 from langchain_core.runnables import RunnableConfig
 from langfuse import Langfuse, LangfuseAgent, propagate_attributes
-from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.types import Command
 
-from konsultant_ai.agent.events import AgentEvent, Offered, ToConfirm
+from konsultant_ai.agent.events import AgentEvent, HandedOff, Offered, Opened, ToConfirm
 from konsultant_ai.agent.graph import Graph, build
 from konsultant_ai.agent.state import Answer, SavedClaim, State, Turn, first_state
 from konsultant_ai.agent.steps import Answers, Records, StepModel, Steps
-from konsultant_ai.agent.store import Claim, Conversation, Language, Store, open_pool
+from konsultant_ai.agent.store import Claim, Conversation, Language, Store, open_pool, open_saver
 
 log = logging.getLogger(__name__)
 
 YES = {"tak", "yes"}
+# After these the customer has the whole answer, and a failure behind it is only in the log.
+LAST = {event.__name__ for event in (HandedOff, Offered, Opened, ToConfirm)}
 CONNECTIONS = 10
 AT_ONCE = 20  # messages being answered, each with a connection that holds its lock
 
@@ -31,6 +32,10 @@ class Conversations(Protocol):
     async def start(self, insurer: str, language: Language) -> uuid.UUID: ...
 
     def turn(self, conversation: uuid.UUID) -> AbstractAsyncContextManager[Conversation]: ...
+
+    async def claim_was_sent(self, conversation: Conversation) -> None: ...
+
+    async def take_sent_claim(self, conversation: Conversation) -> bool: ...
 
 
 class HandedOffError(Exception):
@@ -76,11 +81,13 @@ class Agent:
             if found.handed_off:
                 raise HandedOffError
             saved = await self._graph.aget_state(config)
-            given: State | Command[object]
+            given: State | Command[object] | None
             if saved.interrupts:
                 yes = said if isinstance(said, bool) else is_yes(said)
                 words = said if isinstance(said, str) and not yes else None
                 given = Command(resume=Answer(yes=yes, said=words))
+                if not await self._store.take_sent_claim(found) and yes:
+                    given = None  # a yes to something else: the claim is shown again
             elif isinstance(said, bool):
                 raise NothingToConfirmError
             elif saved.values:
@@ -92,7 +99,7 @@ class Agent:
 
     async def _events(
         self,
-        given: State | Command[object],
+        given: State | Command[object] | None,
         config: RunnableConfig,
         conversation: Conversation,
         said: str | bool,
@@ -109,33 +116,36 @@ class Agent:
         except Exception as error:  # Postgres, or a fault of ours: the customer is not left alone
             log.warning("a turn failed: %s", type(error).__name__)
             _ = trace.update(level="ERROR", status_message=type(error).__name__)
-            yield Offered("failed")
+            if not seen or seen[-1] not in LAST:
+                yield Offered("failed")
         finally:
             _ = trace.update(output=seen)
             _ = trace.end()
 
     async def _run(
         self,
-        given: State | Command[object],
+        given: State | Command[object] | None,
         config: RunnableConfig,
         conversation: Conversation,
         trace: LangfuseAgent,
     ) -> AsyncGenerator[AgentEvent]:
-        run = self._graph.astream(  # pyright: ignore[reportUnknownMemberType]
-            given,
-            config,
-            context=Turn(conversation, self._today(), trace),
-            stream_mode="custom",
-            durability="sync",
-        )
-        async with aclosing(cast(AsyncGenerator[AgentEvent], run)) as events:
-            async for event in events:
-                yield event
+        if given is not None:
+            run = self._graph.astream(  # pyright: ignore[reportUnknownMemberType]
+                given,
+                config,
+                context=Turn(conversation, self._today(), trace),
+                stream_mode="custom",
+                durability="sync",
+            )
+            async with aclosing(cast(AsyncGenerator[AgentEvent], run)) as events:
+                async for event in events:
+                    yield event
         waiting = (await self._graph.aget_state(config)).interrupts
         if waiting:
             claim = cast(SavedClaim, waiting[0].value)
             day = date.fromisoformat(claim["event_date"])
             yield ToConfirm(Claim(claim["policy_number"], day, claim["description"]))
+            await self._store.claim_was_sent(conversation)
 
 
 @asynccontextmanager
@@ -152,5 +162,5 @@ async def open_agent(
     something between the agent and the store, such as a policy system that does not answer."""
     async with open_pool(dsn, CONNECTIONS) as pool, open_pool(dsn, AT_ONCE) as turns:
         store = Store(pool, turns)
-        graph = build(Steps(model, answers, records(store)), AsyncPostgresSaver(pool))
+        graph = build(Steps(model, answers, records(store)), open_saver(pool))
         yield Agent(graph, store, traces, insurers, today)
