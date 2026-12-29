@@ -15,6 +15,7 @@ passes; the row then names the commit.
 | M7 Guardrails | not started | |
 | M8 Experiments | not started | |
 | M9 GPU session | not started | |
+| M11 Monitoring | not started | |
 | M10 Demo | not started | |
 
 ## Open items

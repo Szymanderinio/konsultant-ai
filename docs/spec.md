@@ -245,6 +245,38 @@ without thinking and with it. Every candidate gets the same rubric and three set
 - The reranker with 20 and with 50 chunks: p95, and whether the first 5 are the same as on the laptop
   (decision 0017).
 
+### M11 Monitoring
+
+Built after M7, whose masking it needs, and before the demo (M10). What others do, read on 2026-12-30:
+
+- [Intercom](https://honeycomb.io/resources/case-studies/how-honeycomb-helped-intercom-observe-and-operate-fin-ai), an AI
+  agent for customer service: the time until the customer sees the first words, and the cost of an interaction on the
+  same traces. The alert watches the share of interactions faster than a baseline, because a plain threshold was noisy.
+- [Google SRE](https://sre.google/sre-book/monitoring-distributed-systems/): latency, traffic, errors, saturation; failed
+  requests have a latency of their own. With [little traffic](https://sre.google/workbook/alerting-on-slos/) one failure
+  is enough for an alert on a share.
+- [OpenTelemetry](https://opentelemetry.io/blog/2026/genai-observability/): words of customers are not recorded unless
+  somebody turns that on.
+
+Measured on 2026-12-30: FastAPI 0.168.5 records a trace and `http.server.request.duration` by itself, and the spans of
+Langfuse hang under its request. For a streamed answer that duration ends with the last word, so the time to the first
+words needs a metric of its own.
+
+- One trace from the request to the last word: search, models, tools. Log lines are JSON with the id of the trace; a test
+  finds the log line and the trace of the same failed answer.
+- Metrics: seconds to the first words, USD per conversation, and the shares of conversations that were answered, had no
+  answer, went to a consultant, failed, or were answered by the backup model.
+- No words of a customer leave the service unmasked: a test with a PESEL and a plate number reads what is exported.
+- The judge of M6 reads a sample of the traces, and its marks are saved next to them.
+- Two objectives with thresholds taken from a measurement, one for the time to the first words and one for failures, each
+  with an alert. A script asks questions regularly, so that one failure is not half of the traffic.
+- A drill, in a table: Qdrant stopped, the main model cut off, the main model slow. For each: whether the alert came, after
+  how many minutes, and where the cause is visible.
+- p95 of an answer with the telemetry and without it.
+- A decision record: Langfuse alone, or a second place for metrics and logs next to it. Candidates:
+  [`grafana/otel-lgtm`](https://github.com/grafana/docker-otel-lgtm) (made for development and tests) and
+  [SigNoz](https://github.com/SigNoz/signoz), compared by the memory they take on the laptop.
+
 ### M10 Demo
 
 - README opens with three decisions and their numbers.

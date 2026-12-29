@@ -4,7 +4,7 @@ A customer-service assistant for motor insurance, in Polish. It answers question
 public terms (OWU), with the quote and the page under every answer. When it finds no answer, it says so and offers a
 person.
 
-> **Status:** M0–M5 of the milestones M0–M10 are done: the search, answers with a quote, and an agent that opens
+> **Status:** M0–M5 of the milestones M0–M11 are done: the search, answers with a quote, and an agent that opens
 > claims. Next is M6, a judge for the words of the answers. It is a text chat, and no consultant is on the other side yet:
 > a hand-off is saved with its summary. All milestones: [`docs/status.md`](docs/status.md).
 
