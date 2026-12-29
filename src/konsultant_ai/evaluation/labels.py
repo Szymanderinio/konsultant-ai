@@ -59,7 +59,11 @@ class Label(BaseModel):
     id: str = Field(pattern=r"^a\d{2}$")
     good: bool
     why: str = ""
-    by: Literal["the owner", "Claude, approved by the owner"]
+    by: Literal[
+        "the owner",
+        "the owner, who saw the marks of ten Claude agents",
+        "Claude, approved by the owner",
+    ]
 
 
 def draw(

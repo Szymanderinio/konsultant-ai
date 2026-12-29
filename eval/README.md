@@ -119,4 +119,7 @@ Sonnet. Each is marked as good or bad against its own quotes, without the name o
 [`labels.jsonl`](labels.jsonl); the rule for "bad" and
 the pass marks of the judge are in [`docs/spec.md`](../docs/spec.md), M6, committed before the draw. The first 15
 (`tuning`) are for the rubric and the choice of the judge: Claude marked 14 of them and the owner approved the marks
-after reading the reasons; the owner decided the one in doubt. The other 30 (`exam`) are labelled by the owner alone, and the judge reads them once.
+after reading the reasons; the owner decided the one in doubt. The other 30 (`exam`) are labelled by the owner, and the judge reads them once.
+Before that, ten Claude agents marked the 30 on their own, each in another order: 14 good and 15 bad by all ten, one bad
+by seven. The owner labels with these marks and their reasons in sight, so the labels are not independent of Claude;
+`by` in `labels.jsonl` says so.
