@@ -5,10 +5,11 @@
 - CLAUDE.md grows past its line budget (it loads into every agent session);
 - a decision record in docs/decisions/ is misnamed, misses a required section or the index, or has a
   table of evidence that nobody can repeat;
-- a test count in the README table differs from what pytest collects in that folder;
+- the README grows past its word budget (the detail has its own pages);
+- a test count in docs/testing.md differs from what pytest collects in that folder;
 - a milestone is `done` in docs/status.md without a link to its audit, or the Status block at the
   top of the README does not name the last one done;
-- the results at the top of the README differ from the table `make compare-search` wrote.
+- a result that the README quotes differs from docs/measurements.md, or the README lost it.
 Stdlib only.
 """
 
@@ -22,6 +23,8 @@ from itertools import pairwise
 from pathlib import Path
 
 CLAUDE_MD_MAX_LINES = 100
+README_MAX_WORDS = 1200
+MEASUREMENTS = "docs/measurements.md"
 ADR_FILE = re.compile(r"^\d{4}-[a-z0-9-]+\.md$")
 ADR_SECTIONS = ("## Status", "## Context", "## Decision", "## Alternatives", "## Consequences")
 TABLE = re.compile(r"(?:^\|.*\n?)+", re.MULTILINE)
@@ -74,6 +77,14 @@ def claude_md_budget(repo: Path) -> list[str]:
     return []
 
 
+def readme_budget(repo: Path) -> list[str]:
+    path = repo / "README.md"
+    words = len(path.read_text(encoding="utf-8").split()) if path.exists() else 0
+    if words > README_MAX_WORDS:
+        return [f"README.md has {words} words; budget {README_MAX_WORDS}: move detail to docs/"]
+    return []
+
+
 def decision_records(repo: Path) -> list[str]:
     folder = repo / "docs" / "decisions"
     index_path = folder / "README.md"
@@ -111,7 +122,7 @@ def tables_without_a_command(text: str) -> list[int]:
     ]
 
 
-# README table rows `| <net> | ... | <count> |` and the test folder each one counts.
+# Rows `| <net> | ... | <count> |` of docs/testing.md and the test folder each one counts.
 TEST_NETS = {
     "Unit": "tests/unit",
     "Guardrails": "tests/repo_tools",
@@ -132,17 +143,17 @@ def collected(repo: Path, folder: str) -> int:
 
 
 def test_counts(repo: Path) -> list[str]:
-    readme = repo / "README.md"
-    if not readme.exists():
+    page = repo / "docs" / "testing.md"
+    if not page.exists():
         return []
     found: list[str] = []
-    for line in readme.read_text(encoding="utf-8").splitlines():
+    for line in page.read_text(encoding="utf-8").splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) >= 2 and cells[0] in TEST_NETS and cells[-1].isdigit():
             net, listed = cells[0], cells[-1]
             actual = collected(repo, TEST_NETS[net])
             if actual != int(listed):
-                found.append(f"README.md: {net} tests listed as {listed}, collected {actual}")
+                found.append(f"docs/testing.md: {net} tests listed as {listed}, collected {actual}")
     return found
 
 
@@ -169,39 +180,84 @@ def milestones(repo: Path) -> list[str]:
     return found
 
 
-COMPARED = re.compile(
-    r"<!-- make compare-search: start -->(.*)<!-- make compare-search: end -->", re.S
-)
-SHORT_ROW = re.compile(r"^\| ([^|]+) \| ([^|]+) \| (\d+ of \d+) \|$", re.MULTILINE)
-SHORT_TIMES = re.compile(
-    r"finish\s+within\s+([\d.]+)\s+s,\s+and\s+without\s+it\s+within\s+([\d.]+)\s+s"
+# What the README says, and the lines of docs/measurements.md with the same numbers: {0} is the
+# first group.
+QUOTED = (
+    (
+        r"(\d+) questions that the terms answer \| (\d+) answered from the right sentence",
+        (r"^- Claude Sonnet 5\.6: of {0} questions .*, {1} answered from the right sentence,",),
+    ),
+    (
+        r"(\d+) times \"I can't find it\", (\d+) from a wrong place",
+        (r"^- Claude Sonnet 5\.6: .* {1} from another, {0} without an answer, \d+ broke off",),
+    ),
+    (
+        r"(\d+) questions that the terms do not answer \| (\d+) times",
+        (r"^- Claude Sonnet 5\.6: .* of {0} that they do not answer, {1} without an answer",),
+    ),
+    (
+        r"(\d+) scripted conversations with the agent \| (\d+) went as they should, (\d+) claims",
+        (
+            r"^\| Good runs \| {1} of {0} \|",
+            r"^\| Runs with a claim that the customer did not confirm \| {2} of {0} \|",
+        ),
+    ),
+    (r"first words of an answer, on a laptop \| ([\d.]+) s", (r"customer waits {0} seconds",)),
+    (r"Claude Sonnet 5\.6 \| ([\d.]+) USD", (r"^\| Claude Sonnet 5\.6 \|.* {0} \|$",)),
+    (
+        r"for (\d+) of (\d+) questions instead of (\d+)",
+        (
+            r"^\| by meaning \| bge-reranker-v2-m3 \| [\d.]+ \({0} of {1}\)",
+            r"^\| by meaning \| none \| [\d.]+ \({2} of {1}\)",
+        ),
+    ),
+    (
+        r"finish within ([\d.]+) s, without it within ([\d.]+) s",
+        (
+            r"^\| \+ BM25, dictionary forms \| bge-reranker-v2-m3 \|.* {0} \|$",
+            r"^\| \+ BM25, dictionary forms \| none \|.* {1} \|$",
+        ),
+    ),
+    (
+        r"(\d+) of (\d+) found, against (\d+) without it",
+        (r"{0} of {1} answers, against {2} by meaning alone",),
+    ),
+    (
+        r"(\d+) good replies of (\d+) against (\d+)",
+        (
+            r"^\| Claude Sonnet 5\.6 \| {0} of {1} \|",
+            r"^\| Claude Haiku 5\.5 \| {2} of {1} \|",
+        ),
+    ),
+    (r"\(p = ([\d.]+)\)", (r"^- Claude Sonnet 5\.6 instead of Claude Haiku 5\.5: .* p = {0}$",)),
 )
 
 
-def short_results(repo: Path) -> list[str]:
-    """The results at the top of the README are copied by hand from the generated table below."""
-    readme = repo / "README.md"
-    text = readme.read_text(encoding="utf-8") if readme.exists() else ""
-    table = COMPARED.search(text)
-    lines = table.group(1).splitlines() if table else []
-    said: list[str] = []
-    for short in SHORT_ROW.finditer(text):
-        search, reranker, hits = (short[n] for n in range(1, 4))
-        start = f"| {search} | {reranker} |"
-        if not any(line.startswith(start) and f"({hits})" in line for line in lines):
-            said.append(f"{hits} for {search} with {reranker}")
-    for times in SHORT_TIMES.finditer(text):
-        ends = [f"| {seconds} |" for seconds in (times[1], times[2])]
-        if not all(any(line.endswith(end) for line in lines) for end in ends):
-            said.append(f"{times[1]} s and {times[2]} s")
-    return [f"README.md: the top says {what}; make compare-search does not" for what in said]
+def quoted_results(repo: Path) -> list[str]:
+    """The README quotes by hand what the comparisons wrote to docs/measurements.md."""
+    readme, measured = repo / "README.md", repo / MEASUREMENTS
+    if not (readme.exists() and measured.exists()):
+        return []
+    text = " ".join(readme.read_text(encoding="utf-8").split())
+    tables = measured.read_text(encoding="utf-8")
+    found: list[str] = []
+    for said, sources in QUOTED:
+        match = re.search(said, text)
+        if match is None:
+            found.append(f"README.md: no text matches {said!r}; change QUOTED with the README")
+            continue
+        numbers = [re.escape(number) for number in match.groups()]
+        lines = [source.format(*numbers).replace(" ", r"\s+") for source in sources]
+        if not all(re.search(line, tables, re.MULTILINE) for line in lines):
+            found.append(f'README.md says "{match.group(0)}"; {MEASUREMENTS} does not')
+    return found
 
 
 def main(repo: Path | None = None) -> int:
     repo = repo or Path.cwd()
     found = broken_links(repo, tracked_markdown(repo))
-    found += claude_md_budget(repo) + decision_records(repo) + test_counts(repo) + milestones(repo)
-    found += short_results(repo)
+    found += claude_md_budget(repo) + readme_budget(repo) + decision_records(repo)
+    found += test_counts(repo) + milestones(repo) + quoted_results(repo)
     for problem in found:
         print(f"docs: {problem}", file=sys.stderr)
     return 1 if found else 0

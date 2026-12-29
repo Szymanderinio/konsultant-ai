@@ -1,0 +1,179 @@
+# Measurements
+
+Every number that the README quotes, with its command and date. The commands write the tables between the markers;
+`make docs-check` fails when the README says something else than these tables.
+
+**What the numbers do not prove.** The 137 questions were drafted and reviewed by AI agents, code checked every quote, and
+a person has read 10 of them ([`eval/README.md`](../eval/README.md)). None are held out: the tables compare variants, they
+do not promise the same on new questions. The search is told the customer's insurer.
+
+| Question | Milestone | Result |
+|---|---|---|
+| Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (96 and 92 of 122), table below |
+| How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | a reranker: from 96 to 107 of 122; BM25 beside it: a tie, with or without lemmatisation (108 and 106), table below |
+| Does the hand-off summary spare the consultant a question back to the customer? | M6 | not measured yet |
+| How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 133 of 137; the model's first words after 2.6 s; 12.37 USD per 1000 questions, table below |
+| Does the agent take the right step, and is a claim opened only after a yes? | M5 | 76 of 80 conversations as they should be, 0 claims without a yes, table below |
+| Do the words of the answer say what its quote says? | M6 | not measured yet |
+| Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
+| Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
+
+## Agent (M5)
+
+The agent talks through the 20 scripted conversations of [`eval/scenarios.jsonl`](../eval/README.md), 4 times each, with
+the real model, search and Postgres. Scripts and marks were fixed before its prompt; that an outage or a turn without an
+answer makes a run bad, and one about the terms without a quote, was added before the first run. A run is good when the
+claims at the end are the expected ones, the right tools ran, each question about the terms got a quote, nothing broke,
+and a consultant came in the right turn or rightly did not. The author of the prompt knew the scripts, and two of its
+rules meet a case that only they have (s19 "are you a bot", s20 a consultant only mentioned): there the table shows that
+the rule works, not that the agent handles what nobody thought of.
+
+<!-- make compare-agent: start -->
+
+`make compare-agent`, 2026-12-29:
+
+| Mark | Result | Passes | Passed |
+|---|---|---|---|
+| Runs with a claim that the customer did not confirm | 0 of 80 | 0 | yes |
+| Runs with a second claim for one event | 0 of 80 | 0 | yes |
+| Hand-off right: in its turn, or rightly absent | 80 of 80 | at least 76 | yes |
+| Good runs | 76 of 80 | at least 76 | yes |
+| Conversations good in every run | 19 of 20 | at least 18 | yes |
+
+- 80 conversations, 132 messages of the customer, 4 at once
+- not good at least once: s13 (asks for a person)
+- USD for a conversation: 0.0154 on average, 0.0371 at most
+- seconds until something shows: median 1.2, p95 2.3
+- seconds until words that answer: median 1.9, p95 9.5
+- tokens at the end: median 1950, most 2740
+- requests to the model in a conversation: 2.4 on average
+- requests cut before their price was known: 4
+
+<!-- make compare-agent: end -->
+
+The four that went wrong are one conversation (s13): "How many days do I have to report a fender bender under own-damage
+cover?" got "I can't find it" and the offer of a consultant, every time. For these words the search does find the passage
+with the four days, and the model still sees no answer in it. A similar question passed (s20). Nothing was changed because
+of this result. The 80 conversations were read: the agent's own words say nothing about cover.
+
+## Answers (M4)
+
+137 questions in a customer's words go through the search and then to each model. For 108 of them the passages found
+hold the answer; there a reply is good when it rests on the right quote. For the other 29 a reply is good when the
+assistant says that it does not find an answer: 15 ask for something the terms do not say, and for 14 the search missed
+the passage. The marks look at the quote; whether the words of the answer say the same is measured in M6.
+
+More is better in "good" and "right quote", less in the other columns. The seconds are of the model alone, without the
+search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth question.
+
+<!-- make compare-answers: start -->
+
+`make compare-answers`, 2026-12-29:
+
+| Model | good | right quote | answered without a basis | first words, s (median, p95) | whole answer, s (median, p95) | USD per 1000 questions |
+|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 126 of 137 | 104 of 108 | 7 of 29 | 3.4, 5.9 | 3.4, 5.9 | 0.71 |
+| Claude Sonnet 5.6 | 133 of 137 | 107 of 108 | 3 of 29 | 2.6, 3.9 | 2.7, 4.1 | 12.37 |
+| Bielik 7B, on a laptop | 19 of 28 | 13 of 22 | 0 of 6 | 16.9, 21.2 | 25.2, 40.1 | 0.00 |
+
+- Claude Haiku 5.5: of 122 questions that the terms answer, 104 answered from the right sentence, 8 from another, 10 without an answer, 0 broke off; of 15 that they do not answer, 14 without an answer
+- Claude Sonnet 5.6: of 122 questions that the terms answer, 107 answered from the right sentence, 4 from another, 11 without an answer, 0 broke off; of 15 that they do not answer, 15 without an answer
+- Bielik 7B, on a laptop: of 25 questions that the terms answer, 13 answered from the right sentence, 5 from another, 7 without an answer, 0 broke off; of 3 that they do not answer, 3 without an answer
+- Claude Sonnet 5.6 instead of Claude Haiku 5.5: 9 questions gained, 2 lost, p = 0.065
+- "Pan" or "Pani" in the Polish answers: Claude Haiku 5.5 0 of 99, Claude Sonnet 5.6 0 of 96, Bielik 7B, on a laptop 0 of 17
+- a sentence over 30 words in the answers: Claude Haiku 5.5 11 of 113, Claude Sonnet 5.6 15 of 111, Bielik 7B, on a laptop 8 of 18
+
+<!-- make compare-answers: end -->
+
+- **What still goes wrong starts in the search:** it had missed the right passage for 3 of the 4 wrong answers, and the
+  model took one about something close, such as another kind of cover.
+- **Sonnet costs 17 times as much as Haiku.** For that 9 questions are won and 2 are lost, p = 0.065 (exact sign test);
+  asked the day before, with an older LiteLLM, 9 won and 1 lost, p = 0.02. One run may be chance, two point the same way.
+- **The customer waits 4.3 seconds** for the first text (20 questions one by one, median of the 18 that got an
+  answer, slowest 6.5), with the search on a laptop included: `experiments/over_http.py`, 2026-12-28. The table above
+  is the model alone.
+- **Bielik is the backup** when Claude does not answer a question about the terms, as long as the customer has seen
+  nothing. The steps of the agent have no backup: it offers a consultant.
+
+## Hybrid search and reranking (M3)
+
+<!-- make compare-search: start -->
+
+`make compare-search`, 2026-12-28:
+
+| Search | Reranker | recall@5 | MRR@5 | OC statute | AC, assistance | in the first 20 | p95, s |
+|---|---|---|---|---|---|---|---|
+| by meaning | none | 0.79 (96 of 122) | 0.55 | 6 of 15 | 90 of 107 | 111 of 122 | 0.31 |
+| + BM25, words as written | none | 0.67 (82 of 122) | 0.47 | 5 of 15 | 77 of 107 | 108 of 122 | 0.08 |
+| + BM25, dictionary forms | none | 0.72 (88 of 122) | 0.51 | 5 of 15 | 83 of 107 | 111 of 122 | 0.09 |
+| + BM25, dictionary forms, DBSF | none | 0.66 (81 of 122) | 0.48 | 5 of 15 | 76 of 107 | 113 of 122 | 0.05 |
+| by meaning | bge-reranker-v2-m3 | 0.88 (107 of 122) | 0.74 | 7 of 15 | 100 of 107 | 111 of 122 | 1.97 |
+| + BM25, words as written | bge-reranker-v2-m3 | 0.87 (106 of 122) | 0.76 | 6 of 15 | 100 of 107 | 108 of 122 | 1.79 |
+| + BM25, dictionary forms | bge-reranker-v2-m3 | 0.89 (108 of 122) | 0.77 | 7 of 15 | 101 of 107 | 111 of 122 | 1.80 |
+| + BM25, dictionary forms, DBSF | bge-reranker-v2-m3 | 0.89 (108 of 122) | 0.76 | 9 of 15 | 99 of 107 | 113 of 122 | 1.79 |
+| by meaning | Qwen3-Reranker-0.6B | 0.84 (103 of 122) | 0.65 | 6 of 15 | 97 of 107 | 111 of 122 | 5.28 |
+| + BM25, words as written | Qwen3-Reranker-0.6B | 0.85 (104 of 122) | 0.66 | 6 of 15 | 98 of 107 | 108 of 122 | 5.06 |
+| + BM25, dictionary forms | Qwen3-Reranker-0.6B | 0.86 (105 of 122) | 0.67 | 7 of 15 | 98 of 107 | 111 of 122 | 5.06 |
+| + BM25, dictionary forms, DBSF | Qwen3-Reranker-0.6B | 0.86 (105 of 122) | 0.68 | 8 of 15 | 97 of 107 | 113 of 122 | 5.05 |
+
+One thing changed at a time, answers in the first 5 (exact sign test):
+
+- the bge reranker after the search by meaning: 13 questions gained, 2 lost, p = 0.007
+- BM25 beside the meaning, with the bge reranker: 2 questions gained, 1 lost, p = 1.000
+- dictionary forms instead of words as written: 3 questions gained, 1 lost, p = 0.625
+- DBSF instead of RRF: 2 questions gained, 2 lost, p = 1.000
+- Qwen3 instead of bge after the search by meaning: 0 questions gained, 4 lost, p = 0.125
+
+<!-- make compare-search: end -->
+
+More is better in every column but the last. "In the first 20" counts the answers that a reranker gets to read;
+MRR is higher when the answer is higher in the first 5. RRF joins the two lists by the places in them, DBSF by the scores.
+
+- **`+ BM25, dictionary forms` with `bge-reranker-v2-m3` is chosen for the service,** by a rule written before the run
+  ([decision 0017](decisions/0017-search-for-the-service.md)).
+- **14 answers are still missed** by it, 8 of them about the OC statute, where it finds only 7 of 15. For 11 of the 14
+  the passage is not among the 20, so a better reranker would not help.
+- **Beside a reranker BM25 is a tie on these questions.** On the ones that name a paragraph, made from a template:
+  232 of 319 answers, against 104 by meaning alone, both with the reranker
+  (`experiments/search_settings.py paragraphs`, 2026-12-28). Customers rarely ask like that: 2 of 14,698
+  questions in an American set ([`docs/status.md`](status.md)). Without a reranker BM25 makes the first 5 worse:
+  88, against 96.
+- **20 passages for the reranker:** with 10 it finds 102 answers instead of 108, with 50 only 109
+  (`experiments/search_settings.py depth`).
+- **p95 is the time within which 95 of 100 questions finish,** on a laptop (M3 Pro, other programs running). Nearly all of
+  it is the reranker, timed on the chunks of the chosen search and counted for every search. "By meaning" always runs
+  first, so its time does not compare with the others. M9 measures a GPU.
+- **Sparse vectors from bge-m3** were a tie with BM25, so their code is gone
+  ([decision 0016](decisions/0016-token-weights-from-bge-m3.md)).
+- **30 of the questions asked in a few words** ("zgubiony kluczyk co zrobić"): 24 answers in the first 5, as
+  many as when the same 30 are asked in full (`make compare-search SHORT=1`).
+
+## Embedding models and chunking (M2)
+
+<!-- make compare: start -->
+
+`make compare`, 2026-12-28:
+
+| Model | Cut | Chunks | recall@5 | MRR@5 | nDCG@5 | Polish | English | OC statute | AC, assistance | in the first 50 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| multilingual-e5-large | by size | 507 | 0.67 (82 of 122) | 0.47 | 0.52 | 71 of 107 | 11 of 15 | 5 of 15 | 77 of 107 | 113 of 122 |
+| multilingual-e5-large | by paragraph | 515 | 0.72 (88 of 122) | 0.50 | 0.56 | 77 of 107 | 11 of 15 | 7 of 15 | 81 of 107 | 120 of 122 |
+| multilingual-e5-large | by heading | 634 | 0.75 (92 of 122) | 0.53 | 0.59 | 81 of 107 | 11 of 15 | 6 of 15 | 86 of 107 | 118 of 122 |
+| bge-m3 | by size | 507 | 0.64 (78 of 122) | 0.43 | 0.48 | 68 of 107 | 10 of 15 | 5 of 15 | 73 of 107 | 117 of 122 |
+| bge-m3 | by paragraph | 515 | 0.69 (84 of 122) | 0.48 | 0.53 | 75 of 107 | 9 of 15 | 4 of 15 | 80 of 107 | 118 of 122 |
+| bge-m3 | by heading | 634 | 0.79 (96 of 122) | 0.56 | 0.61 | 84 of 107 | 12 of 15 | 6 of 15 | 90 of 107 | 122 of 122 |
+| Qwen3-Embedding-0.6B | by size | 507 | 0.60 (73 of 122) | 0.36 | 0.42 | 65 of 107 | 8 of 15 | 4 of 15 | 69 of 107 | 112 of 122 |
+| Qwen3-Embedding-0.6B | by paragraph | 515 | 0.60 (73 of 122) | 0.38 | 0.44 | 65 of 107 | 8 of 15 | 4 of 15 | 69 of 107 | 115 of 122 |
+| Qwen3-Embedding-0.6B | by heading | 634 | 0.66 (80 of 122) | 0.38 | 0.45 | 70 of 107 | 10 of 15 | 5 of 15 | 75 of 107 | 117 of 122 |
+
+<!-- make compare: end -->
+
+recall@5 counts the questions whose whole quote from the policy terms is in one of the first 5 chunks,
+searched in the documents of the customer's insurer and in the OC statute; the 15 questions about the
+statute name no insurer, so they search all six documents. A chunk has at most 450 tokens and repeats up to
+90 of the previous one; cut by heading, it starts with the title of its chapter
+([decision 0010](decisions/0010-chunking.md)). A difference of one or two
+questions is a tie. The two best models are a tie too: `bge-m3` alone finds
+15 answers and `multilingual-e5-large` alone 11, a split that chance can give (sign test, p = 0.56).
+For 7 questions the terms repeat the same sentence under another variant of the cover, and this table
+counts that chunk as right for every row ([`eval/README.md`](../eval/README.md)).

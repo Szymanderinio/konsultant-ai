@@ -1,6 +1,6 @@
-"""Compare the answering models on the golden set, and write the third table to the README.
+"""Compare the answering models on the golden set, for docs/measurements.md.
 
-    make compare-answers            # the README table
+    make compare-answers            # writes the table
     make compare-answers FIRST=5    # a quick look, only printed
 
 Every question goes to every model the way the service asks it: the five passages of its search, its
@@ -41,7 +41,7 @@ from konsultant_ai.answering.reply import CheckedReply, Citation, NoAnswerError,
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import ROOT, SOURCES
 from konsultant_ai.corpus.sources import Source, load_sources
-from konsultant_ai.evaluation.compare import README, holds_answer, put_table
+from konsultant_ai.evaluation.compare import MEASUREMENTS, holds_answer, put_table
 from konsultant_ai.evaluation.compare_search import p95
 from konsultant_ai.evaluation.golden import (
     GOLDEN,
@@ -433,7 +433,7 @@ def summary(
 
 
 async def measure(first: int | None) -> tuple[str, list[str]]:
-    """The text for the README, and the answers of the chosen model that are not good."""
+    """The text for docs/measurements.md, and the answers of the chosen model that are not good."""
     questions, sources = await load_questions(first)
     few = questions[::EVERY]
     backup, *others = await asyncio.gather(
@@ -453,8 +453,8 @@ def main(argv: list[str]) -> int:
     table, wrong = asyncio.run(measure(first))
     print(table, "", f"{CHOSEN}, not good:", *wrong, sep="\n")
     if first is None:
-        readme = README.read_text(encoding="utf-8")
-        README.write_text(put_table(readme, table, START, END), encoding="utf-8")
+        page = MEASUREMENTS.read_text(encoding="utf-8")
+        MEASUREMENTS.write_text(put_table(page, table, START, END), encoding="utf-8")
     return 0
 
 

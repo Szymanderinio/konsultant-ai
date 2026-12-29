@@ -133,7 +133,7 @@ notes; in this repository it came in together with the result.
 - Open: 9 of the 56 Generali chunks about one of its four insurances do not name it. Two of the four names
   are plain text for Docling, so a rule for them needs its own look.
 - One question of 75 is 1.3 percentage points: a difference of one or two questions is a tie.
-- The overlap was chosen on the same 75 questions the README table reports, and no questions are held
+- The overlap was chosen on the same 75 questions the table of the time reported, and no questions are held
   out: read the table as a comparison of the variants, not as the accuracy on new questions.
 - The number of a list item ("1)") is not in the chunk. A citation down to the point (M4) has to take
   it from the `marker` field of the JSON.

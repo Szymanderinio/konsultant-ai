@@ -109,16 +109,16 @@ def test_docs_check_main_fails_on_any_problem_and_names_it(
     assert "docs: CLAUDE.md has 101 lines" in capsys.readouterr().err
 
 
-def test_every_folder_of_tests_has_its_count_in_the_readme() -> None:
+def test_every_folder_of_tests_has_its_count_in_the_docs() -> None:
     # A row under another name would not be compared with pytest, and nothing would say so.
     root = Path(__file__).resolve().parents[2]
-    readme = (root / "README.md").read_text(encoding="utf-8")
+    page = (root / "docs" / "testing.md").read_text(encoding="utf-8")
     folders = {
         f"tests/{path.name}" for path in (root / "tests").iterdir() if any(path.glob("*.py"))
     }
     assert set(docs_check.TEST_NETS.values()) == folders
     for net in docs_check.TEST_NETS:
-        assert re.search(rf"^\| {net} \|.*\| \d+ \|$", readme, re.MULTILINE), net
+        assert re.search(rf"^\| {net} \|.*\| \d+ \|$", page, re.MULTILINE), net
 
 
 def test_broken_relative_link_is_reported_but_urls_anchors_and_code_are_not(repo: Path) -> None:
@@ -207,15 +207,17 @@ def test_a_table_of_evidence_names_the_command_that_made_it(repo: Path) -> None:
     assert docs_check.decision_records(repo) == []
 
 
-def test_readme_test_counts_must_match_the_collected_tests(repo: Path) -> None:
+def test_the_listed_test_counts_must_match_the_collected_tests(repo: Path) -> None:
     tests = repo / "tests" / "unit"
     tests.mkdir(parents=True)
     (tests / "test_x.py").write_text("def test_a():\n    pass\n\ndef test_b():\n    pass\n")
-    (repo / "README.md").write_text("| Net | What | Tests |\n|---|---|---|\n| Unit | rules | 3 |\n")
+    page = repo / "docs" / "testing.md"
+    page.parent.mkdir()
+    page.write_text("| Net | What | Tests |\n|---|---|---|\n| Unit | rules | 3 |\n")
 
-    assert docs_check.test_counts(repo) == ["README.md: Unit tests listed as 3, collected 2"]
+    assert docs_check.test_counts(repo) == ["docs/testing.md: Unit tests listed as 3, collected 2"]
 
-    (repo / "README.md").write_text("| Net | What | Tests |\n|---|---|---|\n| Unit | rules | 2 |\n")
+    page.write_text("| Net | What | Tests |\n|---|---|---|\n| Unit | rules | 2 |\n")
     assert docs_check.test_counts(repo) == []
 
 
@@ -255,34 +257,54 @@ def test_a_repository_with_nothing_done_needs_no_status_line(repo: Path) -> None
     assert docs_check.milestones(repo) == []
 
 
-@pytest.mark.parametrize(
-    ("top", "wrong"),
-    [
-        ("| words | none | 87 of 122 |", False),
-        ("| words | none | 86 of 122 |", True),
-        ("| words | bge | 87 of 122 |", True),  # a row that nothing measured
-        ("They finish within 1.93 s, and without it\nwithin 0.10 s.", False),
-        ("They finish within 1.93 s, and without it\nwithin 0.11 s.", True),
-        ("They finish within 1.85 s, and without it\nwithin 0.10 s.", True),
-    ],
-)
-def test_the_top_of_the_readme_says_what_was_measured(repo: Path, top: str, wrong: bool) -> None:
-    measured = [
-        "<!-- make compare-search: start -->",
-        "| words | none | 0.71 (87 of 122) | 0.50 | 111 of 122 | 0.10 |",
-        "| words | qwen | 0.89 (108 of 122) | 0.77 | 111 of 122 | 1.93 |",
-        "<!-- make compare-search: end -->",
+def test_a_readme_over_its_budget_is_reported(repo: Path) -> None:
+    commit(repo, "README.md", "word " * 1200)
+    assert docs_check.readme_budget(repo) == []
+
+    commit(repo, "README.md", "word " * 1201)
+    assert docs_check.readme_budget(repo) == [
+        "README.md has 1201 words; budget 1200: move detail to docs/"
     ]
-    commit(repo, "README.md", "\n".join(["# x", top, "", *measured, ""]))
-
-    found = docs_check.short_results(repo)
-
-    assert [("make compare-search does not" in problem) for problem in found] == [True] * wrong
 
 
-def test_the_readme_has_its_results_at_the_top_and_the_check_reads_them() -> None:
-    root = Path(__file__).resolve().parents[2]
-    text = (root / "README.md").read_text(encoding="utf-8")
-    assert len(docs_check.SHORT_ROW.findall(text)) == 4
-    assert len(docs_check.SHORT_TIMES.findall(text)) == 1
-    assert docs_check.short_results(root) == []
+ROOT = Path(__file__).resolve().parents[2]
+README = " ".join((ROOT / "README.md").read_text(encoding="utf-8").split())
+
+
+def quoted_after(repo: Path, readme: str) -> list[str]:
+    """What the check says about this README beside the real measurements."""
+    commit(repo, "README.md", readme)
+    measured = (ROOT / docs_check.MEASUREMENTS).read_text(encoding="utf-8")
+    (repo / "docs").mkdir(exist_ok=True)
+    (repo / docs_check.MEASUREMENTS).write_text(measured, encoding="utf-8")
+    return docs_check.quoted_results(repo)
+
+
+def test_the_real_readme_quotes_what_was_measured() -> None:
+    assert docs_check.quoted_results(ROOT) == []
+
+
+@pytest.mark.parametrize("said", [said for said, _ in docs_check.QUOTED])
+def test_every_quoted_number_is_compared_with_its_table(repo: Path, said: str) -> None:
+    match = re.search(said, README)
+    assert match is not None
+    for group in range(1, match.re.groups + 1):
+        changed = f"{README[: match.start(group)]}777{README[match.end(group) :]}"
+        found = quoted_after(repo, changed)
+        assert len(found) == 1, (group, found)
+        assert "777" in found[0]
+        assert found[0].endswith("docs/measurements.md does not")
+
+
+def test_a_result_that_left_the_readme_is_reported(repo: Path) -> None:
+    # Otherwise a new wording would switch the comparison off, and nothing would say so.
+    found = quoted_after(repo, README.replace("went as they should", "were fine"))
+
+    assert len(found) == 1
+    assert found[0].startswith("README.md: no text matches")
+
+
+def test_a_repository_without_measurements_is_not_compared(repo: Path) -> None:
+    commit(repo, "README.md", "# T\n")
+
+    assert docs_check.quoted_results(repo) == []

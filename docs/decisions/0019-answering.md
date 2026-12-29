@@ -59,8 +59,8 @@ whose answer the search did not find. More is better in the two columns after th
 | Sonnet, copied quotes | 135 of 137 | 108 of 108 | 2 of 29 | 4.7, 8.1 | 16.32 |
 | Sonnet, numbers | 133 of 137 | 107 of 108 | 3 of 29 | 2.6, 4.2 | 12.34 |
 
-`experiments/copied.py`, `numbered.py`, `citations.py` and `careful.py`, 2026-12-28. The finished service is in the
-README (`make compare-answers`).
+`experiments/copied.py`, `numbered.py`, `citations.py` and `careful.py`, 2026-12-28. The finished service is in
+[`measurements.md`](../measurements.md) (`make compare-answers`).
 
 - **Where the seconds go.** Haiku thinks before it writes, also with effort low: 2 to 5 seconds in 6 questions,
   against 0 to 2 for copying the quotes (`experiments/answer_timeline.py`).

@@ -1,4 +1,4 @@
-"""One question scored by hand, the whole comparison on three tiny documents, and a README table
+"""One question scored by hand, the whole comparison on three tiny documents, and a table
 that replaces only itself."""
 
 from collections.abc import Iterator
@@ -100,7 +100,7 @@ def test_a_table_row_counts_languages_and_documents_apart() -> None:
     ]
     cells = "0.50 (2 of 4) | 0.38 | 0.40 | 1 of 3 | 1 of 1 | 0 of 2 | 2 of 2 | 3 of 4"
     assert table_row("bge-m3", "heading", 619, scores) == f"| bge-m3 | by heading | 619 | {cells} |"
-    # The names stand in the order of the cells above: a swap would mislabel the README table.
+    # The names stand in the order of the cells above: a swap would mislabel the table.
     names = "recall@5 | MRR@5 | nDCG@5 | Polish | English | OC statute | AC, assistance"
     titles, line = HEADER
     assert titles == f"| Model | Cut | Chunks | {names} | in the first 50 |"
@@ -108,14 +108,14 @@ def test_a_table_row_counts_languages_and_documents_apart() -> None:
 
 
 def test_the_table_replaces_only_the_text_between_the_markers() -> None:
-    readme = f"# Title\n\n{START}\n\nold\n\n{END}\n\nrest\n"
-    assert put_table(readme, "new") == f"# Title\n\n{START}\n\nnew\n\n{END}\n\nrest\n"
+    page = f"# Title\n\n{START}\n\nold\n\n{END}\n\nrest\n"
+    assert put_table(page, "new") == f"# Title\n\n{START}\n\nnew\n\n{END}\n\nrest\n"
 
 
-@pytest.mark.parametrize("readme", ["# Title\n", f"{START}\n\nold\n", f"old\n\n{END}\n"])
-def test_a_readme_without_both_markers_is_refused(readme: str) -> None:
-    with pytest.raises(ValueError, match="the README has no"):
-        put_table(readme, "new")
+@pytest.mark.parametrize("page", ["# Title\n", f"{START}\n\nold\n", f"old\n\n{END}\n"])
+def test_a_page_without_both_markers_is_refused(page: str) -> None:
+    with pytest.raises(ValueError, match=r"docs/measurements\.md has no"):
+        put_table(page, "new")
 
 
 # The whole comparison. A PZU customer asks; the closest text is Allianz's, then the statute's, then
@@ -196,24 +196,24 @@ def test_the_overlap_reaches_the_chunkers(tmp_path: Path) -> None:
     assert chunks == {0: "2", 150: "3"}
 
 
-def test_only_the_decided_overlap_writes_the_readme(
+def test_only_the_decided_overlap_writes_its_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     def fake_compare(*_: object) -> Iterator[str]:
         yield "| new row |"
 
-    readme = tmp_path / "README.md"
+    page = tmp_path / "measurements.md"
     before = f"{START}\n\nold\n\n{END}\n"
-    readme.write_text(before)
-    monkeypatch.setattr(module, "README", readme)
+    page.write_text(before)
+    monkeypatch.setattr(module, "MEASUREMENTS", page)
     monkeypatch.setattr(module, "load_benchmark", lambda: benchmark(TEXTS))
     monkeypatch.setattr(module, "token_counter", lambda: words)
     monkeypatch.setattr(module, "compare", fake_compare)
 
     assert main(["--overlap", "0"]) == 0
-    assert readme.read_text() == before
+    assert page.read_text() == before
     assert capsys.readouterr().out == "| new row |\n"
 
     assert main([]) == 0
     table = "\n".join([f"`make compare`, {date.today().isoformat()}:", "", *HEADER, "| new row |"])
-    assert readme.read_text() == f"{START}\n\n{table}\n\n{END}\n"
+    assert page.read_text() == f"{START}\n\n{table}\n\n{END}\n"
