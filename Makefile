@@ -35,7 +35,7 @@ test-integration: up  ## tests against the compose services
 test-corpus: lemma-model  ## tests on the real documents and Polish model (needs `make corpus`)
 	uv run --group lemmas pytest -m corpus
 
-docs-check:  ## links, CLAUDE.md budget, decision records
+docs-check:  ## links, CLAUDE.md and README budgets, decision records
 	uv run python tools/docs_check.py
 
 audit-due:  ## fails when the periodic audit is overdue
@@ -53,19 +53,19 @@ index: up lemma-model  ## build the index the service searches (needs `make corp
 tables: up  ## create the tables of the agent and load the invented policies
 	uv run python -m konsultant_ai.agent.store
 
-compare:  ## compare embedding models and chunkers (needs `make corpus`), write the README table
+compare:  ## compare embedding models and chunkers (needs `make corpus`), write the table in docs/measurements.md
 	uv run --group embeddings python -m konsultant_ai.evaluation.compare
 
-compare-search: up lemma-model  ## compare searches and rerankers (needs `make corpus`), write the README table
+compare-search: up lemma-model  ## compare searches and rerankers (needs `make corpus`), write the table in docs/measurements.md
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_search $(if $(FIRST),--first $(FIRST)) $(if $(SHORT),--short)
 
-compare-answers: up lemma-model  ## compare the answering models (needs `make index`, a Claude key and Ollama; costs about 2 USD), write the README table
+compare-answers: up lemma-model  ## compare the answering models (needs `make index`, a Claude key and Ollama; costs about 2 USD), write the table in docs/measurements.md
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_answers $(if $(FIRST),--first $(FIRST))
 
-compare-agent: up lemma-model  ## let the agent talk through the scripted conversations (needs `make index` and a Claude key; costs about 1.25 USD), write the README table
+compare-agent: up lemma-model  ## let the agent talk through the scripted conversations (needs `make index` and a Claude key; costs about 1.25 USD), write the table in docs/measurements.md
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_agent $(if $(TUNING),--tuning) $(if $(RUNS),--runs $(RUNS)) $(if $(HAIKU),--haiku)
 
-readme-media: up lemma-model  ## recapture the README images from the running system
+readme-media: up lemma-model  ## recapture the images of docs/contributing.md from the running system
 	uv run --group embeddings --group lemmas python tools/readme_media.py
 
 ci: lint docs-check audit-due test  ## what every commit must pass

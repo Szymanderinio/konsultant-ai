@@ -35,7 +35,7 @@ Rules that must always hold are enforced by mechanisms, each tested in `tests/re
   (editing an old report does not reset it; a staged new report lets its own commit pass).
 - A docs check: relative links resolve, `CLAUDE.md` stays within 100 lines (it loads into every
   session), every decision record has the template's five sections and an index entry, and the
-  README's test counts match what pytest collects. A milestone marked done links its audit, and the
+  test counts in `docs/testing.md` match what pytest collects. A milestone marked done links its audit, and the
   Status block of the README names it (2026-12-26): a squash merge makes a milestone one commit on
   `main`, so the audit clock alone would rarely fire.
 

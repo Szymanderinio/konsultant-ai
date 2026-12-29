@@ -1,6 +1,6 @@
-"""Let the agent talk through the scripted conversations, and write the fourth table to the README.
+"""Let the agent talk through the scripted conversations, for docs/measurements.md.
 
-    make compare-agent             # the 20 conversations, 4 times each: the README table
+    make compare-agent             # the 20 conversations, 4 times each: writes the table
     make compare-agent TUNING=1    # the 6 for writing the prompt, once each, only printed
     make compare-agent TUNING=1 RUNS=4 HAIKU=1   # the steps by Haiku, the answers by Sonnet
 
@@ -47,7 +47,7 @@ from konsultant_ai.answering.prompt import Message
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import ROOT, SOURCES
 from konsultant_ai.corpus.sources import Source, load_sources
-from konsultant_ai.evaluation.compare import README, put_table
+from konsultant_ai.evaluation.compare import MEASUREMENTS, put_table
 from konsultant_ai.evaluation.compare_search import p95
 from konsultant_ai.evaluation.scenarios import (
     SCENARIOS,
@@ -470,8 +470,8 @@ def main(argv: list[str]) -> int:
         return 0
     TALKS.write_text(written(done), encoding="utf-8")
     text = "\n".join([f"`make compare-agent`, {date.today().isoformat()}:", "", *lines])
-    readme = README.read_text(encoding="utf-8")
-    README.write_text(put_table(readme, text, START, END), encoding="utf-8")
+    page = MEASUREMENTS.read_text(encoding="utf-8")
+    MEASUREMENTS.write_text(put_table(page, text, START, END), encoding="utf-8")
     return 0 if all(passed for *_, passed in marks(done)) else 1
 
 

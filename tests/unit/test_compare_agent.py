@@ -23,7 +23,7 @@ from konsultant_ai.agent.store import Claim
 from konsultant_ai.answering.answer import Done, Text
 from konsultant_ai.answering.gateway import HAIKU, SONNET, AnswerModel, GatewayModel, Step
 from konsultant_ai.evaluation import compare_agent as comparison
-from konsultant_ai.evaluation.compare import README, put_table
+from konsultant_ai.evaluation.compare import MEASUREMENTS, put_table
 from konsultant_ai.evaluation.compare_agent import (
     END,
     START,
@@ -210,13 +210,13 @@ def test_the_marks_are_those_of_the_spec() -> None:
     assert next(is_so for *_, is_so in marks([*[GOOD] * 79, unconfirmed])) is False
 
 
-def test_the_table_names_the_scripts_that_failed_and_fits_the_readme() -> None:
+def test_the_table_names_the_scripts_that_failed_and_fits_its_page() -> None:
     lines = table([GOOD, replace(GOOD, tools=[], usd=0.03)])
     assert "- not good at least once: s01 (claim, yes)" in lines
     assert "- USD for a conversation: 0.0200 on average, 0.0300 at most" in lines
     assert "| Good runs | 1 of 2 | at least 2 | **no** |" in lines
-    readme = README.read_text(encoding="utf-8")
-    assert "\n".join(lines) in put_table(readme, "\n".join(lines), START, END)
+    page = MEASUREMENTS.read_text(encoding="utf-8")
+    assert "\n".join(lines) in put_table(page, "\n".join(lines), START, END)
 
 
 def test_a_conversation_can_be_read() -> None:
@@ -301,16 +301,16 @@ def test_a_missed_mark_fails_the_command_and_a_trial_writes_nothing(
         asked.extend(scenarios)
         return [replace(GOOD, tools=tools) for _ in scenarios]
 
-    readme, texts = tmp_path / "README.md", tmp_path / "agent.txt"
-    before = README.read_text(encoding="utf-8")
-    _ = readme.write_text(before, encoding="utf-8")
+    page, texts = tmp_path / "measurements.md", tmp_path / "agent.txt"
+    before = MEASUREMENTS.read_text(encoding="utf-8")
+    _ = page.write_text(before, encoding="utf-8")
     monkeypatch.setattr(comparison, "measure", measure)
-    monkeypatch.setattr(comparison, "README", readme)
+    monkeypatch.setattr(comparison, "MEASUREMENTS", page)
     monkeypatch.setattr(comparison, "TALKS", texts)
     assert comparison.main(argv) == code
     assert len(asked) == runs
     assert {scenario.id for scenario in asked} == {
         scenario.id for scenario in load_scenarios(TUNING if "--tuning" in argv else SCENARIOS)
     }
-    assert (readme.read_text(encoding="utf-8") != before) is (argv == [])
+    assert (page.read_text(encoding="utf-8") != before) is (argv == [])
     assert texts.exists() is (argv == [])

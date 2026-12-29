@@ -321,7 +321,7 @@ async def test_every_search_asks_for_20_chunks_of_its_documents_and_leaves_no_co
     assert qdrant.collections == {}
 
 
-def test_only_the_whole_run_writes_the_readme_and_the_place_of_every_answer(
+def test_only_the_whole_run_writes_its_table_and_the_place_of_every_answer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     async def fake_measure(_first: int | None, _short: bool) -> dict[Row, list[Result]]:
@@ -329,21 +329,21 @@ def test_only_the_whole_run_writes_the_readme_and_the_place_of_every_answer(
         return {row: [Result(score(THEFT, [WRONG[0], RIGHT]), 1.5)] for row in rows}
 
     # "make compare-search" can be the first one to write to data/cache.
-    readme, places = tmp_path / "README.md", tmp_path / "cache" / "places.json"
+    page, places = tmp_path / "measurements.md", tmp_path / "cache" / "places.json"
     before = f"{module.START}\n\nold\n\n{module.END}\n"
-    readme.write_text(before)
-    monkeypatch.setattr(module, "README", readme)
+    page.write_text(before)
+    monkeypatch.setattr(module, "MEASUREMENTS", page)
     monkeypatch.setattr(module, "BY_QUESTION", places)
     monkeypatch.setattr(module, "measure", fake_measure)
 
     assert main(["--first", "5"]) == main(["--short"]) == 0
-    assert (readme.read_text(), places.exists()) == (before, False)
+    assert (page.read_text(), places.exists()) == (before, False)
     capsys.readouterr()
 
     assert main([]) == 0
     table = capsys.readouterr().out.strip()
     assert table.splitlines()[2:4] == list(HEADER)
-    assert readme.read_text() == f"{module.START}\n\n{table}\n\n{module.END}\n"
+    assert page.read_text() == f"{module.START}\n\n{table}\n\n{module.END}\n"
     saved = cast(dict[str, dict[str, list[float]]], json.loads(places.read_text()))
     assert saved["by meaning | none"] == {"q001": [0.5, 1.5]}
 

@@ -174,7 +174,8 @@ favours Sonnet, and three runs of 24 prove nothing yet.
 
 ## What we do not know
 
-- How often the agent chooses the right tool, and when the customer sees the first words: `make compare-agent`, README.
+- How often the agent chooses the right tool, and when the customer sees the first words: `make compare-agent`,
+  [`measurements.md`](../measurements.md).
 - Whether anger is recognised reliably in Polish. One scenario will not show it.
 - Whether 10,000 tokens or 30 messages is the right limit: no conversation of ours came near. No source for it.
 - How the row lock behaves with many customers at once.

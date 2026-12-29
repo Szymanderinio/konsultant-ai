@@ -1,4 +1,4 @@
-"""Capture the README images from the running system: `make up`, then `make readme-media`.
+"""Capture the images of docs/contributing.md: `make up`, then `make readme-media`.
 
 Calls the real app (its lifespan, real clients, the compose services) and the real Bash hook, and
 saves what a terminal would show as SVG in docs/readme/. Readiness is captured twice: with every

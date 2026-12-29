@@ -17,6 +17,9 @@ a missing one makes the agent rediscover the project each time, and guess.
 - Each fact has one home: product and acceptance criteria in `docs/spec.md`, progress in
   `docs/status.md`, code layout in `docs/architecture.md`, reasons in `docs/decisions/`, test policy in
   `docs/testing.md`, mistakes in `docs/lessons.md`.
+- The README is for a person who sees the project for the first time: at most 1200 words (checked), with the results that
+  matter. The tables behind them are in `docs/measurements.md` (accepted 2026-12-30). Ten READMEs of known projects, among
+  them LangGraph, Qdrant, RAGAS, LiteLLM and Langfuse, had 338 to 5038 words that day (`wc -w`), median 1170; ours had 5581.
 - Module docstrings say what the module owns and what it does not.
 - Procedures are skills in `.claude/skills/` (`milestone`, `audit`, `wrapup`), loaded only when used.
 - Self-improvement: a mistake becomes a row in `docs/lessons.md`; the second time, a test, a hook or a

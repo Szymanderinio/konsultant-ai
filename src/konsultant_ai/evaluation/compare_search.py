@@ -1,10 +1,10 @@
-"""Compare the ways to search on the golden set, and write the second table to the README.
+"""Compare the ways to search on the golden set, for docs/measurements.md.
 
 Every answerable question goes through four searches, one question at a time, and the first 20
 chunks of each go through two rerankers. The chunks are cut by heading and the vectors come from
 bge-m3, the best row of `make compare`.
 
-    make compare-search            # the README table
+    make compare-search            # writes the table
     make compare-search FIRST=5    # five questions, print only
     make compare-search SHORT=1    # the queries of a few keywords, print only
 
@@ -30,7 +30,7 @@ from qdrant_client.models import Fusion, FusionQuery, Prefetch
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import ROOT
 from konsultant_ai.corpus.sources import Source
-from konsultant_ai.evaluation.compare import README, Score, load_benchmark, put_table, score
+from konsultant_ai.evaluation.compare import MEASUREMENTS, Score, load_benchmark, put_table, score
 from konsultant_ai.evaluation.golden import GoldenItem, search_scope
 from konsultant_ai.evaluation.metrics import sign_test
 from konsultant_ai.retrieval.chunking import Chunk, chunks_to_index
@@ -296,7 +296,7 @@ async def measure(first: int | None, short: bool) -> dict[Row, list[Result]]:
 
 
 def report(results: dict[Row, list[Result]]) -> str:
-    """The text for the README: the table and the steps."""
+    """The text for docs/measurements.md: the table and the steps."""
     return "\n".join(
         [
             f"`make compare-search`, {date.today().isoformat()}:",
@@ -342,8 +342,8 @@ def main(argv: list[str]) -> int:
     if first is None and not short:
         BY_QUESTION.parent.mkdir(parents=True, exist_ok=True)
         BY_QUESTION.write_text(by_question(results), encoding="utf-8")
-        readme = README.read_text(encoding="utf-8")
-        README.write_text(put_table(readme, table, START, END), encoding="utf-8")
+        page = MEASUREMENTS.read_text(encoding="utf-8")
+        MEASUREMENTS.write_text(put_table(page, table, START, END), encoding="utf-8")
     return 0
 
 
