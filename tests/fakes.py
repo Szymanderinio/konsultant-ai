@@ -48,6 +48,13 @@ class Traces:
         self.client.flush()
         return {span.name: dict(span.attributes or {}) for span in self._sent.get_finished_spans()}
 
+    def tree(self) -> set[tuple[str, str | None]]:
+        """Each step with the one it is under."""
+        self.client.flush()
+        spans = self._sent.get_finished_spans()
+        names = {span.context.span_id: span.name for span in spans if span.context}
+        return {(s.name, names[s.parent.span_id] if s.parent else None) for s in spans}
+
 
 # Not secrets: Langfuse wants some key even when it records nothing.
 NO_TRACES = Langfuse(public_key="none", secret_key="none", tracing_enabled=False)  # noqa: S106

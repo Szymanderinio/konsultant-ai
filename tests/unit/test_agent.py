@@ -23,7 +23,7 @@ from konsultant_ai.agent.handoff import HandOff
 from konsultant_ai.agent.steps import Steps
 from konsultant_ai.agent.store import Claim
 from konsultant_ai.agent.tools import Sent
-from konsultant_ai.answering.answer import Done, Event, Failed, NoAnswer, Text
+from konsultant_ai.answering.answer import Answerer, Done, Event, Failed, NoAnswer, Text
 from tests.fakes import (
     ANSWER,
     CLAIM,
@@ -34,7 +34,9 @@ from tests.fakes import (
     TODAY,
     Answered,
     Memory,
+    NoSearch,
     Scripted,
+    Traces,
     calls,
     hands_off,
     says,
@@ -400,6 +402,28 @@ async def test_a_customer_who_left_in_the_middle_can_go_on() -> None:
     assert await talk.says("Halo?") == [Said("Jestem.")]
     assert [role for role, _ in talk.history()] == ["system", "user", "assistant", "tool", "user"]
     assert "the customer left" in str(talk.history()[3][1])
+
+
+async def test_the_trace_of_a_message_has_its_steps_and_the_conversation() -> None:
+    traces, records = Traces(), Memory()
+    model = Scripted([calls(("check_policy", {"policy_number": POLICY.number})), searches()])
+    answerer = Answerer(NoSearch(), [], [], traces.client)
+    graph = build(Steps(model, answerer, records), InMemorySaver())
+    agent = Agent(graph, records, traces.client, {"PZU"}, lambda: TODAY)
+    conversation = await agent.start("PZU", "pl")
+    async with agent.turn(conversation, "Sprawdź polisę") as (_, events):
+        assert [event async for event in events] == [Checking(), Offered("failed")]
+
+    assert traces.tree() == {
+        ("turn", None),
+        ("step", "turn"),
+        ("check_policy", "turn"),
+        ("search_terms", "turn"),
+        ("answer", "search_terms"),
+        ("search", "answer"),
+    }
+    sessions = {step["session.id"] for step in traces.steps().values()}
+    assert sessions == {str(conversation)}
 
 
 async def test_words_of_the_customer_cannot_close_the_tag_of_the_date() -> None:
