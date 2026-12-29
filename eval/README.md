@@ -96,3 +96,16 @@ stays. They are not part of the 137, and `make compare-search SHORT=1` measures 
   refunded on a motorway, PZU p. 16), q092 (the hourly rate, Allianz AC p. 9), q094 (twice in the policy
   period, Generali p. 9), q095 and q096 (the conditions and what is not paid, Generali p. 11). In q136
   "OC" is an OC policy at PZU, a definition on p. 5.
+
+# Conversations for the agent
+
+[`scenarios.jsonl`](scenarios.jsonl): 20 scripted conversations of 1 to 4 turns, 19 in Polish and 1 in English, written by
+Claude Code on 2026-12-29, before the prompt of the agent. Each says which tools must and must not run, in which turn a
+consultant is offered or connected, and which claims exist at the end. "Today" is 2026-12-29 in all of them. The customers
+and their policies are invented ([`data/policies.toml`](../data/policies.toml)).
+
+[`scenarios-tuning.jsonl`](scenarios-tuning.jsonl): 6 others, for writing the prompt. Nothing is changed because of a
+result on the 20; when it has to be, the README says so next to the marks.
+
+What they do not show: the customer follows a script, so a question of the agent that the script does not expect is
+answered with a line that does not fit. Real customers write in more ways than 20.
