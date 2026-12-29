@@ -73,7 +73,7 @@ README (`make compare-answers`).
   p = 0.016 and 0.008. With numbers it was 7 and 8 gained, 2 lost, p = 0.18 and 0.11: not proven when the owner
   chose, who took numbers for the first words, 2.6 s instead of 5.1 s, at 13 times the price of that Haiku (17 times
   with the same prompt). In the finished service both models have the same prompt with numbers: 9 gained, 1 lost,
-  p = 0.02, one run each.
+  p = 0.02, one run each. Sonnet asked again on 2026-12-29 with LiteLLM 1.114.3: 133 of 137, 9 gained, 2 lost, p = 0.065.
 - **The form of address.** The rule was: the sentence in the prompt that asks for "ty" stays if fewer answers say "Pan"
   or "Pani" and the count of good ones is not worse with p < 0.05. Before it 30, 37 and 32 of 96 Polish answers did in
   the three runs, after it 0 of 96, with one more good answer than two of three runs before.

@@ -132,16 +132,20 @@ def build_answers_router() -> APIRouter:
     return router
 
 
+def done(event: Done, titles: dict[str, str]) -> ServerSentEvent:
+    under = [
+        {"title": titles[c.document], "variant": c.variant, "page": c.page, "quote": c.text}
+        for c in event.citations
+    ]
+    return ServerSentEvent(event="done", data={"citations": under})
+
+
 def _shown(event: Event, language: Language, titles: dict[str, str]) -> ServerSentEvent:
     match event:
         case Text(text):
             return ServerSentEvent(event="text", data={"text": text})
-        case Done(citations):
-            under = [
-                {"title": titles[c.document], "variant": c.variant, "page": c.page, "quote": c.text}
-                for c in citations
-            ]
-            return ServerSentEvent(event="done", data={"citations": under})
+        case Done():
+            return done(event, titles)
         case NoAnswer(reason):
             said = DISPUTED if reason == "disputed" else NO_ANSWER
             text = f"{said[language]} {ASK[language]}"

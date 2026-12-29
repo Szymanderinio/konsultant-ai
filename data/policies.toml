@@ -1,0 +1,51 @@
+# The customers of the test database (`make tables`). All of them are invented: the numbers, the cars, the dates.
+# The insurers are the publishers of the terms in `sources.toml`, so a question about a policy and a question
+# about its terms can meet in one conversation.
+
+[[policy]]
+number = "PL-204817"
+insurer = "Allianz"
+covers = "OC, AC, assistance Plus"
+car = "Toyota Corolla 2021"
+valid_from = 2026-03-01
+valid_to = 2027-02-28
+
+[[policy]]
+number = "PL-127093"
+insurer = "Allianz"
+covers = "OC, AC"
+car = "Ford Focus 2018"
+valid_from = 2025-10-01
+valid_to = 2026-09-30
+
+[[policy]]
+number = "PL-318542"
+insurer = "PZU"
+covers = "OC, AC, Pomoc w Drodze Komfort"
+car = "Skoda Octavia 2022"
+valid_from = 2026-06-15
+valid_to = 2027-06-14
+
+[[policy]]
+number = "PL-682714"
+insurer = "PZU"
+covers = "OC, AC"
+car = "Kia Ceed 2020"
+valid_from = 2026-08-10
+valid_to = 2027-08-09
+
+[[policy]]
+number = "PL-450266"
+insurer = "UNIQA"
+covers = "OC, AC, assistance Komfort Extra"
+car = "Volkswagen Passat 2020"
+valid_from = 2026-09-01
+valid_to = 2027-08-31
+
+[[policy]]
+number = "PL-561930"
+insurer = "Generali"
+covers = "OC, AC, assistance Optymalny"
+car = "Renault Clio 2019"
+valid_from = 2026-11-20
+valid_to = 2027-11-19

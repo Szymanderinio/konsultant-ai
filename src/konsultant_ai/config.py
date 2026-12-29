@@ -1,7 +1,7 @@
 """Settings read from the environment (and `.env` in development).
 
-Owns: every tunable value and its default. Secrets are `SecretStr`, so they never print in a
-repr, a log line or a traceback.
+Owns: what differs between deployments, with its default. Secrets are `SecretStr`, so they never
+print in a repr, a log line or a traceback.
 """
 
 from typing import ClassVar

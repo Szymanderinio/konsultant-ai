@@ -11,15 +11,16 @@ The diagram of the target system, with what is built and what is planned, is in 
 |---|---|---|
 | `konsultant_ai.api` | The app factory, lifespan (clients open and close), routes, status codes | What "healthy" means |
 | `konsultant_ai.health` | The probes and the readiness runner: concurrency, deadlines, the report | HTTP |
+| `konsultant_ai.agent` | One conversation (M5): the order of the steps (`graph.py`), what each step does (`steps.py`), what is saved (`state.py`), the four tools as the model sees them (`tools.py`), its rules and the fixed results of its tools (`prompt.py`), the tables and the lock of a conversation (`store.py`), one message from the lock to the last event (`agent.py`) | The words about cover: `answering`. The fixed sentences: `api` |
 | `konsultant_ai.answering` | One answer from the search to the last word: the prompt, the call through LiteLLM, the sentences with numbers, the check of the reply in the stream, the backup model and the breaker in front of each, deadlines, the trace in Langfuse (M4) | HTTP, the fixed sentences of the endpoint: that is `api` |
 | `konsultant_ai.retrieval` | The three chunkers, the embedding models, vectors on disk, search by similarity (M2); the words of a text for BM25, the index in Qdrant, hybrid search and the reranker (M3); `TermsSearch`, the search the service calls, and `make index` (M4) | Whether the results are good: that is `evaluation` |
 | `konsultant_ai.corpus` | The source list, hash-checked downloads, Docling conversion in a subprocess, text per page; headings, paragraphs and table rows in reading order | Chunking and search |
-| `konsultant_ai.evaluation` | The golden set (M1), ranking metrics and the comparison tables (M2, M3, M4), the judge (from M6) | How the search works |
-| `konsultant_ai.config` | Every setting and its default; secrets as `SecretStr`; reads `.env` when present | Where the deployment puts its secrets |
+| `konsultant_ai.evaluation` | The golden set (M1), ranking metrics and the comparison tables (M2, M3, M4), the agent on scripted conversations (M5), the judge (from M6) | How the search works |
+| `konsultant_ai.config` | What differs between deployments, with its default: addresses, and keys as `SecretStr`; reads `.env` when present | Where the deployment puts its secrets. Deadlines and limits: constants next to the code that uses them |
 
 ## Layer rules
 
-- Imports go down only: `api` → `health` | `evaluation` → `answering` → `retrieval` → `corpus` → `config`; siblings
+- Imports go down only: `api` → `health` | `evaluation` → `agent` → `answering` → `retrieval` → `corpus` → `config`; siblings
   on one layer do not import each other. The evaluation runs the search and the answering it scores, and the golden
   set points at corpus documents, so `evaluation` sits above both. import-linter checks it in
   `make lint`.
@@ -32,8 +33,13 @@ The diagram of the target system, with what is built and what is planned, is in 
   loop, so a request path calls them through `TermsSearch`, which has one thread for them (decision 0018).
   Nor do they know what a library does inside: after a reply LiteLLM asks Ollama about a model that is not on its
   price list, with a blocking request. `answering/gateway.py` puts our models on the list. The comparison scripts may block.
-- What an endpoint streams is opened and closed by a `yield` dependency (`open_events` in `api/answers.py`). When a
-  customer leaves while words wait to be sent, FastAPI does not close the generator of the endpoint.
+- What an endpoint streams is opened and closed by a `yield` dependency (`open_events` in `api/answers.py`, `open_turn`
+  in `api/conversations.py`). When a customer leaves while words wait to be sent, FastAPI does not close the generator
+  of the endpoint; for a conversation that would also keep its lock.
+- LangGraph runs a step again from its first line after `interrupt`, so `confirm` does nothing but ask, and the claim
+  is opened by the step after it. Any step may run twice after a crash, so what it writes must be safe to repeat: a
+  claim and a hand-off have a unique key in Postgres.
+- The history of a conversation only grows. Claude refuses a request in which an earlier message has changed.
 
 ## Where new code goes
 
@@ -54,14 +60,19 @@ The diagram of the target system, with what is built and what is planned, is in 
   and a few minutes of its GPU, a repeated run reads the saved vectors.
 - A reranker: a `Reranker` with a pinned revision in `retrieval/rerank.py`, added to `RERANKERS`;
   `make compare-search` picks it up.
-- A field that a search result carries: `Chunk`, and its payload in `build` and `_chunk`. A script that
+- A field that a search result carries: `Chunk`, and its payload in `build` and `chunk_of`. A script that
   scores something: `evaluation/`.
-- Agent and guardrails (M5, M7): one package each under `src/konsultant_ai/`, below `evaluation` (which runs
-  them on scenarios) and above `answering` in the layers contract; experiments that are not product code go under `experiments/`, outside the package.
+- A tool of the agent: its arguments and what the model reads about it in `agent/tools.py`, its step in
+  `agent/steps.py`, its place in `onward` (`agent/graph.py`), its name in `Tool` (`evaluation/scenarios.py`), and
+  a script that needs it in `eval/scenarios.jsonl` (a test counts 20, so one is replaced). A tool that changes something waits for a yes, like `open_claim`.
+- A table: `TABLES` in `agent/store.py`, then `make tables`. It creates what is missing and changes nothing.
+- Guardrails (M7): a package of their own under `src/konsultant_ai/`, below `evaluation` and above `answering` in the
+  layers contract; experiments that are not product code go under `experiments/`, outside the package.
 - A new dependency goes in the main group when the service always needs it, in `dev` otherwise (also
   `anthropic`, which only the drafting script imports). The models have their own groups: `embeddings`
   (sentence-transformers, torch) and `lemmas` (spaCy). `make dev` starts with both. CI has neither: a test that
   starts the app gives it `no_answerer` from `tests/fakes.py`.
 - An answering model: an `AnswerModel` in `answering/gateway.py`, its place in the order of `open_answerer`
   (`api/answers.py`), and a row in `CLAUDE` of `evaluation/compare_answers.py`.
-- A sentence that the customer reads and no model writes: `api/answers.py`, in Polish and in English.
+- A sentence that the customer reads and no model writes: `api/answers.py` or `api/conversations.py`, in Polish and in
+  English.

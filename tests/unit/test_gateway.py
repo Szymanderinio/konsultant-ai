@@ -11,6 +11,7 @@ import litellm
 import pytest
 from pydantic import SecretStr
 
+from konsultant_ai.agent.tools import described, open_calls, result
 from konsultant_ai.answering.gateway import (
     BIELIK,
     HAIKU,
@@ -18,7 +19,7 @@ from konsultant_ai.answering.gateway import (
     AnswerModel,
     Call,
     GatewayModel,
-    reply_pieces,
+    Step,
 )
 from konsultant_ai.answering.prompt import Message
 
@@ -112,8 +113,64 @@ async def test_claude_gets_the_shape_and_the_key_and_the_call_has_its_price(
     assert call.usd == pytest.approx(usd)
 
 
+def claude_thinks_between_its_words() -> list[bytes]:
+    empty: list[dict[str, object]] = [
+        {"type": "thinking", "thinking": "", "signature": ""},
+        {"type": "text", "text": ""},
+        {"type": "thinking", "thinking": "", "signature": ""},
+        {"type": "tool_use", "id": "t1", "name": "check_policy", "input": {}},
+    ]
+    filled: list[list[dict[str, object]]] = [
+        [
+            {"type": "thinking_delta", "thinking": "A"},
+            {"type": "signature_delta", "signature": "signed A"},
+        ],
+        [{"type": "text_delta", "text": "Sprawdzam."}],
+        [
+            {"type": "thinking_delta", "thinking": "B"},
+            {"type": "signature_delta", "signature": "signed B"},
+        ],
+        [{"type": "input_json_delta", "partial_json": '{"policy_number": "PL-123456"}'}],
+    ]
+    lines = claude()[:1]
+    for index, (block, deltas) in enumerate(zip(empty, filled, strict=True)):
+        lines.append(event("content_block_start", index=index, content_block=block))
+        lines += [event("content_block_delta", index=index, delta=delta) for delta in deltas]
+        lines.append(event("content_block_stop", index=index))
+    return [*lines, *CLAUDE_ENDS[1:]]
+
+
+async def test_a_step_of_the_agent_goes_back_as_it_came() -> None:
+    """Claude refuses a history in which its thinking has moved, and LiteLLM 1.114.2 moved it."""
+    provider, step = Provider(claude_thinks_between_its_words()), Step()
+    tools = described()
+    async with running(provider, SONNET) as local:
+        model = GatewayModel(local, SecretStr("a-key"))
+        assert [word async for word in model.step(SENT, tools, step)] == ["Sprawdzam."]
+        [call] = open_calls([step.message])
+        after = [*SENT, step.message, result(call, "ok")]
+        _ = [word async for word in model.step(after, tools, Step())]
+
+    assert (call.name, call.arguments) == ("check_policy", '{"policy_number": "PL-123456"}')
+    assert step.usd == pytest.approx(0.003)
+    history = cast(list[dict[str, list[dict[str, object]]]], provider.body["messages"])
+    back = history[1]["content"]
+    assert [block["type"] for block in back] == ["thinking", "text", "thinking", "tool_use"]
+    assert [block.get("signature") for block in back] == ["signed A", None, "signed B", None]
+
+
+async def test_a_step_is_asked_for_with_the_effort_and_the_limit_of_the_model() -> None:
+    provider = Provider(claude_thinks_between_its_words())
+    async with running(provider, replace(SONNET, effort="low", max_tokens=1234)) as local:
+        model = GatewayModel(local, SecretStr("a-key"))
+        _ = [word async for word in model.step(SENT, described(), Step())]
+    assert provider.body["max_tokens"] == 1234
+    assert provider.body["output_config"] == {"effort": "low"}
+
+
+@pytest.mark.parametrize("step", [False, True])
 async def test_a_reply_that_is_no_longer_wanted_closes_the_connection(
-    monkeypatch: pytest.MonkeyPatch,
+    step: bool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     held: list[object] = []  # a stream that nobody holds is closed by Python, by chance in time
     ask = litellm.acompletion
@@ -125,7 +182,9 @@ async def test_a_reply_that_is_no_longer_wanted_closes_the_connection(
     monkeypatch.setattr(litellm, "acompletion", acompletion)
     provider = Provider(claude(*WORDS), hangs=True)
     async with running(provider, SONNET) as local:
-        async with aclosing(reply_pieces(local, SENT, SecretStr("a-key"), Call())) as pieces:
+        model = GatewayModel(local, SecretStr("a-key"))
+        words = model.step(SENT, described(), Step()) if step else model.reply(SENT, Call())
+        async with aclosing(words) as pieces:
             assert await anext(pieces) == WORDS[0]
         _ = await asyncio.wait_for(provider.left.wait(), 2)
 

@@ -10,7 +10,7 @@ passes; the row then names the commit.
 | M2 Chunking and embeddings | done | `make ci`, `pytest -m corpus` and `make compare` green, 2026-12-26, pull request 1; table in the README; decisions 0009–0011 accepted; audit in [`audits/2026-12-26.md`](audits/2026-12-26.md) |
 | M3 Hybrid search and reranking | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare` and `make compare-search` green, 2026-12-28, pull request 3; tables in the README; the search for M4 chosen (decision 0017); decisions 0012–0015 and 0017 accepted; audit in [`audits/2026-12-28-2.md`](audits/2026-12-28-2.md) |
 | M4 Answering service | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-search` and `make compare-answers` green, 2026-12-28, pull request 5; table in the README; `experiments/disputed_terms.py`; decisions 0018 and 0019 accepted; audit in [`audits/2026-12-28-3.md`](audits/2026-12-28-3.md) |
-| M5 Agent | not started | |
+| M5 Agent | done | `make ci`, `make test-integration`, `make test-corpus` and `make compare-agent` green, 2026-12-29, pull request 6; table in the README; `experiments/agent_history.py` and `two_yeses.py`; decision 0020 accepted; audit in [`audits/2026-12-29.md`](audits/2026-12-29.md) |
 | M6 Evaluation | not started | |
 | M7 Guardrails | not started | |
 | M8 Experiments | not started | |
@@ -28,7 +28,11 @@ passes; the row then names the commit.
   the 14 the chunk is not in the first 20 (README, decision 0017).
 - The answers are not always short, as the spec wants: `make compare-answers` counts those with a sentence over 30
   words. A change of the prompt is measured first, with a rule for the count and for the good replies.
-- M5 has no commands and no pass marks in its criteria yet; they are written before it is built. `POST /answers` has
-  no conversation, so nothing handles a "yes" to the offer of a consultant before M5.
 - The owner has read 10 of the 137 questions with their quotes (2026-12-28, `eval/README.md`), the sample agreed
   before publication; no person has read the others. M6 needs 30 human labels in any case.
+- "Ile mam dni na zgłoszenie stłuczki z AC?" gets "I can't find it" with the right passage among the five (s13, 4 of 4
+  runs). Questions of this kind belong to the larger golden set of M6; the prompt is not changed for one of the 20.
+- M6 cannot be started from the spec alone (audit of 2026-12-29). Open: the model of the judge (another family than
+  Claude, and the project has a key only for Claude); what the 30 labels are about (answers or hand-offs), who gives them
+  and which agreement passes; whether 4 conversations of 20 that end with a consultant are enough; what the CI gate runs
+  without models, index and key.

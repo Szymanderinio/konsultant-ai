@@ -3,7 +3,8 @@
 - a relative link in a Markdown file points at a path git does not know (a file that exists only
   because it is ignored, like `.env`, would be missing in CI's fresh checkout);
 - CLAUDE.md grows past its line budget (it loads into every agent session);
-- a decision record in docs/decisions/ is misnamed, misses a required section or the index;
+- a decision record in docs/decisions/ is misnamed, misses a required section or the index, or has a
+  table of evidence that nobody can repeat;
 - a test count in the README table differs from what pytest collects in that folder;
 - a milestone is `done` in docs/status.md without a link to its audit, or the Status block at the
   top of the README does not name the last one done;
@@ -17,11 +18,14 @@ import os
 import re
 import subprocess
 import sys
+from itertools import pairwise
 from pathlib import Path
 
 CLAUDE_MD_MAX_LINES = 100
 ADR_FILE = re.compile(r"^\d{4}-[a-z0-9-]+\.md$")
 ADR_SECTIONS = ("## Status", "## Context", "## Decision", "## Alternatives", "## Consequences")
+TABLE = re.compile(r"(?:^\|.*\n?)+", re.MULTILINE)
+COMMAND = re.compile(r"`make [a-z-]+|`experiments/\w+\.py")
 LINK = re.compile(r"\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 FENCE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
 
@@ -89,7 +93,22 @@ def decision_records(repo: Path) -> list[str]:
         ]
         if f"({adr.name})" not in index:
             found.append(f"{adr.name}: not listed in docs/decisions/README.md")
+        found += [
+            f"{adr.name}: table {n} of the evidence names no `make` target or `experiments/` script"
+            for n in tables_without_a_command(text)
+        ]
     return found
+
+
+def tables_without_a_command(text: str) -> list[int]:
+    """Counted from 1. The command is in the text before the table or in the paragraph after it."""
+    evidence = re.search(r"^## Evidence\s*$(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    around = TABLE.split(evidence.group(1)) if evidence else [""]
+    return [
+        n
+        for n, (before, after) in enumerate(pairwise(around), start=1)
+        if not COMMAND.search(before) and not COMMAND.search(after.strip().split("\n\n")[0])
+    ]
 
 
 # README table rows `| <net> | ... | <count> |` and the test folder each one counts.

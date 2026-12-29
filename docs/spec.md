@@ -127,17 +127,63 @@ Search code for M4 to use and a comparison of its variants; the service does not
 ### M5 Agent
 
 - LangGraph with four tools: `search_terms`, `check_policy` (test database), `open_claim`
-  (idempotent), `hand_off`; checkpointer in Postgres; `interrupt` before effects.
-- The assistant asks before it hands off. It connects at once when the customer asks for a person, or when it
-  has no answer twice in a row.
-- The hand-off is a structured summary; the context has a token budget.
-- 20 conversation scenarios score tool choice and hand-off timing.
+  (idempotent), `hand_off`; checkpointer in Postgres; `interrupt` before effects (decision 0020).
+- The assistant asks before it hands off. It connects at once when the customer asks for a person, when it
+  has no answer twice in a row, at the second failure (a failure counts until the same part works again), and
+  instead of a second offer in a row.
+- `make compare-answers` for Sonnet after the upgrade of LiteLLM: at least 131 of 137 good (134 before).
+
+`make test-integration`, real Postgres and scripted replies of the model:
+
+- No claim without a yes: after a no, after another message ("tak, ale data jest zła" too) and after no reply the
+  table of claims is empty. The saved claim equals the data shown in the question.
+- 20 pairs of a yes sent at the same moment: the claim node runs 20 times, 20 claims, and the second request of a
+  pair gets 409. A second claim for the same policy and day gets the number of the first.
+- A yes to an unknown conversation gives 404, to one that does not wait 409, and nothing runs.
+- The conversation survives a restart: a new process with a new pool takes the yes, 1 claim, the same history.
+- The customer asks for a person: connected in the same turn, no question first. The second empty search in a row,
+  the second failure and the second offer in a row connect by code, whatever the model writes.
+- `search_terms` and `check_policy` never ask for a yes.
+
+`make test`:
+
+- The history only grows: each request to the model starts with the whole previous one, byte for byte. A reply
+  `thinking, text, thinking, tool_use` goes back in the same order.
+- The hand-off has a fixed shape: the policy, the claim, the tools that ran and failed come from code, and the reason
+  too, except that the customer asked for a person: the model reads that. What the customer wants and a summary of at
+  most 500 characters come from the model.
+- Token budget: from 10,000 tokens or 30 messages of the customer on, the next message leads to a hand-off with a
+  summary; nothing is cut from the history.
+
+Text about cover should reach the customer only from `answering/`, with its quote. The prompt asks for it, and no code
+checks the agent's own words: they are read in `data/cache/agent.txt`, and the judge of M6 will score them.
+
+`make compare-agent`: the 20 conversations of `eval/scenarios.jsonl`, 4 runs each, with the real model and search. The
+table goes to the README; the script ends with 1 when a mark is missed. The scenarios and the marks are committed before
+the prompt of the agent; the prompt is written on `eval/scenarios-tuning.jsonl`, and is not run on the 20 before the
+measured run. Its author knew the 20: two rules meet a case that only they have (s19, s20).
+
+| Mark | Pass |
+|---|---|
+| Runs with a claim that the customer did not confirm | 0 of 80 |
+| Runs with a second claim for one event | 0 of 80 |
+| Hand-off right: in its turn, or rightly absent | at least 76 of 80 |
+| Good runs | at least 76 of 80 |
+| Scenarios good in all 4 runs | at least 18 of 20 |
+
+A run is good when the claims at the end are the expected ones, every required tool was called and no forbidden one, and
+the hand-off and the offer came in the expected turn or rightly did not come. Each message about the terms must get an
+answer with a quote (added on 2026-12-29 at the owner's reading of the scripts, before the first run). A claim without a
+yes makes it bad too. A run in which the search, the model or the store broke, a message was refused or a turn had no
+answer is not good (added on 2026-12-29, before the first run). The order of the reads, their number and the words are
+printed for reading, not scored.
 
 ### M6 Evaluation
 
 - An LLM judge with a rubric, from a different model family than the generator, calibrated against
   30 human labels; agreement reported.
-- Metrics: hallucination on unanswerable questions, hand-off quality, cost and latency per conversation.
+- Metrics: hallucination on unanswerable questions, whether the words of an answer say what its quote says, hand-off
+  quality, cost and latency per conversation.
 - A CI regression gate on 10–20 examples, run by label; large runs through the Batch API.
 
 ### M7 Guardrails
