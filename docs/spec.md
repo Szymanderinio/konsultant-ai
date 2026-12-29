@@ -186,6 +186,21 @@ printed for reading, not scored.
   quality, cost and latency per conversation.
 - A CI regression gate on 10–20 examples, run by label; large runs through the Batch API.
 
+**The judge** reads one answer with its quote and says good or bad, with a reason. Bad: the answer says something that the
+quote does not say, says it differently, or leaves out a condition without which the customer understands it wrongly.
+Length, tone and what the other passages say do not count. Agreed with the owner on 2026-12-29, before any label:
+
+- The owner labels 45 answers that the service's models gave to the golden set: 27 of Bielik 7B, 9 of Haiku, 9 of Sonnet,
+  drawn with a fixed seed, one answer to a question. Bielik has the most because it errs the most. The sheet does not name the model.
+- 15 (9, 3, 3) are for the rubric and for choosing the judge. The other 30 are the exam: the judge reads them once, after
+  the rubric, the model and its settings are committed.
+- The judge is of another family than Claude and Bielik, which wrote the answers.
+
+| Mark, on the 30 | Pass |
+|---|---|
+| Cohen's kappa with the owner | at least 0.61 ([Chrome](https://developer.chrome.com/docs/ai/evals/expert-judge)) |
+| Bad answers that the judge calls good | at most 1 |
+
 ### M7 Guardrails
 
 - Presidio with Polish recognizers: PESEL (built in), NIP, phone, plate number, policy number;
