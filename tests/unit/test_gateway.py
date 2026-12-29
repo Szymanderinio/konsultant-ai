@@ -11,6 +11,7 @@ import litellm
 import pytest
 from pydantic import SecretStr
 
+from konsultant_ai.agent.tools import described, open_calls, result
 from konsultant_ai.answering.gateway import (
     BIELIK,
     HAIKU,
@@ -18,6 +19,7 @@ from konsultant_ai.answering.gateway import (
     AnswerModel,
     Call,
     GatewayModel,
+    Step,
     reply_pieces,
 )
 from konsultant_ai.answering.prompt import Message
@@ -110,6 +112,52 @@ async def test_claude_gets_the_shape_and_the_key_and_the_call_has_its_price(
     assert shape.index('"sentences"') < shape.index('"answer"')
     assert (call.stop, call.tokens_in, call.tokens_out) == ("stop", 1000, 100)
     assert call.usd == pytest.approx(usd)
+
+
+def claude_thinks_between_its_words() -> list[bytes]:
+    empty: list[dict[str, object]] = [
+        {"type": "thinking", "thinking": "", "signature": ""},
+        {"type": "text", "text": ""},
+        {"type": "thinking", "thinking": "", "signature": ""},
+        {"type": "tool_use", "id": "t1", "name": "check_policy", "input": {}},
+    ]
+    filled: list[list[dict[str, object]]] = [
+        [
+            {"type": "thinking_delta", "thinking": "A"},
+            {"type": "signature_delta", "signature": "signed A"},
+        ],
+        [{"type": "text_delta", "text": "Sprawdzam."}],
+        [
+            {"type": "thinking_delta", "thinking": "B"},
+            {"type": "signature_delta", "signature": "signed B"},
+        ],
+        [{"type": "input_json_delta", "partial_json": '{"policy_number": "PL-123456"}'}],
+    ]
+    lines = claude()[:1]
+    for index, (block, deltas) in enumerate(zip(empty, filled, strict=True)):
+        lines.append(event("content_block_start", index=index, content_block=block))
+        lines += [event("content_block_delta", index=index, delta=delta) for delta in deltas]
+        lines.append(event("content_block_stop", index=index))
+    return [*lines, *CLAUDE_ENDS[1:]]
+
+
+async def test_a_step_of_the_agent_goes_back_as_it_came() -> None:
+    """Claude refuses a history in which its thinking has moved, and LiteLLM 1.114.2 moved it."""
+    provider, step = Provider(claude_thinks_between_its_words()), Step()
+    tools = described()
+    async with running(provider, SONNET) as local:
+        model = GatewayModel(local, SecretStr("a-key"))
+        assert [word async for word in model.step(SENT, tools, step)] == ["Sprawdzam."]
+        [call] = open_calls([step.message])
+        after = [*SENT, step.message, result(call, "ok")]
+        _ = [word async for word in model.step(after, tools, Step())]
+
+    assert (call.name, call.arguments) == ("check_policy", '{"policy_number": "PL-123456"}')
+    assert step.usd == pytest.approx(0.003)
+    history = cast(list[dict[str, list[dict[str, object]]]], provider.body["messages"])
+    back = history[1]["content"]
+    assert [block["type"] for block in back] == ["thinking", "text", "thinking", "tool_use"]
+    assert [block.get("signature") for block in back] == ["signed A", None, "signed B", None]
 
 
 async def test_a_reply_that_is_no_longer_wanted_closes_the_connection(

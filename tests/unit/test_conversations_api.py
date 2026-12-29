@@ -1,0 +1,179 @@
+"""`/conversations`: what a chat window gets over SSE. What the agent does is in `test_agent.py`."""
+
+import json
+import uuid
+from collections.abc import Sequence
+
+import httpx
+import pytest
+from langgraph.checkpoint.memory import InMemorySaver
+
+from konsultant_ai.agent.agent import Agent
+from konsultant_ai.agent.graph import build
+from konsultant_ai.agent.steps import Steps
+from konsultant_ai.agent.tools import Sent
+from konsultant_ai.answering.answer import Answerer, Event, Failed, Text
+from konsultant_ai.api.answers import get_answerer
+from konsultant_ai.api.app import create_app
+from konsultant_ai.api.conversations import Started, get_agent
+from konsultant_ai.config import Settings
+from konsultant_ai.corpus.sources import Source
+from tests.fakes import (
+    ANSWER,
+    CLAIM,
+    NO_TRACES,
+    NOTHING_FOUND,
+    POLICY,
+    QUOTE,
+    TODAY,
+    Answered,
+    Memory,
+    NoSearch,
+    Scripted,
+    calls,
+    hands_off,
+    says,
+    searches,
+)
+
+SOURCE = Source(
+    id=QUOTE.document,
+    scope="ac",
+    publisher="PZU",
+    title="Warunki PZU",
+    url="https://example.com",
+    sha256="0" * 64,
+    pages=9,
+)
+CONSULTANT = "Czy połączyć Cię z konsultantem?"
+
+
+class Chat:
+    """The API with a scripted model and with memory in the place of Postgres."""
+
+    def __init__(self, replies: Sequence[Sent], events: Sequence[list[Event]] = ()) -> None:
+        self.records: Memory = Memory()
+        steps = Steps(Scripted(list(replies)), Answered(list(events)), self.records)
+        graph = build(steps, InMemorySaver())
+        agent = Agent(graph, self.records, NO_TRACES, {"PZU"}, lambda: TODAY)
+        app = create_app(Settings())
+        app.dependency_overrides[get_agent] = lambda: agent
+        app.dependency_overrides[get_answerer] = lambda: Answerer(
+            NoSearch(), [], [SOURCE], NO_TRACES
+        )
+        self.client: httpx.AsyncClient = httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        )
+        self.url: str = ""
+
+    async def start(self, **body: str) -> None:
+        response = await self.client.post("/conversations", json={"insurer": "PZU", **body})
+        assert response.status_code == 201
+        started = Started.model_validate_json(response.text)
+        self.url = f"/conversations/{started.id}/messages"
+
+    async def send(self, **body: str | bool) -> list[tuple[str, dict[str, object]]]:
+        if not self.url:
+            await self.start()
+        response = await self.client.post(self.url, json=body)
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        lines = [line.partition(": ") for line in response.text.splitlines() if line]
+        names = [value for name, _, value in lines if name == "event"]
+        data = [json.loads(value) for name, _, value in lines if name == "data"]
+        return list(zip(names, data, strict=True))
+
+
+async def test_an_answer_from_the_terms_is_announced_and_has_its_quote() -> None:
+    [checking, *text, (name, data)] = await Chat([searches()], [ANSWER]).send(text="Ile mam dni?")
+    assert checking == ("checking", {"text": "Sprawdzam w warunkach Twojego ubezpieczenia."})
+    assert text == [("text", {"text": "Masz "}), ("text", {"text": "7 dni."})]
+    under = {"title": "Warunki PZU", "variant": "", "page": 3, "quote": QUOTE.text}
+    assert (name, data) == ("done", {"citations": [under]})
+
+
+async def test_a_claim_is_shown_with_its_data_and_then_gets_its_number() -> None:
+    chat = Chat([calls(("open_claim", CLAIM)), calls(("open_claim", CLAIM))])
+    question = {"text": "Sprawdź dane. Czy zgłosić tę szkodę?", **CLAIM}
+    assert await chat.send(text="Zgłoś szkodę") == [("confirm", question)]
+    sentence = "Szkoda jest zgłoszona. Jej numer to SZK-000001."
+    assert await chat.send(confirm=True) == [("opened", {"text": sentence, "number": "SZK-000001"})]
+    await chat.send(text="Zgłoś jeszcze raz")
+    [(name, data)] = await chat.send(text="tak")
+    assert name == "opened"
+    assert data["text"] == "Szkoda z tego dnia jest już zgłoszona. Jej numer to SZK-000001."
+
+
+async def test_the_reason_of_an_offer_and_of_a_hand_off_is_said_first() -> None:
+    chat = Chat([searches(), searches(), hands_off("upset")], [NOTHING_FOUND] * 2)
+    [_, (offer, why)] = await chat.send(text="A?")
+    [_, (handed_off, now)] = await chat.send(text="B?")
+    assert offer == "offer"
+    assert str(why["text"]).endswith(CONSULTANT)
+    assert str(why["text"]) != CONSULTANT
+    assert handed_off == "handed_off"
+    assert now["text"] == str(why["text"]).replace(CONSULTANT, "Łączę Cię z konsultantem.")
+
+
+async def test_words_that_broke_off_are_taken_back() -> None:
+    [_, _, (name, data)] = await Chat(
+        [searches()], [[Text("Masz "), Failed(after_words=True)]]
+    ).send(text="A?")
+    assert name == "offer"
+    assert "nie kieruj się tym, co widać wyżej" in str(data)
+
+
+async def test_the_fixed_sentences_follow_the_language_of_the_window() -> None:
+    chat = Chat([says("Of course."), hands_off("customer_asked")])
+    await chat.start(language="en")
+    assert await chat.send(text="Can you help?") == [("said", {"text": "Of course."})]
+    connecting = {"text": "I'm connecting you with a consultant."}
+    assert await chat.send(text="A person, please") == [("handed_off", connecting)]
+
+
+async def test_a_message_that_cannot_be_answered_is_refused_before_the_stream() -> None:
+    chat = Chat([hands_off("customer_asked")])
+    unknown = await chat.client.post(f"/conversations/{uuid.uuid4()}/messages", json={"text": "?"})
+    assert unknown.status_code == 404
+    await chat.start()
+    assert (await chat.client.post(chat.url, json={"confirm": True})).status_code == 409
+    await chat.send(text="Daj człowieka")
+    assert (await chat.client.post(chat.url, json={"text": "Halo?"})).status_code == 409
+
+
+async def test_the_second_message_at_the_same_moment_is_refused() -> None:
+    chat = Chat([])
+    await chat.start()
+    chat.records.busy.update(chat.records.conversations)
+    assert (await chat.client.post(chat.url, json={"text": "Halo"})).status_code == 409
+
+
+@pytest.mark.parametrize(
+    "body", [{}, {"text": ""}, {"text": "a" * 1001}, {"text": "tak", "confirm": True}]
+)
+async def test_a_message_is_a_text_or_a_button(body: dict[str, str | bool]) -> None:
+    chat = Chat([])
+    await chat.start()
+    assert (await chat.client.post(chat.url, json=body)).status_code == 422
+
+
+async def test_a_conversation_needs_an_insurer_that_the_assistant_knows() -> None:
+    response = await Chat([]).client.post("/conversations", json={"insurer": "Warta"})
+    assert response.status_code == 422
+    assert "PZU" in response.text
+
+
+async def test_a_policy_system_that_is_down_does_not_open_a_claim() -> None:
+    chat = Chat([calls(("open_claim", CLAIM)), says("Spróbować jeszcze raz?")])
+    chat.records.broken = {"policy"}
+    assert await chat.send(text=f"Zgłoś szkodę, {POLICY.number}") == [
+        ("said", {"text": "Spróbować jeszcze raz?"})
+    ]
+
+
+async def test_when_the_store_breaks_in_the_middle_the_customer_is_told() -> None:
+    chat = Chat([hands_off("customer_asked")])
+    chat.records.broken = {"hand_off"}
+    [(name, data)] = await chat.send(text="Daj człowieka")
+    assert name == "offer"
+    assert CONSULTANT in str(data)

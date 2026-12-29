@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model index compare compare-search compare-answers ci
+.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model index tables compare compare-search compare-answers ci
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -49,6 +49,9 @@ lemma-model:  ## download the Polish spaCy model (GPL-3.0, hash-checked) to data
 
 index: up lemma-model  ## build the index the service searches (needs `make corpus`)
 	uv run --group embeddings --group lemmas python -m konsultant_ai.retrieval.terms
+
+tables: up  ## create the tables of the agent and load the invented policies
+	uv run python -m konsultant_ai.agent.store
 
 compare:  ## compare embedding models and chunkers (needs `make corpus`), write the README table
 	uv run --group embeddings python -m konsultant_ai.evaluation.compare

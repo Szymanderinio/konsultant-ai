@@ -121,12 +121,12 @@ class Answerer:
             (model, Breaker(trial_s=model.first_words_s)) for model in models
         ]
         self._sources: dict[str, Source] = {source.id: source for source in sources}
-        self._traces: Langfuse = traces
+        self.traces: Langfuse = traces
 
     async def answer(self, question: str, insurer: str) -> AsyncGenerator[Event]:
         documents = documents_for(insurer, list(self._sources.values()))
         asked = {"question": question, "insurer": insurer}
-        trace = self._traces.start_observation(name="answer", as_type="span", input=asked)
+        trace = self.traces.start_observation(name="answer", as_type="span", input=asked)
         words, ending = "", "the customer left"
         citations: list[Citation] = []
         try:

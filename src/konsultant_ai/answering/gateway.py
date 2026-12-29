@@ -1,8 +1,8 @@
 """The door to the answering models: one call through LiteLLM, whoever the provider is."""
 
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import aclosing
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, cast
 
 import litellm
@@ -93,9 +93,55 @@ async def reply_pieces(
                 call.stop = choice.finish_reason or call.stop
                 if choice.delta.content:
                     yield choice.delta.content
-            if isinstance(usage := cast(object, getattr(chunk, "usage", None)), litellm.Usage):
-                call.usd = cast(float | None, getattr(usage, "cost", None)) or call.usd
-                call.tokens_in, call.tokens_out = usage.prompt_tokens, usage.completion_tokens
+            _count(call, chunk)
+
+
+def _count(call: Call, chunk: object) -> None:
+    if isinstance(usage := cast(object, getattr(chunk, "usage", None)), litellm.Usage):
+        call.usd = cast(float | None, getattr(usage, "cost", None)) or call.usd
+        call.tokens_in, call.tokens_out = usage.prompt_tokens, usage.completion_tokens
+
+
+@dataclass(slots=True)
+class Step(Call):
+    """A reply of the agent's model; `message` goes back to it unchanged in every later request."""
+
+    message: dict[str, object] = field(default_factory=dict[str, object])
+
+
+async def step_words(
+    model: AnswerModel,
+    messages: Sequence[Mapping[str, object]],
+    tools: Sequence[Mapping[str, object]],
+    key: SecretStr | None,
+    step: Step,
+) -> AsyncGenerator[str]:
+    """What the model says while it chooses a tool. The whole reply is in `step` at the end."""
+    response = await litellm.acompletion(
+        model=model.name,
+        messages=[dict(message) for message in messages],
+        tools=[dict(tool) for tool in tools],
+        reasoning_effort=model.effort,
+        max_tokens=model.max_tokens,
+        api_base=model.api_base,
+        api_key=key.get_secret_value() if key else None,
+        stream=True,
+        stream_options={"include_usage": True},
+    )
+    chunks: list[object] = []
+    async with aclosing(cast(litellm.CustomStreamWrapper, response)) as stream:
+        async for chunk in stream:
+            chunks.append(chunk)
+            _count(step, chunk)
+            for choice in chunk.choices:
+                step.stop = choice.finish_reason or step.stop
+                if choice.delta.content:
+                    yield choice.delta.content
+    whole = cast(
+        litellm.ModelResponse,
+        litellm.stream_chunk_builder(chunks),  # pyright: ignore[reportUnknownMemberType]
+    )
+    step.message = whole.choices[0].message.model_dump(exclude_none=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,3 +161,11 @@ class GatewayModel:
 
     def reply(self, messages: Sequence[Message], call: Call) -> AsyncGenerator[str]:
         return reply_pieces(self.model, messages, self.key, call)
+
+    def step(
+        self,
+        messages: Sequence[Mapping[str, object]],
+        tools: Sequence[Mapping[str, object]],
+        step: Step,
+    ) -> AsyncGenerator[str]:
+        return step_words(self.model, messages, tools, self.key, step)
