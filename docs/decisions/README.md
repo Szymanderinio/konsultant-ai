@@ -27,3 +27,4 @@ commits a record names are in its pull request on GitHub (`gh pr view <number> -
 | [0017 Which search the service uses](0017-search-for-the-service.md) | Accepted |
 | [0018 The models run in one thread, and a new index replaces the old one behind an alias](0018-search-in-the-service.md) | Accepted |
 | [0019 The model names its sentences first, and the answer streams once they are known](0019-answering.md) | Accepted |
+| [0020 The model chooses the step, code guards the claim and the hand-off](0020-agent.md) | Accepted |

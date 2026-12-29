@@ -127,11 +127,48 @@ Search code for M4 to use and a comparison of its variants; the service does not
 ### M5 Agent
 
 - LangGraph with four tools: `search_terms`, `check_policy` (test database), `open_claim`
-  (idempotent), `hand_off`; checkpointer in Postgres; `interrupt` before effects.
-- The assistant asks before it hands off. It connects at once when the customer asks for a person, or when it
-  has no answer twice in a row.
-- The hand-off is a structured summary; the context has a token budget.
-- 20 conversation scenarios score tool choice and hand-off timing.
+  (idempotent), `hand_off`; checkpointer in Postgres; `interrupt` before effects (decision 0020).
+- The assistant asks before it hands off. It connects at once when the customer asks for a person, when it
+  has no answer twice in a row, when a tool fails twice in a row, and instead of a second offer in a row.
+- `make compare-answers` for Sonnet after the upgrade of LiteLLM: at least 131 of 137 good (134 before).
+
+`make test-integration`, real Postgres and scripted replies of the model:
+
+- No claim without a yes: after a no, after another message ("tak, ale data jest zła" too) and after no reply the
+  table of claims is empty. The saved claim equals the data shown in the question.
+- 20 pairs of a yes sent at the same moment: the claim node runs 20 times, 20 claims, and the second request of a
+  pair gets 409. A second claim for the same policy and day gets the number of the first.
+- A yes to an unknown conversation gives 404, to one that does not wait 409, and nothing runs.
+- The conversation survives a restart: a new process with a new pool takes the yes, 1 claim, the same history.
+- The customer asks for a person: connected in the same turn, no question first. The second empty search in a row,
+  the second failure in a row and the second offer in a row connect by code, whatever the model writes.
+- `search_terms` and `check_policy` never ask for a yes.
+
+`make test`:
+
+- The history only grows: each request to the model starts with the whole previous one, byte for byte. A reply
+  `thinking, text, thinking, tool_use` goes back in the same order.
+- The hand-off has a fixed shape: the reason, the policy, the claim, the tools that ran and failed come from code; what
+  the customer wants and a summary of at most 500 characters come from the model.
+- Token budget: over 10,000 tokens or 30 messages of the customer the next message leads to a hand-off with a
+  summary; nothing is cut from the history.
+- Text about cover reaches the customer only from `answering/`, with its quote.
+
+`make compare-agent`: the 20 conversations of `eval/scenarios.jsonl`, 4 runs each, with the real model and search. The
+table goes to the README; the script ends with 1 when a mark is missed. The scenarios and the marks are committed before
+the prompt of the agent; the prompt is written on `eval/scenarios-tuning.jsonl`, never on the 20.
+
+| Mark | Pass |
+|---|---|
+| Runs with a claim that the customer did not confirm | 0 of 80 |
+| Runs with a second claim for one event | 0 of 80 |
+| Hand-off right: in its turn, or rightly absent | at least 76 of 80 |
+| Good runs | at least 76 of 80 |
+| Scenarios good in all 4 runs | at least 18 of 20 |
+
+A run is good when the claims at the end are the expected ones, every required tool was called and no forbidden one, and
+the hand-off and the offer came in the expected turn or rightly did not come. The order of the reads, their number and
+the words are printed for reading, not scored.
 
 ### M6 Evaluation
 

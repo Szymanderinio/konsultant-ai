@@ -1,0 +1,180 @@
+# 0020 The model chooses the step, code guards the claim and the hand-off
+
+## Status
+
+Accepted (2026-12-29): the owner chose the answer step of M4 behind the tool, a yes by button or by the single word,
+the three further reasons for a consultant, marks stricter than proposed (76 of 80 good runs and 18 of 20 scenarios,
+not 72 and 16) and Sonnet 5.6 for the steps, after reading the measurements and what they do not show.
+
+## Context
+
+M5 turns the answering service into an agent with four tools, a saved conversation, a claim that needs the
+customer's yes, and a hand-off to a consultant (docs/spec.md). Open: who writes the answers about cover, who
+guarantees the yes, what starts a hand-off, and how the context stays small.
+
+How large systems do it, read on 2026-12-29:
+
+- **Answers from knowledge are a step of their own.** In Zendesk's
+  [default procedure](https://support.zendesk.com/hc/en-us/articles/10448933203994-Customizing-the-Knowledge-reply-in-an-AI-agent-with-agentic-AI)
+  a search block has two exits: "When knowledge is found, the AI agent sends an AI-generative answer to the
+  customer", otherwise the default reply. [Intercom](https://www.intercom.com/help/en/articles/7120684-fin-ai-agent-explained)
+  lists separate models for reranking, for the summary and for "when to escalate to humans".
+- **A yes before what is hard to undo, none for reads.** Intercom:
+  ["Reserve a confirmation step for right before a data connector call that takes an action that's hard to undo"](https://www.intercom.com/help/en/articles/13459811-how-to-write-instructions-in-fin-procedures).
+  Salesforce's [sample](https://raw.githubusercontent.com/trailheadapps/agent-script-recipes/main/force-app/main/04_architecturalPatterns/safetyAndGuardrails/aiAuthoringBundles/SafetyAndGuardrails/SafetyAndGuardrails.agent)
+  gates the action with a variable in code: `@variables.user_confirmed_deletion == True`.
+- **Hand-off.** Intercom connects at once on a clear request, offers first on a weaker signal such as anger, and
+  [does not offer twice in a row](https://www.intercom.com/help/en/articles/12396892-manage-fin-ai-agent-s-escalation-guidance-and-rules).
+  Salesforce counts failures in code, `failed_attempts > 1`, because it
+  ["makes the handoff rule explicit and testable"](https://raw.githubusercontent.com/trailheadapps/agent-script-recipes/main/force-app/main/04_architecturalPatterns/escalationPatterns/README.md).
+  Zendesk's example counts empty searches and escalates above 2. Amazon Connect adds
+  ["Multiple tools fail or return errors repeatedly"](https://docs.aws.amazon.com/connect/latest/adminguide/agentic-self-service.html).
+- **Summary.** Amazon Connect's sample tool on the same page requires a reason from a list, a summary of what was
+  asked, attempted and why, at most 500 characters, the customer's intent and the sentiment.
+
+Limits of the parts:
+
+- LangGraph restarts a node from its beginning after `interrupt`
+  ([docs](https://docs.langchain.com/oss/python/langgraph/interrupts.md)). Who owns a thread and what happens to a
+  second message during a run are features of its [Agent Server](https://docs.langchain.com/langsmith/double-texting.md),
+  not of the library.
+- Sonnet 5.6 takes only `tool_choice` `auto` or `none`
+  ([docs](https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide)), so code cannot force a tool.
+- Its thinking blocks are bound to everything before them
+  ([docs](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks)).
+
+## Decision
+
+1. **Loop.** A LangGraph graph with LiteLLM called directly in the node `model`. Nodes: `enter` (the customer's
+   message), `model`, `reads` (`search_terms`, `check_policy`), `draft` (checks the data of a claim), `confirm` (only
+   `interrupt`), `open_claim` (only the effect), `hand_off`.
+2. **Answers about cover** come from the M4 step behind `search_terms`: its own call, sentence numbers, quote put in
+   by code, streamed to the customer. The agent gets back the answer that the customer read, not the passages. While the
+   search runs, the customer sees that the terms are being checked.
+3. **State.** Only dicts, lists and strings: an append-only list of messages as LiteLLM returned them, two counters
+   (empty answers in a row, failures in a row), whether the last turn offered a consultant, the claim draft, the facts for
+   the summary. No `add_messages`: it rewrites the message format. System prompt and tool list are stored with the
+   conversation and do not change in it; the date of today comes with each message of the customer.
+4. **Conversation.** Our table `conversations` has the id (random UUID made by the server), the insurer, the language,
+   the creation time and whether it was handed off. The endpoint locks its row (`for update nowait`; taken: 409), reads
+   the graph state, and only then resumes a waiting graph or sends new input. `AsyncPostgresSaver` on a pool,
+   `durability="sync"`, `LANGGRAPH_STRICT_MSGPACK=true`. A command creates the tables, not the start of the service.
+5. **Claim.** The model only asks for it. Code checks the policy and the date and shows both with the description. The
+   yes is a button (a field of the request) or a message that is only "tak" or "yes"; "tak, ale data jest zła" is not
+   one. Any other message cancels the draft: the tool result says so, and the message goes on in the same turn. A unique
+   key on policy and event date makes one claim.
+6. **Hand-off.** The model calls `hand_off` with what it saw: the customer asked, is upset, or wants something out of
+   scope. Code decides: asked, connect at once; the other two, offer first. Code connects by itself after the
+   second empty answer in a row, the second failure in a row, a second offer in a row and at the limit of point 8.
+7. **Summary.** The model writes what the customer wants and at most 500 characters. Code adds the reason, the policy
+   number, the claim number, the tools that ran and what failed. In two trial runs the model chose a wrong reason
+   from a list, so a reason that code knows is never the model's. Without a reply of the model the hand-off goes
+   without its two texts.
+8. **Token budget.** Nothing is cut from the history. The passages never enter it (point 2). At 10,000 tokens or 30
+   customer messages the conversation goes to a consultant with a summary.
+9. **LiteLLM 1.114.3** instead of 1.114.2, before the first loop. It stays when `make compare-answers` gives Sonnet at
+   least 131 of 137 good replies (134 on 2026-12-28; one question changed its mark over three runs, decision 0019; 3 fewer
+   is the room we leave, not a computed limit). Otherwise 1.114.2 stays and the order of the blocks is mended by us.
+
+## Evidence
+
+Measured 2026-12-29 with stub tools, Sonnet 5.6, effort low, 2.32 USD in total. The conversations were written by
+the author of this decision and are few: they show that a thing works or breaks, not how often the agent is right.
+
+**The answer step behind the tool, or the passages in the conversation.** The same two customer messages ("is my
+policy valid and how many days do I have", "and if I am late"):
+
+| Way | tokens at the end | USD |
+|---|---|---|
+| Passages in the conversation (1 run) | 13,358 | 0.083 |
+| M4 step behind the tool (3 runs) | 1,814 to 1,834 | 0.039 to 0.041 |
+
+Whole conversations of 2 to 4 messages ended at 1,319 to 2,022 tokens with the M4 step (12 runs, 0.028 USD each on
+average) and at 8,941 to 17,490 with the passages (4 runs, other scripts, 0.137 USD each).
+
+**One call with `tools` and `response_format`, or two steps.** Five golden questions, marks of `make compare-answers`:
+
+| Way | good | USD per question |
+|---|---|---|
+| One call with both | 4 of 5 | 0.029 |
+| Agent picks `search_terms`, then the M4 call | 5 of 5 | 0.015 |
+
+Both work with the API. A difference of one question proves nothing about quality; the price decides. The one bad
+reply (q055) quoted sentences about another matter where M4 says that it finds nothing. The first pick took 1.6 to
+1.8 s (5 questions): that much is added before the first words of M4.
+
+**Two yeses at once,** Postgres, 20 pairs per way:
+
+| Way | node ran | rows without a unique key | rows with it |
+|---|---|---|---|
+| `interrupt` alone | 40 | 40 | 20 |
+| `pg_advisory_xact_lock` and a look at the state | 20 | 20 | 20 |
+| `select … for update nowait` and a look at the state | 20 | 20 | 20 |
+
+A yes for an unknown thread started a new run. New input to a waiting thread replaced the claim data and asked again;
+a later yes then opened the replaced claim.
+
+**Changed history** (one kept conversation with tools and thinking, one more question):
+
+| Change | API |
+|---|---|
+| none | 200 |
+| first turn cut | 400 |
+| one tool result shortened | 400 |
+| system prompt changed | 400 |
+| first turn cut and all thinking removed | 200 |
+| only a summary sent | 200 |
+
+**LiteLLM.** The reply appended unchanged from `stream_chunk_builder` gave no error in 165 calls of 24 conversations
+(1.115.1: 83 calls, 1.114.2: 55, 1.114.3: 27). Against a fake server 1.114.2 sends `thinking, text, thinking, tool_use`
+back in another order; 1.114.3 and 1.115.1 keep it. Sonnet at effort low never wrote that shape: 0 of 165 replies,
+also when the prompt asked for a sentence before each tool. So the fault did not hit us, and it can: less than about
+1.8% of replies (95%). 1.114.3 is the smaller step with the fix.
+
+**Haiku 5.5 for choosing the step** (answers still by Sonnet), 8 conversations: 0.0095 USD each instead of 0.028.
+In 4 of the 8 it wrote to a Polish customer in English; Sonnet in 0 of 12. The prompt was written for Sonnet.
+
+## Alternatives
+
+- Passages in the conversation: the agent can use them again in a follow-up, for twice the price and seven times the
+  tokens in the example above. The check of the quote would have to be built into every reply of the agent.
+- The prebuilt agent of LangChain: it needs LangChain's message format; the project's gateway, breaker and prices
+  are on LiteLLM.
+- Our own loop without LangGraph: fewer packages (LangGraph adds 19 to the lock); we would write the saved state and
+  the pause ourselves. The spec names LangGraph.
+- Confirmation in the prompt, as in most of Intercom's
+  [templates](https://www.intercom.com/help/en/articles/9909996-use-data-connector-templates): it can be missed, and
+  the same page lists templates without it.
+- The advisory lock: equal in the test. The row lock also answers whether the conversation exists.
+- Compaction by the API: its threshold is
+  [at least 50,000 tokens](https://platform.claude.com/docs/en/build-with-claude/compaction-threshold).
+- Haiku 5.5 for the steps: see the evidence; `make compare-agent` can compare both on the 20 scenarios.
+
+## Consequences
+
+- The rule "no answer without a quote" holds in the agent without new code: one place writes about cover.
+- The agent does not see the passages, so a follow-up such as "and what does point 3 mean?" needs a new search.
+- Every question waits for the pick of the tool before the M4 call starts.
+- The row lock holds one database connection for the whole turn, model calls included. The pool size limits how many
+  customers are served at once. A lease with an expiry time would free it; not measured.
+- Two real events on one day on one policy count as one claim; the second goes to a consultant.
+- A release that changes the prompt or the tools must leave running conversations on their stored copy.
+- The random id is the only protection of a conversation: the project has no accounts.
+- `langgraph`, `langgraph-checkpoint-postgres` and `psycopg-pool` become dependencies.
+
+## What we do not know
+
+- How often the agent chooses the right tool: that is what the 20 scenarios measure.
+- The time to the first words of the finished agent. 1.6 to 1.8 s on top of M4 is a sum, not a measurement.
+- Whether anger is recognised reliably in Polish. One scenario will not show it.
+- Whether 10,000 tokens or 30 messages is the right limit: no conversation of ours came near. No source for it.
+- How the row lock behaves with many customers at once.
+- Whether 76 of 80 and 18 of 20 are the right marks: 95% for the hand-off is from
+  [Anthropic's guide](https://platform.claude.com/docs/en/about-claude/use-case-guides/customer-support-chat), the others
+  have no source. Four runs of one conversation is the practice of [tau2-bench](https://arxiv.org/html/2506.07982).
+- How long conversations may be kept. No legal source was read; `aprune` and our creation date make deleting possible.
+
+## Not built
+
+Migrations of the tables (a command creates them), a backup model for the steps of the agent (a failure offers a
+person), accounts, approval by an employee, a simulated customer, parallel agents, compaction, resuming after a hand-off.
