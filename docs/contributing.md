@@ -8,6 +8,7 @@ The same workflow for people and AI coding agents. The rules an agent loads ever
 ```sh
 make install   # uv sync and the git hooks (core.hooksPath = .githooks)
 make up        # Qdrant, Redis, Postgres from compose.yaml
+make tables    # the tables of the agent and its invented policies
 make ci        # must pass before every commit
 ```
 

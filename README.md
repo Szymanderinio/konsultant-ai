@@ -9,8 +9,8 @@ summary. Every claim about quality, cost and latency is a number from a script i
 > **Status:** M0–M4 are done. `POST /answers` finds the passages,
 > streams an answer in plain sentences with the quote, the document and the page under it, and says so when it finds
 > no answer. Of 137 test questions it answered 107 from the right sentence, said "I can't find it" to 26 and
-> answered 4 from a wrong place. The agent that checks a policy, opens a claim and hands the case over comes after
-> that (M5). The milestones, M0 to M10, are in
+> answered 4 from a wrong place. The agent that checks a policy, opens a claim after a yes and hands the case over is
+> being measured (M5). The milestones, M0 to M10, are in
 > [`docs/status.md`](docs/status.md).
 
 ## Results so far
@@ -89,6 +89,11 @@ because both are turned into the dictionary form. The passage stays first after 
 
 ## In it today
 
+- **An agent whose effects are decided by code.** The model picks one of four tools; code decides what happens. A claim
+  is opened only after a yes to the data that the customer sees, and once for a policy and a day. A consultant is
+  offered first, and connected at once when the customer asks, after a second failure, a second question without an
+  answer or a second offer in a row. A conversation is saved in Postgres after every step and goes on after a
+  restart ([decision 0020](docs/decisions/0020-agent.md)).
 - **Answers over SSE that stop when they should.** Every step has a deadline; a customer who leaves stops the model;
   a model that fails three times in a row is left alone for 30 seconds. A sentence marked by hand as contradicted
   elsewhere in the same terms is not quoted: the assistant offers a consultant. With Langfuse keys every question
@@ -124,12 +129,15 @@ flowchart LR
   Q[customer question] --> API[FastAPI app<br/>POST /answers] --> R[hybrid search<br/>+ reranker] --> IDX
   API --> L[LiteLLM<br/>Claude · Bielik] --> ANS[answer with a quote<br/>or an offer to connect a person]
   API --> T[Langfuse traces]
-  API -.-> G[guardrails<br/>PII · injection · safety] -.-> A[LangGraph agent<br/>policy · claim · hand-off]
+  Q --> TALK[FastAPI app<br/>POST /conversations] --> A[LangGraph agent<br/>policy · claim · hand-off]
+  A -->|a question about the terms| R
+  A -->|claims, hand-offs, saved steps| PG
+  TALK -.-> G[guardrails<br/>PII · injection · safety] -.-> A
   API --> H[readiness probes] --> QD[(Qdrant)]
   H --> RD[(Redis)]
   H --> PG[(Postgres)]
   classDef planned stroke-dasharray: 5 5
-  class G,A planned
+  class G planned
 ```
 
 | Part | Owns | State |
@@ -140,7 +148,7 @@ flowchart LR
 | `konsultant_ai.retrieval` | Chunkers, embedding models, vectors on disk, Polish word forms for BM25, the index in Qdrant with hybrid search, the reranker | built; `make index` builds the index of the service and replaces the old one without a gap |
 | `konsultant_ai.evaluation` | Test questions, ranking metrics, the comparison | built; LLM judge and CI regression gate in M6 |
 | `konsultant_ai.answering` | The prompt, the call through LiteLLM, quotes taken from the terms by the number of the sentence, known before the customer reads a word, the backup model, a trace of each answer in Langfuse | built |
-| Agent (M5) | LangGraph, hand-off | planned |
+| `konsultant_ai.agent` | The steps of a conversation in LangGraph, its four tools, the yes before a claim, the hand-off to a consultant, the tables in Postgres | built; measured in M5 |
 | Guardrails for customer messages (M7) | Presidio, injection and safety classifiers | planned |
 
 Layers are enforced with import-linter; [`docs/architecture.md`](docs/architecture.md) says where new
@@ -150,7 +158,7 @@ code goes.
 
 | Net | What it pins | Tests (2026-12-28) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps; what LiteLLM really sends to a provider; the rules of the agent whatever the model writes: the yes before a claim, when a consultant is offered and when connected, failures in a row, the token budget, a history that only grows; `/conversations` and its fixed sentences | 484 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps; what LiteLLM really sends to a provider; the rules of the agent whatever the model writes: the yes before a claim, when a consultant is offered and when connected, failures in a row, the token budget, a history that only grows; `/conversations` and its fixed sentences; the marks of `make compare-agent` | 502 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 296 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by two joined lists, in the same order every time, never outside the insurer's documents; the four searches that are compared; the search of the service, with its models off the event loop; a new index replaces the old one only when it is whole; the agent on real tables: no claim without a yes, two answers at the same moment, a restart between the question and the yes, more customers than connections | 33 |
 | Corpus | on the real documents, locally: every quote on its page and whole in a chunk that knows the page, every citation one piece of its document, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the sentences marked as contradicted, the real Polish model | 33 |
@@ -214,6 +222,18 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 | Do the words of the answer say what its quote says? | M6 | not measured yet |
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
+
+### Agent (M5)
+
+The agent talks through the 20 scripted conversations of [`eval/scenarios.jsonl`](eval/README.md), 4 times each, with
+the real model, search and Postgres. Scripts and marks were fixed before its prompt. A run is good when the claims at
+the end are the expected ones, the right tools ran, and a consultant came in the right turn or rightly did not.
+
+<!-- make compare-agent: start -->
+
+not measured yet
+
+<!-- make compare-agent: end -->
 
 ### Answers (M4)
 
@@ -324,8 +344,8 @@ counts that chunk as right for every row ([`eval/README.md`](eval/README.md)).
 
 Python 3.14 · FastAPI · Pydantic 2 · httpx · qdrant-client · redis-py · psycopg 3 · uv · ruff ·
 basedpyright · import-linter · pytest · scikit-learn (to check the metrics) — Docling · sentence-transformers ·
-tokenizers · spaCy · LiteLLM · Langfuse — Qdrant 1.20.2 · Redis 8.12.2 · Postgres 18.7 in Docker Compose · GitHub Actions.
-Planned: LangGraph, Presidio, vLLM.
+tokenizers · spaCy · LiteLLM · LangGraph · Langfuse — Qdrant 1.20.2 · Redis 8.12.2 · Postgres 18.7 in Docker Compose · GitHub Actions.
+Planned: Presidio, vLLM.
 
 ## Run it
 
@@ -336,10 +356,20 @@ make install          # Python env, dev tools, git hooks
 make up               # Qdrant, Redis, Postgres (healthy before it returns)
 make corpus           # download the six documents and convert them with Docling
 make index            # the index of the service; the first run downloads two models, about 6.4 GB
+make tables           # Postgres tables and 6 invented policies, for the conversations
 make dev              # the API on :8000; answers need ANTHROPIC_API_KEY in .env
 curl localhost:8000/health/ready
 curl -N localhost:8000/answers -H 'content-type: application/json' \
   -d '{"question": "Ile mam dni na zgłoszenie szkody?", "insurer": "PZU"}'
+```
+
+A conversation starts with an insurer and gets an id; each message is answered over SSE, and `{"confirm": true}` is the
+button under the data of a claim:
+
+```sh
+curl localhost:8000/conversations -H 'content-type: application/json' -d '{"insurer": "PZU"}'
+curl -N localhost:8000/conversations/<id>/messages -H 'content-type: application/json' \
+  -d '{"text": "Zgłoś szkodę: wczoraj ktoś porysował mi drzwi. Polisa PL-318542."}'
 ```
 
 The backup model is optional and runs in [Ollama](https://ollama.com):
@@ -353,6 +383,8 @@ make test-integration   # against the running services
 ```sh
 make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
 make compare-search     # score 4 searches, each without a reranker and with two (25 minutes on an M3 Pro)
+make compare-answers    # the answering models on 137 questions; about 2 USD
+make compare-agent      # the agent on 20 scripted conversations, 4 times each; about 2 USD
 make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
                         # Polish spaCy model, 27 MB, GPL-3.0 (see License)
 ```

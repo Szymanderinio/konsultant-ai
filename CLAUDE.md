@@ -38,9 +38,9 @@ Where things are, one place each:
    a threshold, a layout) gets a record in `docs/decisions/` from `0000-template.md`, status
    `Proposed` until the user accepts it. Code may build on a `Proposed` record; a record that must be
    accepted first says so in its Status.
-   A new dependency, dev ones too, is researched before it is proposed or installed: GitHub stars,
-   monthly PyPI downloads, last release, license, wheels for our Python and what it pulls into CI,
-   next to at least two alternatives. The user sees these numbers before saying yes. Not widely used: not added.
+   A new dependency, dev ones too, is researched before it is proposed or installed: GitHub stars, monthly PyPI
+   downloads, last release, license, wheels for our Python, what it pulls into CI, and two alternatives. The user
+   sees these numbers before saying yes. Not widely used: not added.
 9. **Commits:** one finished step each, `make ci` green, explicit paths (`git add <path>`), English
    conventional subject, no AI attribution. One branch per milestone (`feat/m3-hybrid-reranking`), merged through a
    pull request: CI green, the owner's yes, squash, branch deleted. Git hooks check the message and
@@ -61,14 +61,15 @@ src/konsultant_ai/
   corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`), text and tables
   retrieval/  chunkers, embedding models, vectors (M2); words for BM25, hybrid search, reranker (M3); `terms.py`, the search of the service (M4)
   answering/  numbered sentences, the prompt, the call through LiteLLM, the check of the streamed reply, the breaker (M4)
-  evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the judge (M6)
+  agent/      a conversation in LangGraph: steps, four tools, the yes before a claim, tables in Postgres (M5)
+  evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the agent on scripts (M5); the judge (M6)
   config.py   Settings from the environment and `.env` (read when present in the working dir)
 tests/
   unit/         fast, no services
   integration/  against compose.yaml (`-m integration`)
   repo_tools/   the guardrails in tools/
   corpus/       quotes, chunks and tables of the converted documents (`make test-corpus`)
-eval/         golden.jsonl (137 questions) and how it was made
+eval/         golden.jsonl (137 questions), scenarios.jsonl (20 conversations) and how they were made
 data/         sources.toml (URLs and SHA-256, committed); raw/, converted/, cache/, models/ are git-ignored
 tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, readme_media.py
 docs/         spec, status, architecture, decisions/, testing, contributing, lessons, audits/
@@ -80,7 +81,7 @@ Imports go down only; import-linter checks the layers (`docs/architecture.md`).
 
 - `make install` (uv sync + git hooks) · `make up` / `make down` (Qdrant, Redis, Postgres)
 - `make ci`: lint (ruff, format, basedpyright, import-linter), docs check, audit clock, tests
-- `make corpus` · `make lemma-model` · `make index` (what the service searches) · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers) · `make compare-answers` (answering models; costs about 2 USD)
+- `make corpus` · `make lemma-model` · `make index` (what the service searches) · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers) · `make compare-answers` (answering models; costs about 2 USD) · `make tables` (Postgres, for the agent) · `make compare-agent` (the 20 conversations; about 2 USD)
 - `make test` (no services) · `make test-integration` (starts the services) · `make dev` (API :8000)
 
 ## Skills
@@ -92,8 +93,7 @@ Imports go down only; import-linter checks the layers (`docs/architecture.md`).
 ## Traps
 
 - The Bash hook, the deny rules and this file load only in a session started in this folder.
-- Host ports are not the defaults, other projects have those: Postgres 55433, Redis 56379, Qdrant 56333.
-- The Qdrant image has no curl: its healthcheck speaks HTTP over bash `/dev/tcp`.
+- Host ports are not the defaults: Postgres 55433, Redis 56379, Qdrant 56333 (its image has no curl).
 - `pytest` deselects `integration` and `corpus` by default; `filterwarnings = error` turns any warning into a failure.
 - Search with `rg` or `git grep`: they skip ignored files. `grep -r` over the repo also reads `.env`,
   and the Bash hook refuses it.
