@@ -203,6 +203,21 @@ owner, after the first 15 labels and before the exam). Length, tone and language
 | Cohen's kappa with the owner | at least 0.61 ([Chrome](https://developer.chrome.com/docs/ai/evals/expert-judge)) |
 | Bad answers that the judge calls good | at most 1 |
 
+**The choice of the judge,** written on 2026-12-30 before any candidate read an answer. Candidates run on the laptop in
+Ollama, are licensed for commercial use and are of another family: Qwen 3.5 9B (6.6 GB) and Gemma 4 12B (8.0 GB), each
+without thinking and with it. Every candidate gets the same rubric and three sets (`make judge`):
+
+| Set | What it shows | Fit |
+|---|---|---|
+| The 15 labelled answers | agrees with the owner | kappa at least 0.61, at most 1 bad called good |
+| The same 15 with a polite sentence before and after | length and tone do not count | at most 1 mark changes |
+| 20 reference answers with one number changed, drawn with a fixed seed, none from the 45 | reads the numbers | at most 1 called good |
+
+- Of the fit ones the judge is the one with the fewest bad answers called good on the three sets, then with the higher
+  kappa, then the faster one.
+- When none is fit, the rubric may change, at most three times; every round is reported. After that the owner decides
+  about a paid model of another family.
+
 ### M7 Guardrails
 
 - Presidio with Polish recognizers: PESEL (built in), NIP, phone, plate number, policy number;
