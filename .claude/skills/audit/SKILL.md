@@ -16,7 +16,7 @@ has written nothing for ten minutes, look at its last command.
    per-file ignore added since the last audit has a reason next to it, or goes.
 2. **Tests:** for each test file changed since the last audit, pick its most important test, break the
    code it guards for a moment, and confirm it fails (then restore). Report any test that did not.
-   Do the same to the wiring behind every number in the README: the loop that computes it, the filter,
+   Do the same to the wiring behind every number in `docs/measurements.md`: the loop that computes it, the filter,
    the settings and prefixes it passes on. Pure functions with good tests hide an untested loop.
    When a script does the breaking, on a copy: first the unbroken copy must pass (otherwise every
    "caught" is false), each run gets its own temporary folder, and only a failed test, a failed

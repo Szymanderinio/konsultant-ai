@@ -53,7 +53,7 @@ comparison is written down first.
 
 ### Result (2026-12-28, code of commit `2f12d7c`)
 
-Answers in the first 5 of 122, more is better; the README has the whole table.
+Answers in the first 5 of 122, more is better; [`measurements.md`](../measurements.md) has the whole table.
 
 | Search | no reranker | bge-reranker-v2-m3 | Qwen3-Reranker-0.6B |
 |---|---|---|---|
@@ -66,7 +66,7 @@ Answers in the first 5 of 122, more is better; the README has the whole table.
 1. The reranker goes in: 13 questions gained, 3 lost, p = 0.021.
 2. BM25 on dictionary forms with RRF goes in on a tie: 2 gained, 1 lost.
 3. Nothing replaces them: words as written, DBSF and the token weights are ties, Qwen3 gained 1 and lost 4.
-   The code of the token weights is removed, and their rows are left out of the README.
+   The code of the token weights is removed, and their rows are left out of the table.
 4. The 30 short queries agree. In the first 5 of 30: by meaning 21, and 23 with the reranker; with BM25 22,
    and 24 with the reranker. The gain that Microsoft saw on such queries is not visible here.
 

@@ -1,10 +1,10 @@
-"""Compare embedding models and chunkers on the golden set, and write the table to the README.
+"""Compare embedding models and chunkers on the golden set, for docs/measurements.md.
 
 For each answerable question the search ranks the chunks its insurer's customer may see, and the
 answer is in the chunk that holds the whole quote. A quote that the chunker cut is in no chunk: that
 question is a miss, not left out (decision 0010).
 
-    make compare                                                   # the README table, overlap 90
+    make compare                                                   # writes the table, overlap 90
     uv run --group embeddings python -m konsultant_ai.evaluation.compare --overlap 0   # print only
 
 The first run downloads the models (several GB) and computes the vectors; later runs read them from
@@ -39,7 +39,7 @@ from konsultant_ai.retrieval.models import (
 )
 from konsultant_ai.retrieval.vectors import Vector, VectorStore, nearest
 
-README = ROOT / "README.md"
+MEASUREMENTS = ROOT / "docs" / "measurements.md"
 VECTORS = ROOT / "data" / "cache" / "vectors"
 START, END = "<!-- make compare: start -->", "<!-- make compare: end -->"
 K = 5
@@ -111,12 +111,12 @@ def table_row(model: str, chunker: str, chunks: int, scores: list[Score]) -> str
     return f"| {' | '.join(cells)} |"
 
 
-def put_table(readme: str, table: str, start: str = START, end: str = END) -> str:
-    """The README with the text between the two markers replaced."""
-    before, has_start, rest = readme.partition(start)
+def put_table(page: str, table: str, start: str = START, end: str = END) -> str:
+    """The page of the measurements with the text between the two markers replaced."""
+    before, has_start, rest = page.partition(start)
     _, has_end, after = rest.partition(end)
     if not (has_start and has_end):
-        raise ValueError(f"the README has no `{start}` ... `{end}`")
+        raise ValueError(f"docs/measurements.md has no `{start}` ... `{end}`")
     return f"{before}{start}\n\n{table}\n\n{end}{after}"
 
 
@@ -183,7 +183,8 @@ def main(argv: list[str]) -> int:
         rows.append(row)
     if overlap == OVERLAP:
         table = "\n".join([f"`make compare`, {date.today().isoformat()}:", "", *HEADER, *rows])
-        README.write_text(put_table(README.read_text(encoding="utf-8"), table), encoding="utf-8")
+        page = MEASUREMENTS.read_text(encoding="utf-8")
+        MEASUREMENTS.write_text(put_table(page, table), encoding="utf-8")
     return 0
 
 

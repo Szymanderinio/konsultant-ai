@@ -89,7 +89,7 @@ Search code for M4 to use and a comparison of its variants; the service does not
 - `make test-integration`: chunks go into Qdrant with their vectors and words, a search returns them, two lists
   are joined as worked out by hand, and
   a question about one insurer never gets a chunk of another.
-- `make compare-search` writes a second README table for the 122 answerable questions,
+- `make compare-search` writes a second table to `docs/measurements.md` for the 122 answerable questions,
   bge-m3 cut by heading: dense → hybrid → + reranker, with recall@5, MRR, p95, and the OC statute apart
   from the insurers' terms.
   - Beside the vectors: BM25 on raw text and on spaCy `pl_core_news_sm` lemmas. Sparse vectors from bge-m3 were
@@ -159,7 +159,7 @@ Text about cover should reach the customer only from `answering/`, with its quot
 checks the agent's own words: they are read in `data/cache/agent.txt`, and the judge of M6 will score them.
 
 `make compare-agent`: the 20 conversations of `eval/scenarios.jsonl`, 4 runs each, with the real model and search. The
-table goes to the README; the script ends with 1 when a mark is missed. The scenarios and the marks are committed before
+table goes to `docs/measurements.md`; the script ends with 1 when a mark is missed. The scenarios and the marks are committed before
 the prompt of the agent; the prompt is written on `eval/scenarios-tuning.jsonl`, and is not run on the 20 before the
 measured run. Its author knew the 20: two rules meet a case that only they have (s19, s20).
 

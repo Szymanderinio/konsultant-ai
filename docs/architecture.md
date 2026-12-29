@@ -2,8 +2,32 @@
 
 ## Target flow
 
-The diagram of the target system, with what is built and what is planned, is in the
-[README](../README.md#architecture). This page says what each module owns and where new code goes.
+Dashed boxes and arrows are planned, solid ones are built. The README has a shorter diagram of what is built.
+
+```mermaid
+flowchart LR
+  subgraph ingest [Ingest, offline]
+    PDF[OWU PDFs] --> DOC[Docling] --> CH[chunks by heading] --> IDX[(index in Qdrant<br/>vectors + words)]
+  end
+  GOLD[122 questions with a quote] --> CMP[make compare<br/>make compare-search] --> R
+  Q[customer question] --> API[FastAPI app<br/>POST /answers] --> S[one answer<br/>search, model, check of the quote]
+  S --> R[hybrid search<br/>+ reranker] --> IDX
+  S --> L[LiteLLM<br/>Claude · Bielik]
+  S --> ANS[answer with a quote<br/>or an offer to connect a person]
+  API --> T[Langfuse traces]
+  Q --> TALK[FastAPI app<br/>POST /conversations] --> A[LangGraph agent<br/>policy · claim · hand-off]
+  A -->|a question about the terms| S
+  A -->|the next step| L
+  A -->|claims, hand-offs, saved steps| PG
+  TALK -.-> G[guardrails<br/>PII · injection · safety] -.-> A
+  API --> H[readiness probes] --> QD[(Qdrant)]
+  H --> RD[(Redis)]
+  H --> PG[(Postgres)]
+  classDef planned stroke-dasharray: 5 5
+  class G planned
+```
+
+This page says what each module owns and where new code goes.
 
 ## Modules today
 

@@ -6,7 +6,7 @@ quality, cost or latency is a number from a measurement in this repo.
 
 Where things are, one place each:
 - What we build and how a milestone is accepted: [`docs/spec.md`](docs/spec.md) · progress:
-  [`docs/status.md`](docs/status.md).
+  [`docs/status.md`](docs/status.md) · every measurement: [`docs/measurements.md`](docs/measurements.md).
 - How the code is laid out and where new code goes: [`docs/architecture.md`](docs/architecture.md).
 - Why it is built this way (dated, with the evidence): [`docs/decisions/`](docs/decisions/README.md).
 - What counts as a good test: [`docs/testing.md`](docs/testing.md) · how to work here:
@@ -72,7 +72,7 @@ tests/
 eval/         golden.jsonl (137 questions), scenarios.jsonl (20 conversations) and how they were made
 data/         sources.toml (URLs and SHA-256, committed); raw/, converted/, cache/, models/ are git-ignored
 tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, readme_media.py
-docs/         spec, status, architecture, decisions/, testing, contributing, lessons, audits/
+docs/         spec, status, measurements, architecture, decisions/, testing, contributing, lessons, audits/
 ```
 
 Imports go down only; import-linter checks the layers (`docs/architecture.md`).

@@ -14,6 +14,35 @@ make ci        # must pass before every commit
 
 Copy `.env.example` to `.env` for the API keys. `.env` never leaves your machine.
 
+## Try it
+
+`make dev` starts the API on :8000; the README has the first question. A conversation starts with an insurer and gets an
+id; each message is answered over SSE, and `{"confirm": true}` is the button under the data of a claim:
+
+```sh
+curl localhost:8000/conversations -H 'content-type: application/json' -d '{"insurer": "PZU"}'
+curl -N localhost:8000/conversations/<id>/messages -H 'content-type: application/json' \
+  -d '{"text": "Zgłoś szkodę: wczoraj ktoś porysował mi drzwi. Polisa PL-318542."}'
+```
+
+The backup model is optional and runs in [Ollama](https://ollama.com):
+`ollama pull SpeakLeash/bielik-minitron-7B-v3.0-instruct:Q4_K_M` (4.5 GB).
+
+![Readiness: HTTP 200 with every service up, 503 naming Redis after it is stopped](readme/health.svg)
+
+## Measure
+
+The commands write their tables to [`measurements.md`](measurements.md):
+
+```sh
+make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
+make compare-search     # score 4 searches, each without a reranker and with two (25 minutes on an M3 Pro)
+make compare-answers    # the answering models on 137 questions; about 2 USD
+make compare-agent      # the agent on 20 scripted conversations, 4 times each; about 1.25 USD
+make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
+                        # Polish spaCy model, 27 MB, GPL-3.0 (see the README)
+```
+
 ## A unit of work
 
 1. Pick the milestone in [`spec.md`](spec.md); write or sharpen its acceptance criteria first.
@@ -43,9 +72,16 @@ Copy `.env.example` to `.env` for the API keys. `.env` never leaves your machine
 | Git hooks | `.githooks/`, `tools/git_hooks/` | secrets, big files and Python that ruff refuses; bad commit messages |
 | Lint | `pyproject.toml` | blocking calls in async code (ruff `ASYNC`), layer breaks (import-linter), type holes (basedpyright, warnings fail) |
 | Audit clock | `tools/audit_due.py` | more than 20 commits without a quality audit |
-| Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md`, incomplete decision records, README test counts that differ from pytest, a done milestone without an audit, a README status behind `status.md` |
+| Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md` or README, a README number that `measurements.md` does not have, incomplete decision records, test counts that differ from pytest, a done milestone without an audit, a README status behind `status.md` |
 
 Each guardrail except lint has tests in `tests/repo_tools/`, including what it must let through.
+`timeout 60 git push --force origin main`, for example, ends with exit 2 and "rewrites or deletes pushed history; push a
+new commit instead".
+
+![The Bash hook refusing a force push, a .env read and git add -A, and allowing a normal commit](readme/guard.svg)
+
+Both images on this page are captured from the running system by [`tools/readme_media.py`](../tools/readme_media.py)
+(`make readme-media`, after `make up`); nothing in them is drawn by hand.
 
 Two settings in `.claude/settings.json` are not guardrails: `attribution` set to empty strings
 stops Claude Code from adding its own co-author line to commits and pull requests, and
