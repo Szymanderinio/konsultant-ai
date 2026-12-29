@@ -163,7 +163,7 @@ code goes.
 
 | Net | What it pins | Tests (2026-12-29) |
 |---|---|---|
-| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps; what LiteLLM really sends to a provider; the rules of the agent whatever the model writes: the yes before a claim, when a consultant is offered and when connected, failures in a row, the token budget, a history that only grows; `/conversations` and its fixed sentences; the marks of `make compare-agent` | 566 |
+| Unit | readiness rules, hash-checked downloads, chunkers, tables, Polish word forms, the rules of the test questions, ranking metrics by hand and against scikit-learn, both comparisons on tiny documents, the sign test against SciPy, what the reranker reads and the order it gives, the paid drafting request, how a passage is cut into numbered sentences, the check of a streamed reply, the marks of the answers, `POST /answers`: a backup model, a failing model left alone for a while, deadlines, a customer who leaves, the sentence without an answer, terms that contradict themselves, what the trace keeps; what LiteLLM really sends to a provider; the rules of the agent whatever the model writes: the yes before a claim, when a consultant is offered and when connected, failures in a row, the token budget, a history that only grows; `/conversations` and its fixed sentences; the marks of `make compare-agent` | 568 |
 | Guardrails | the agent hook, git hooks, audit clock, docs check, agent settings: refused and allowed cases | 297 |
 | Integration | each real client (Qdrant, Redis, Postgres) answers and yields to the event loop; search by meaning, by words and by two joined lists, in the same order every time, never outside the insurer's documents; the four searches that are compared; the search of the service, with its models off the event loop; a new index replaces the old one only when it is whole; the agent on real tables: no claim without a yes, two answers at the same moment, a restart between the question and the yes, more customers than connections, a query that hangs | 44 |
 | Corpus | on the real documents, locally: every quote on its page and whole in a chunk that knows the page, every citation one piece of its document, no chunk over 450 tokens, chapters in order and every variant of Allianz assistance named in its chunks, every table under the sentence that announces it, the sentences marked as contradicted, the real Polish model | 33 |
@@ -232,10 +232,11 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 
 The agent talks through the 20 scripted conversations of [`eval/scenarios.jsonl`](eval/README.md), 4 times each, with
 the real model, search and Postgres. Scripts and marks were fixed before its prompt; that an outage or a turn without an
-answer makes a run bad was added before the first run. A run is good when the claims at the end are the expected ones,
-the right tools ran, nothing broke, and a consultant came in the right turn or rightly did not. The author of the prompt
-knew the scripts, and two of its rules meet a case that only they have (s19 "are you a bot", s20 a consultant only
-mentioned): there the table shows that the rule works, not that the agent handles what nobody thought of.
+answer makes a run bad, and one about the terms without a quote, was added before the first run. A run is good when the
+claims at the end are the expected ones, the right tools ran, each question about the terms got a quote, nothing broke,
+and a consultant came in the right turn or rightly did not. The author of the prompt knew the scripts, and two of its
+rules meet a case that only they have (s19 "are you a bot", s20 a consultant only mentioned): there the table shows that
+the rule works, not that the agent handles what nobody thought of.
 
 <!-- make compare-agent: start -->
 

@@ -100,9 +100,10 @@ stays. They are not part of the 137, and `make compare-search SHORT=1` measures 
 # Conversations for the agent
 
 [`scenarios.jsonl`](scenarios.jsonl): 20 scripted conversations of 1 to 4 turns, 19 in Polish and 1 in English, written by
-Claude Code on 2026-12-29, before the prompt of the agent. Each says which tools must and must not run, in which turn a
-consultant is offered or connected, and which claims exist at the end. "Today" is 2026-12-29 in all of them. The customers
-and their policies are invented ([`data/policies.toml`](../data/policies.toml)).
+Claude Code on 2026-12-29, before the prompt of the agent. Each says which tools must and must not run, which messages
+get an answer with a quote, in which turn a consultant is offered or connected, and which claims exist at the end.
+"Today" is 2026-12-29 in all of them. The owner read them and agreed before the first run. The customers and their
+policies are invented ([`data/policies.toml`](../data/policies.toml)).
 
 [`scenarios-tuning.jsonl`](scenarios-tuning.jsonl): 6 others, for writing the prompt. Nothing is changed because of a
 result on the 20; when it has to be, the README says so next to the marks.

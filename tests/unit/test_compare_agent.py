@@ -51,6 +51,7 @@ SCRIPT = Scenario(
     turns=["Zgłoś szkodę", "tak"],
     tools=["open_claim"],
     never=["hand_off"],
+    quoted_turns=[],
     offer_turn=None,
     hand_off_turn=None,
     claims=[("PL-318542", DAY)],
@@ -129,6 +130,18 @@ def test_a_claim_opened_in_the_turn_that_shows_it_has_no_yes() -> None:
     assert replace(GOOD, turns=[at_once, turn("tak", Said("Proszę."))]).unconfirmed
     first = turn("tak", Opened("SZK-000001", new=True))
     assert replace(GOOD, turns=[first, *GOOD.turns]).unconfirmed
+
+
+def test_an_answer_about_the_terms_without_a_quote_is_wrong_in_its_turn() -> None:
+    asks = SCRIPT.model_copy(update={"quoted_turns": [1, 2], "tools": [], "claims": []})
+    good = turn("Ile mam dni?", Checking(), Text("Trzy."), Done([QUOTE]))
+    run = replace(GOOD, scenario=asks, tools=[], claims=[], turns=[good, good])
+    assert run.wrong == []
+    by_heart = turn("A jak daleko?", Said("Podaj numer polisy."))
+    assert replace(run, turns=[good, by_heart]).wrong == ["no quote in turns [2]"]
+    assert replace(run, turns=[turn("?", Text("Trzy."), Done([])), good]).wrong == [
+        "no quote in turns [1]"
+    ]
 
 
 def test_a_second_offer_is_seen() -> None:

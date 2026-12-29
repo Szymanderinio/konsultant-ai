@@ -49,6 +49,7 @@ def test_an_expected_claim_is_one_that_can_be_opened(scenario: Scenario) -> None
     [
         ({"never": ["check_policy"]}, "both required and forbidden"),
         ({"offer_turn": 2}, "there is no turn 2"),
+        ({"quoted_turns": [1, 3]}, "there is no turn 3"),
         ({"turns": ["a", "b"], "hand_off_turn": 1}, "nobody answers after the hand-off"),
     ],
 )

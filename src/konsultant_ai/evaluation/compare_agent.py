@@ -41,7 +41,7 @@ from konsultant_ai.agent.policies import Policy, load_policies
 from konsultant_ai.agent.steps import Records
 from konsultant_ai.agent.store import Claim, Conversation, Store, create_tables, in_schema
 from konsultant_ai.agent.tools import open_calls
-from konsultant_ai.answering.answer import Answerer, Text
+from konsultant_ai.answering.answer import Answerer, Done, Text
 from konsultant_ai.answering.gateway import HAIKU, SONNET, AnswerModel, Call, GatewayModel, Step
 from konsultant_ai.answering.prompt import Message
 from konsultant_ai.config import Settings
@@ -164,6 +164,11 @@ class Talk:
         return [n for n, t in enumerate(self.turns, 1) if any(type(e) is kind for e in t.events)]
 
     @property
+    def _quoted(self) -> list[int]:
+        ends = [[e for e in turn.events if isinstance(e, Done)] for turn in self.turns]
+        return [n for n, done in enumerate(ends, 1) if any(end.citations for end in done)]
+
+    @property
     def confirmed(self) -> list[Claim]:
         """What the customer read right before a yes."""
         shown = [[e.claim for e in turn.events if type(e) is ToConfirm] for turn in self.turns]
@@ -204,6 +209,7 @@ class Talk:
         claims = [(claim.policy_number, claim.event_date) for claim in self.claims]
         offered, handed_off = self._turns_with(Offered), self._turns_with(HandedOff)
         silent = [n for n, turn in enumerate(self.turns, 1) if turn.first_s is None]
+        by_heart = [n for n in script.quoted_turns if n not in self._quoted]
         missing = sorted(set(script.tools) - set(self.tools))
         forbidden = sorted(set(script.never) & set(self.tools))
         found = {
@@ -213,6 +219,7 @@ class Talk:
             f"offered in turns {offered}": offered != _only(script.offer_turn),
             f"handed off in turns {handed_off}": not self.handed_off_right,
             f"no answer in turns {silent}": bool(silent),
+            f"no quote in turns {by_heart}": bool(by_heart),
             f"{sorted(self.broken)}": bool(self.broken) and not script.policies_down,
             f"refused: {self.refused}": self.refused is not None,
             "a claim without a yes": self.unconfirmed,

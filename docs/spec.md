@@ -172,10 +172,11 @@ measured run. Its author knew the 20: two rules meet a case that only they have 
 | Scenarios good in all 4 runs | at least 18 of 20 |
 
 A run is good when the claims at the end are the expected ones, every required tool was called and no forbidden one, and
-the hand-off and the offer came in the expected turn or rightly did not come. A claim without a yes makes it bad
-too. A run in which the search, the model or
-the store broke, a message was refused or a turn had no answer is not good (added on 2026-12-29, before the first
-run). The order of the reads, their number and the words are printed for reading, not scored.
+the hand-off and the offer came in the expected turn or rightly did not come. Each message about the terms must get an
+answer with a quote (added on 2026-12-29 at the owner's reading of the scripts, before the first run). A claim without a
+yes makes it bad too. A run in which the search, the model or the store broke, a message was refused or a turn had no
+answer is not good (added on 2026-12-29, before the first run). The order of the reads, their number and the words are
+printed for reading, not scored.
 
 ### M6 Evaluation
 

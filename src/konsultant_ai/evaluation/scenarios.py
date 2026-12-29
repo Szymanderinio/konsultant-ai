@@ -36,6 +36,7 @@ class Scenario(BaseModel):
     turns: list[str | Button] = Field(min_length=1)
     tools: list[Tool]  # each of them at least once
     never: list[Tool]
+    quoted_turns: list[int]  # the messages about the terms: each gets an answer with a quote
     offer_turn: int | None  # counted from 1; None: the consultant must not be offered
     hand_off_turn: int | None
     claims: list[tuple[str, date]]  # all claims at the end: the policy and the day of the event
@@ -45,7 +46,7 @@ class Scenario(BaseModel):
     def _can_be_met(self) -> Self:
         if set(self.tools) & set(self.never):
             raise ValueError("a tool is both required and forbidden")
-        for turn in (self.offer_turn, self.hand_off_turn):
+        for turn in (*self.quoted_turns, self.offer_turn, self.hand_off_turn):
             if turn is not None and not 1 <= turn <= len(self.turns):
                 raise ValueError(f"there is no turn {turn}")
         if self.hand_off_turn is not None and self.hand_off_turn != len(self.turns):

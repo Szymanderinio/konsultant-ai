@@ -44,7 +44,7 @@ SAID = [
 ]
 SCRIPT = Scenario(
     id="t99", kind="two matters", insurer=INSURER, language="pl", turns=[*SAID], tools=[],
-    never=[], offer_turn=None, hand_off_turn=None, claims=[], policies_down=False,
+    never=[], quoted_turns=[], offer_turn=None, hand_off_turn=None, claims=[], policies_down=False,
 )  # fmt: skip
 POLICY = '{"covers": "OC, AC", "valid_from": "2026-03-01", "valid_to": "2027-02-28"}'
 FROM_PASSAGES = """You are the first-line assistant of a contact centre for motor insurance. Answer

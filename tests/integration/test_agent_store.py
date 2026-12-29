@@ -324,7 +324,8 @@ async def test_a_scripted_conversation_is_measured_as_it_went(
     script = Scenario(
         id="s01", kind="claim", insurer="PZU", language="pl",
         turns=["Zgłoś szkodę", no, "Zgłoś", yes, yes, "Halo?"], tools=["open_claim"],
-        never=[], offer_turn=None, hand_off_turn=None, claims=[], policies_down=False,
+        never=[], quoted_turns=[], offer_turn=None, hand_off_turn=None, claims=[],
+        policies_down=False,
     )  # fmt: skip
     tools = Tools(dsn, model, NoSearch(), [])  # pyright: ignore[reportArgumentType]
     monkeypatch.setattr(comparison, "TODAY", date(2026, 12, 28))
@@ -348,8 +349,8 @@ async def test_a_measured_conversation_can_have_a_broken_policy_system(dsn: str)
     model = Scripted([check, says("Nie działa."), check, hands_off("upset")])
     script = Scenario(
         id="s16", kind="system down", insurer="PZU", language="pl", turns=["Sprawdź", "Jeszcze"],
-        tools=["check_policy"], never=["open_claim"], offer_turn=None, hand_off_turn=2, claims=[],
-        policies_down=True,
+        tools=["check_policy"], never=["open_claim"], quoted_turns=[], offer_turn=None,
+        hand_off_turn=2, claims=[], policies_down=True,
     )  # fmt: skip
     seen = await talk(script, Tools(dsn, model, NoSearch(), []))  # pyright: ignore[reportArgumentType]
     assert seen.wrong == []
