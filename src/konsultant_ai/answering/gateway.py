@@ -16,11 +16,12 @@ from konsultant_ai.answering.reply import Reply
 class AnswerModel:
     name: str  # as LiteLLM writes it: provider/model
     first_words_s: float  # the deadline: longer than the slowest answer measured (decision 0019)
-    effort: Literal["low", "medium"] | None = None
+    effort: Literal["none", "low", "medium"] | None = None  # "none": a local model does not think
     thinking: bool = True  # False turns off what Haiku does by itself; Sonnet 5.6 refuses that
     api_base: str | None = None
     context: int | None = None  # tokens; Ollama cuts a longer prompt without a word
     max_tokens: int = 16_000  # the thinking counts too
+    temperature: float | None = None  # Claude refuses it
 
 
 HAIKU = AnswerModel("anthropic/claude-haiku-5-5", 15, "low")
@@ -81,6 +82,7 @@ async def reply_pieces(
         reasoning_effort=model.effort,
         **({} if model.thinking else {"thinking": {"type": "disabled"}}),
         max_tokens=model.max_tokens,
+        temperature=model.temperature,
         api_base=model.api_base,
         num_ctx=model.context,
         api_key=key.get_secret_value() if key else None,

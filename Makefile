@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model index tables compare compare-search compare-answers compare-agent ci
+.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model index tables compare compare-search compare-answers compare-agent judge ci
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -64,6 +64,9 @@ compare-answers: up lemma-model  ## compare the answering models (needs `make in
 
 compare-agent: up lemma-model  ## let the agent talk through the scripted conversations (needs `make index` and a Claude key; costs about 1.25 USD), write the table in docs/measurements.md
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_agent $(if $(TUNING),--tuning) $(if $(RUNS),--runs $(RUNS)) $(if $(HAIKU),--haiku)
+
+judge:  ## mark answers with the candidates for the judge (needs Ollama with `qwen3.5:9b-q4_K_M` and `gemma4:12b-it-q4_K_M`; free), only prints
+	uv run python -m konsultant_ai.evaluation.judge
 
 readme-media: up lemma-model  ## recapture the images of docs/contributing.md from the running system
 	uv run --group embeddings --group lemmas python tools/readme_media.py

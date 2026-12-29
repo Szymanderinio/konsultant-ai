@@ -201,6 +201,7 @@ def settings_of(model: AnswerModel) -> list[object]:
     """What the reply depends on. The limit of tokens is a part only where it is low enough to cut
     a reply short, in the local model."""
     local = [] if model.context is None else [model.context, model.max_tokens]
+    local += [] if model.temperature is None else [f"temperature {model.temperature}"]
     return [model.name, model.effort, *([] if model.thinking else ["no thinking"]), *local]
 
 

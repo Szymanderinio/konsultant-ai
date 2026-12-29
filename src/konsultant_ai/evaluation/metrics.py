@@ -1,9 +1,11 @@
-"""Ranking metrics: did the search return the chunk with the answer, and how high?
+"""Ranking metrics: did the search return the chunk with the answer, and how high? Below them, how
+uneven a split is, and how far two people who mark the same answers agree.
 
 `found` holds chunk ids, best result first. Only the first `k` results count: the model that writes
 the answer sees no more than that.
 """
 
+from collections.abc import Sequence
 from math import comb, log2
 
 
@@ -48,3 +50,14 @@ def sign_test(only_a: int, only_b: int) -> float:
     n = only_a + only_b
     tail = sum(comb(n, k) for k in range(min(only_a, only_b) + 1))
     return min(1.0, 2 * tail / (1 << n))
+
+
+def cohen_kappa(ours: Sequence[bool], theirs: Sequence[bool]) -> float:
+    """Agreement beyond chance: 1 = the same every time, 0 = no more than two who mark blindly with
+    the same shares of good. When both say one thing every time, nothing is shown: 0."""
+    n = len(ours)
+    agreed = sum(a == b for a, b in zip(ours, theirs, strict=True)) / n
+    both_good = sum(ours) * sum(theirs)
+    both_bad = (n - sum(ours)) * (n - sum(theirs))
+    chance = (both_good + both_bad) / n**2
+    return 0.0 if chance == 1 else (agreed - chance) / (1 - chance)
