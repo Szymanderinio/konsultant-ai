@@ -161,7 +161,10 @@ In 4 of the 8 it wrote to a Polish customer in English; Sonnet in 0 of 12. The p
 - Two real events on one day on one policy count as one claim; the second goes to a consultant.
 - A release that changes the prompt or the tools must leave running conversations on their stored copy.
 - The random id is the only protection of a conversation: the project has no accounts.
-- `langgraph`, `langgraph-checkpoint-postgres` and `psycopg-pool` become dependencies.
+- `langgraph` 1.3.6 (MIT, 47,000 stars, 62.7 million downloads from PyPI in the last month, read on 2026-12-29),
+  `langgraph-checkpoint-postgres` 3.3.0 and `psycopg-pool` become dependencies: 19 new packages, installed and imported on
+  Python 3.14. The two others that we looked at, the OpenAI Agents SDK and Pydantic AI, have 17.6 and 6.2 million
+  downloads. Version 3.3.1 of the checkpointer came out on the morning of this decision, so the one before it is locked.
 
 ## What we do not know
 
