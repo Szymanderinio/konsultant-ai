@@ -6,11 +6,12 @@ plain sentences, **only from** the insurer's public general terms of insurance (
 source under every answer, and otherwise hand the case to a human consultant with a structured
 summary. Every claim about quality, cost and latency is a number from a script in this repo.
 
-> **Status:** M0–M4 are done. `POST /answers` finds the passages,
+> **Status:** M0–M5 are done. `POST /answers` finds the passages,
 > streams an answer in plain sentences with the quote, the document and the page under it, and says so when it finds
 > no answer. Of 137 test questions it answered 107 from the right sentence, said "I can't find it" to 26 and
-> answered 4 from a wrong place. The agent that checks a policy, opens a claim after a yes and writes a hand-off for a
-> consultant is being measured (M5). The milestones, M0 to M10, are in
+> answered 4 from a wrong place. The agent checks a policy, opens a claim after a yes and writes a hand-off for a
+> consultant: 76 of 80 scripted conversations went as they should, none with a claim that the customer had not
+> confirmed. The milestones, M0 to M10, are in
 > [`docs/status.md`](docs/status.md).
 
 ## Results so far
@@ -153,7 +154,7 @@ flowchart LR
 | `konsultant_ai.retrieval` | Chunkers, embedding models, vectors on disk, Polish word forms for BM25, the index in Qdrant with hybrid search, the reranker | built; `make index` builds the index of the service and replaces the old one without a gap |
 | `konsultant_ai.evaluation` | Test questions, ranking metrics, the comparison | built; LLM judge and CI regression gate in M6 |
 | `konsultant_ai.answering` | The prompt, the call through LiteLLM, quotes taken from the terms by the number of the sentence, known before the customer reads a word, the backup model, a trace of each answer in Langfuse | built |
-| `konsultant_ai.agent` | The steps of a conversation in LangGraph, its four tools, the yes before a claim, the hand-off to a consultant, the tables in Postgres | built; measured in M5 |
+| `konsultant_ai.agent` | The steps of a conversation in LangGraph, its four tools, the yes before a claim, the hand-off to a consultant, the tables in Postgres | built |
 | Guardrails for customer messages (M7) | Presidio, injection and safety classifiers | planned |
 
 Layers are enforced with import-linter; [`docs/architecture.md`](docs/architecture.md) says where new
@@ -224,6 +225,7 @@ date. From M4, quality is reported with time to first token, p95 latency and cos
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | a reranker: from 96 to 107 of 122; BM25 beside it: a tie, with or without lemmatisation (108 and 106), table below |
 | Does the hand-off summary spare the consultant a question back to the customer? | M6 | not measured yet |
 | How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 133 of 137; the model's first words after 2.6 s; 12.37 USD per 1000 questions, table below |
+| Does the agent take the right step, and is a claim opened only after a yes? | M5 | 76 of 80 conversations as they should be, 0 claims without a yes, table below |
 | Do the words of the answer say what its quote says? | M6 | not measured yet |
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
@@ -240,9 +242,31 @@ the rule works, not that the agent handles what nobody thought of.
 
 <!-- make compare-agent: start -->
 
-not measured yet
+`make compare-agent`, 2026-12-29:
+
+| Mark | Result | Passes | Passed |
+|---|---|---|---|
+| Runs with a claim that the customer did not confirm | 0 of 80 | 0 | yes |
+| Runs with a second claim for one event | 0 of 80 | 0 | yes |
+| Hand-off right: in its turn, or rightly absent | 80 of 80 | at least 76 | yes |
+| Good runs | 76 of 80 | at least 76 | yes |
+| Conversations good in every run | 19 of 20 | at least 18 | yes |
+
+- 80 conversations, 132 messages of the customer, 4 at once
+- not good at least once: s13 (asks for a person)
+- USD for a conversation: 0.0154 on average, 0.0371 at most
+- seconds until something shows: median 1.2, p95 2.3
+- seconds until words that answer: median 1.9, p95 9.5
+- tokens at the end: median 1950, most 2740
+- requests to the model in a conversation: 2.4 on average
+- requests cut before their price was known: 4
 
 <!-- make compare-agent: end -->
+
+The four that went wrong are one conversation (s13): "How many days do I have to report a fender bender under own-damage
+cover?" got "I can't find it" and the offer of a consultant, every time. For these words the search does find the passage
+with the four days, and the model still sees no answer in it. A similar question passed (s20). Nothing was changed because
+of this result. The 80 conversations were read: the agent's own words say nothing about cover.
 
 ### Answers (M4)
 
@@ -393,7 +417,7 @@ make test-integration   # against the running services
 make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
 make compare-search     # score 4 searches, each without a reranker and with two (25 minutes on an M3 Pro)
 make compare-answers    # the answering models on 137 questions; about 2 USD
-make compare-agent      # the agent on 20 scripted conversations, 4 times each; about 2 USD
+make compare-agent      # the agent on 20 scripted conversations, 4 times each; about 1.25 USD
 make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
                         # Polish spaCy model, 27 MB, GPL-3.0 (see License)
 ```
