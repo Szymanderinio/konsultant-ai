@@ -11,6 +11,9 @@ its source: a link, a command and its output, a file in this repo.
 
 How large production systems solve it, each with the page that was read, and where we differ.
 
+A model, before any candidate runs: which ones others use for this task, public results on the task and in Polish, license,
+size and price, and how the candidates were found. At least two are measured on our data.
+
 Our own measurements go to a section `## Evidence`; each table names the `make` target or the script in `experiments/`
 that repeats it.
 

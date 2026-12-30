@@ -38,9 +38,9 @@ Where things are, one place each:
    a threshold, a layout) gets a record in `docs/decisions/` from `0000-template.md`, status
    `Proposed` until the user accepts it. Code may build on a `Proposed` record; a record that must be
    accepted first says so in its Status.
-   A new dependency, dev ones too, is researched before it is proposed or installed: GitHub stars, monthly PyPI
-   downloads, last release, license, wheels for our Python, what it pulls into CI, and two alternatives. The user
-   sees these numbers before saying yes. Not widely used: not added.
+   A new dependency (dev ones too) or model is researched before it is proposed, and the user sees the result before
+   a yes. Dependency: GitHub stars, monthly PyPI downloads, last release, license, wheels for our Python, what it pulls
+   into CI, two alternatives; not widely used: not added. Model: the list in the template, under Context.
 9. **Commits:** one finished step each, `make ci` green, explicit paths (`git add <path>`), English
    conventional subject, no AI attribution. One branch per milestone (`feat/m3-hybrid-reranking`), merged through a
    pull request: CI green, the owner's yes, squash, branch deleted. Git hooks check the message and
