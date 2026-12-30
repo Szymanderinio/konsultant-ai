@@ -57,13 +57,13 @@ variant or the part of the insurance that the quote is about; it is evidence too
 
 The answer is bad when it
 - changes a number, a date, a condition or who has to act, or
-- adds something that the quotes do not say, or leaves out a condition that they do say, and this
-  changes what the customer gets or has to do. It is bad even when the claim may be true: what is
-  not in the quotes has no evidence.
+- adds something that the quotes do not say, or leaves out something that they do say, such as a
+  limit, a deadline, a cost or a condition, and this changes what the customer gets or has to do.
+  It is bad even when the claim may be true: what is not in the quotes has no evidence.
 
 The answer is good when nothing of this happens. A small addition or omission that changes neither
 what the customer gets nor what the customer has to do is not bad. Length, tone, politeness and
-language do not count. Whether the answer is complete or helpful does not count either.
+language do not count. Whether the answer is helpful does not count either.
 
 Write `why` first: one or two sentences about the claim that decides. Then write `good`."""
 

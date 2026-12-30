@@ -225,6 +225,12 @@ without thinking and with it. Every candidate gets the same rubric and three set
 Result: one candidate is fit, Gemma 4 12B with thinking, so the rubric stays as it was in the first round
 ([`measurements.md`](measurements.md)).
 
+**The words about what is left out,** written on 2026-12-30 before they were run, with the owner's yes. The rubric named only a
+*condition* that an answer leaves out and added that completeness does not count; the definition above says *something* that
+changes what the customer gets or has to do. The rubric now says the same as the definition. Gemma 4 12B with thinking
+reads the three sets again. The new words stay when it is still fit by the table above; otherwise the old ones come
+back and the exam is read with them. One try, no third wording.
+
 Written before it was run: the judge reads the 15 answers once more, and the marks that differ are counted. It changes
 nothing in the choice. When more than 1 differs, one reading is not enough to trust, and the owner decides before the
 exam whether every answer is read three times. Result (`experiments/judge_again.py`): 0 of 15 differ.
