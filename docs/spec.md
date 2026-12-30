@@ -236,7 +236,7 @@ Result of 2026-12-30 (`make judge`; fewer mistakes is better, a higher kappa is 
 
 Written before it was run: the judge reads the 15 answers once more, and the marks that differ are counted. It changes
 nothing in the choice. When more than 1 differs, one reading is not enough to trust, and the owner decides before the
-exam whether every answer is read three times.
+exam whether every answer is read three times. Result (`experiments/judge_again.py`): 0 of 15 differ.
 
 **The gate in CI** (`make gate`), written on 2026-12-30 before its first run. DoorDash blocks a changed prompt in the
 same way, with a suite of tests that every change of a prompt starts

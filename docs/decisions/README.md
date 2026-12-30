@@ -29,3 +29,4 @@ commits a record names are in its pull request on GitHub (`gh pr view <number> -
 | [0019 The model names its sentences first, and the answer streams once they are known](0019-answering.md) | Accepted |
 | [0020 The model chooses the step, code guards the claim and the hand-off](0020-agent.md) | Accepted |
 | [0021 A gate of 20 questions, marked by code, run in CI by a label](0021-gate-in-ci.md) | Proposed |
+| [0022 The judge of the answers: Gemma 4 12B with thinking, on the laptop](0022-judge.md) | Proposed |

@@ -188,6 +188,10 @@ async def ask(model: AnswerModel, case: Case, request: str) -> Mark:
     return Mark(request=request, id=case.id, why=verdict.why, good=verdict.good, seconds=seconds)
 
 
+def kept_in(name: str) -> Path:
+    return MARKS / f"{name.replace(' ', '-').replace(',', '').lower()}.jsonl"
+
+
 def known_marks(file: Path) -> dict[str, Mark]:
     file.parent.mkdir(parents=True, exist_ok=True)
     lines = file.read_text(encoding="utf-8").splitlines() if file.exists() else []
@@ -315,7 +319,7 @@ async def _main(names: Sequence[str]) -> None:
     }
     print(*HEADER, sep="\n")
     for name in names or CANDIDATES:
-        file = MARKS / f"{name.replace(' ', '-').replace(',', '').lower()}.jsonl"
+        file = kept_in(name)
         given = {part: await marks(CANDIDATES[name], some, file) for part, some in cases.items()}
         print(table_row(name, cases, given), flush=True)
         missing = sum(mark.why.startswith(NO_MARK) for some in given.values() for mark in some)
