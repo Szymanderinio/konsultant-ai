@@ -1,10 +1,12 @@
 """The judge of the answers: what it reads, the answers made wrong, and what counts as fit."""
 
+from collections.abc import AsyncGenerator
 from pathlib import Path
 
 import pytest
 
 from konsultant_ai.answering.reply import Citation
+from konsultant_ai.evaluation import judge
 from konsultant_ai.evaluation.golden import GoldenItem
 from konsultant_ai.evaluation.judge import (
     MADE,
@@ -146,3 +148,16 @@ def test_kept_marks_are_read_back(tmp_path: Path) -> None:
     assert known_marks(file) == {}
     file.write_text(mark("a01", good=True).model_dump_json() + "\n", encoding="utf-8")
     assert known_marks(file) == {"a01": mark("a01", good=True)}
+
+
+@pytest.mark.parametrize("raw", ['{"why":"It says', "", '{"why":"ok"}'])
+async def test_a_judge_that_does_not_finish_has_not_said_good(
+    raw: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def reply(*_: object) -> AsyncGenerator[str]:
+        yield raw
+
+    monkeypatch.setattr(judge, "reply_pieces", reply)
+    given = await judge.ask(judge.CANDIDATES["Gemma 4 12B"], case("a01", good=True), "r")
+    assert not given.good
+    assert given.why.startswith("no mark")

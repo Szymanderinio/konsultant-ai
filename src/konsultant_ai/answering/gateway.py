@@ -35,22 +35,27 @@ BIELIK = AnswerModel(
 )
 
 
+def register_local(name: str) -> None:
+    """Without this LiteLLM asks Ollama about the model after a reply, on the event loop: every
+    customer would wait for that answer."""
+    free = {
+        "litellm_provider": "ollama_chat",
+        "mode": "chat",
+        "input_cost_per_token": 0.0,
+        "output_cost_per_token": 0.0,
+        "cache_read_input_token_cost": 0.0,
+        "cache_creation_input_token_cost": 0.0,
+    }
+    litellm.register_model({name: free})
+
+
 # What LiteLLM 1.114.3 does not know about our models.
+register_local(BIELIK.name)
 litellm.register_model(
     {
         # Without this it asks for the reply through a tool, which does not promise that the
         # sentences come first, and it counts the call as free.
         "claude-sonnet-5-6": dict(cast(dict[str, object], litellm.model_cost["claude-sonnet-5-5"])),
-        # Without this it asks Ollama about the model after a reply, on the event loop: every
-        # customer would wait for that answer.
-        BIELIK.name: {
-            "litellm_provider": "ollama_chat",
-            "mode": "chat",
-            "input_cost_per_token": 0.0,
-            "output_cost_per_token": 0.0,
-            "cache_read_input_token_cost": 0.0,
-            "cache_creation_input_token_cost": 0.0,
-        },
     }
 )
 

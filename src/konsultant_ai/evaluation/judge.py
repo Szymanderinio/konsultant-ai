@@ -19,9 +19,9 @@ from statistics import median
 from time import perf_counter
 from typing import ClassVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
-from konsultant_ai.answering.gateway import AnswerModel, Call, reply_pieces
+from konsultant_ai.answering.gateway import AnswerModel, Call, register_local, reply_pieces
 from konsultant_ai.answering.prompt import Message
 from konsultant_ai.answering.reply import Citation
 from konsultant_ai.corpus.build import ROOT
@@ -31,9 +31,10 @@ from konsultant_ai.evaluation.labels import LABELS, TO_LABEL, load_labels, load_
 from konsultant_ai.evaluation.metrics import cohen_kappa
 
 MARKS = ROOT / "data" / "cache" / "judge"
-DEADLINE_S = 300  # a local model that thinks; nobody waits for a mark
+DEADLINE_S = 600  # a local model that thinks; nobody waits for a mark
 MADE = 20
 SEED = 20261230
+NO_MARK = "no mark"
 
 RUBRIC = """\
 You check the answers of an insurance assistant. The customer reads an answer and, under it, the
@@ -86,6 +87,7 @@ class Case:
 
 
 def _local(name: str, effort: str) -> AnswerModel:
+    register_local(f"ollama_chat/{name}")
     return AnswerModel(
         f"ollama_chat/{name}",
         first_words_s=DEADLINE_S,
@@ -168,13 +170,17 @@ def labelled(part: str, to_label: Path = TO_LABEL, labels: Path = LABELS) -> lis
 
 
 async def ask(model: AnswerModel, case: Case, request: str) -> Mark:
-    call, start = Call(), perf_counter()
-    async with (
-        asyncio.timeout(DEADLINE_S),
-        aclosing(reply_pieces(model, sent(case), None, call, Verdict)) as pieces,
-    ):
-        raw = "".join([piece async for piece in pieces])
-    verdict = Verdict.model_validate_json(raw)
+    """An answer without a mark counts as bad: nobody has said that it is good."""
+    start = perf_counter()
+    try:
+        async with (
+            asyncio.timeout(DEADLINE_S),
+            aclosing(reply_pieces(model, sent(case), None, Call(), Verdict)) as pieces,
+        ):
+            raw = "".join([piece async for piece in pieces])
+        verdict = Verdict.model_validate_json(raw)
+    except (TimeoutError, ValidationError) as error:
+        verdict = Verdict(why=f"{NO_MARK}: {type(error).__name__}", good=False)
     seconds = perf_counter() - start
     return Mark(request=request, id=case.id, why=verdict.why, good=verdict.good, seconds=seconds)
 
@@ -265,6 +271,8 @@ async def _main(names: Sequence[str]) -> None:
         file = MARKS / f"{name.replace(' ', '-').replace(',', '').lower()}.jsonl"
         given = {part: await marks(CANDIDATES[name], some, file) for part, some in cases.items()}
         print(table_row(name, cases, given), flush=True)
+        missing = sum(mark.why.startswith(NO_MARK) for some in given.values() for mark in some)
+        print(f"  {name}: {missing} without a mark", file=sys.stderr)
         for part, some in cases.items():
             for case, mark in zip(some, given[part], strict=True):
                 if case.good != mark.good:
