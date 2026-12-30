@@ -132,3 +132,20 @@ async def test_the_gate_asks_again_every_time_and_can_write_the_prompt_in_anothe
         [given] = await replies(model, [question(1)], [source], write)
         assert is_passed(question(1), given)
     assert prompts == ["short", "short"]
+
+
+@pytest.mark.parametrize(("wrong", "code"), [(0, 0), (1, 0), (2, 1), (20, 1)])
+def test_ci_stops_below_the_limit(wrong: int, code: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    questions = [question(number) for number in range(1, 21)]
+
+    async def given(*_: object) -> list[Record]:
+        answers = ["W ciągu 9 dni."] * wrong + ["W ciągu 7 dni."] * (20 - wrong)
+        return [
+            record(answer).model_copy(update={"id": q.item.id})
+            for q, answer in zip(questions, answers, strict=True)
+        ]
+
+    sources: list[Source] = []
+    monkeypatch.setattr(gate, "load_gate", lambda: (questions, sources))
+    monkeypatch.setattr(gate, "replies", given)
+    assert gate.main([]) == code

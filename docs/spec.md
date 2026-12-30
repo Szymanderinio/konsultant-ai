@@ -248,8 +248,9 @@ The reply that is not good in eight runs is right: "about 23 days are left" is 3
 in no quote. The rule about numbers stays as it was written before the runs.
 
 The limit comes from the same 10 runs, so they cannot say how often the gate refuses a prompt that is fine. Written before
-they are run: 10 new runs of the unchanged prompt count that. When more than 1 is refused, the limit goes down to 18,
-and it is reported that Haiku then passes in 2 runs of 3.
+they were run: 10 new runs of the unchanged prompt count that, and when more than 1 is refused, the limit goes down to 18.
+Result: 18 and nine times 19, so 1 of 10 is refused and 19 stays. In that run the reply to q135 was right, but it rested
+on another quote. A red gate prints the replies that were not good: read them before the prompt is blamed.
 
 ### M7 Guardrails
 
