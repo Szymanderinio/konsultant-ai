@@ -11,7 +11,7 @@ passes; the row then names the commit.
 | M3 Hybrid search and reranking | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare` and `make compare-search` green, 2026-12-28, pull request 3; tables in [`measurements.md`](measurements.md); the search for M4 chosen (decision 0017); decisions 0012–0015 and 0017 accepted; audit in [`audits/2026-12-28-2.md`](audits/2026-12-28-2.md) |
 | M4 Answering service | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-search` and `make compare-answers` green, 2026-12-28, pull request 5; table in [`measurements.md`](measurements.md); `experiments/disputed_terms.py`; decisions 0018 and 0019 accepted; audit in [`audits/2026-12-28-3.md`](audits/2026-12-28-3.md) |
 | M5 Agent | done | `make ci`, `make test-integration`, `make test-corpus` and `make compare-agent` green, 2026-12-29, pull request 6; table in [`measurements.md`](measurements.md); `experiments/agent_history.py` and `two_yeses.py`; decision 0020 accepted; audit in [`audits/2026-12-29.md`](audits/2026-12-29.md) |
-| M6 Evaluation | in progress | the gate and the batch run, decision 0021 proposed; the judge is being chosen, its exam waits for the owner's 30 labels |
+| M6 Evaluation | in progress | the gate and the batch run, decision 0021 proposed; the judge is chosen, its exam waits for the owner's 30 labels |
 | M7 Guardrails | not started | |
 | M8 Experiments | not started | |
 | M9 GPU session | not started | |

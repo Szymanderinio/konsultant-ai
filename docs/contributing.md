@@ -40,6 +40,7 @@ make compare-search     # score 4 searches, each without a reranker and with two
 make compare-answers    # the answering models on 137 questions; about 2 USD
 make compare-answers BATCH=1  # only the chosen model, through the Batch API, without the seconds; about 0.85 USD
 make gate               # after a change of the prompt or the model: 20 questions, about 0.25 USD, only printed
+make judge              # the candidates for the judge on labelled answers, 4 hours on a laptop, free; EXAM=1: the chosen one on the exam
 make compare-agent      # the agent on 20 scripted conversations, 4 times each; about 1.25 USD
 make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
                         # Polish spaCy model, 27 MB, GPL-3.0 (see the README)

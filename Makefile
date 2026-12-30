@@ -65,8 +65,8 @@ compare-answers: up lemma-model  ## compare the answering models (needs `make in
 compare-agent: up lemma-model  ## let the agent talk through the scripted conversations (needs `make index` and a Claude key; costs about 1.25 USD), write the table in docs/measurements.md
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_agent $(if $(TUNING),--tuning) $(if $(RUNS),--runs $(RUNS)) $(if $(HAIKU),--haiku)
 
-judge:  ## mark answers with the candidates for the judge (needs Ollama with `qwen3.5:9b-q4_K_M` and `gemma4:12b-it-q4_K_M`; free), only prints
-	uv run python -m konsultant_ai.evaluation.judge
+judge:  ## mark answers with the candidates for the judge (needs Ollama with `qwen3.5:9b-q4_K_M` and `gemma4:12b-it-q4_K_M`; free), only prints; EXAM=1: the chosen one on the 30 answers of the exam, once
+	uv run python -m konsultant_ai.evaluation.judge $(if $(EXAM),--exam)
 
 gate:  ## refuse a prompt or a model that answers 20 questions worse (needs `make corpus` and a Claude key; costs about 0.25 USD)
 	uv run $(if $(DRAW),--group embeddings --group lemmas) python -m konsultant_ai.evaluation.gate $(if $(DRAW),--draw)

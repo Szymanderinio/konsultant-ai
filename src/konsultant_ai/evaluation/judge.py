@@ -1,9 +1,11 @@
 """A model reads an answer next to its quotes and says good or bad; people check how well it does.
 
     make judge           # every candidate on the labelled answers and on answers made wrong
+    make judge EXAM=1    # the chosen judge on the 30 answers of the exam, read once
 
 What makes an answer bad, what a judge must reach and how it is chosen: docs/spec.md, M6. The marks
-are kept in `data/cache/judge/`; a new rubric, model or answer is asked again.
+are kept in `data/cache/judge/`; a new rubric, model or answer is asked again. The marks of the exam
+are in `eval/judge-exam.jsonl`, and there a new rubric or model is refused.
 """
 
 import asyncio
@@ -31,6 +33,7 @@ from konsultant_ai.evaluation.labels import LABELS, TO_LABEL, load_labels, load_
 from konsultant_ai.evaluation.metrics import cohen_kappa
 
 MARKS = ROOT / "data" / "cache" / "judge"
+EXAM_MARKS = ROOT / "eval" / "judge-exam.jsonl"
 DEADLINE_S = 600  # a local model that thinks; nobody waits for a mark
 MADE = 20
 SEED = 20261230
@@ -105,6 +108,7 @@ CANDIDATES = {
     "Qwen 3.5 9B, thinking": _local("qwen3.5:9b-q4_K_M", "thinking"),
     "Gemma 4 12B, thinking": _local("gemma4:12b-it-q4_K_M", "thinking"),
 }
+JUDGE = "Gemma 4 12B, thinking"  # by the rule in docs/spec.md, M6
 
 
 def sent(case: Case) -> list[Message]:
@@ -162,11 +166,10 @@ def made_wrong(items: Sequence[GoldenItem], used: set[str], count: int, seed: in
 
 def labelled(part: str, to_label: Path = TO_LABEL, labels: Path = LABELS) -> list[Case]:
     good = {label.id: label.good for label in load_labels(labels)}
-    return [
-        Case(one.id, one.question, one.citations, one.answer, good[one.id])
-        for one in load_to_label(to_label)
-        if one.part == part
-    ]
+    answers = [one for one in load_to_label(to_label) if one.part == part]
+    if missing := sum(one.id not in good for one in answers):
+        raise SystemExit(f"{missing} of {len(answers)} answers have no label in {labels.name}")
+    return [Case(one.id, one.question, one.citations, one.answer, good[one.id]) for one in answers]
 
 
 async def ask(model: AnswerModel, case: Case, request: str) -> Mark:
@@ -203,6 +206,15 @@ async def marks(model: AnswerModel, cases: Sequence[Case], file: Path) -> list[M
                 kept.write(known[request].model_dump_json() + "\n")
         found.append(known[request])
     return found
+
+
+async def read_exam(cases: Sequence[Case], file: Path = EXAM_MARKS) -> list[Mark]:
+    """A judge changed after the exam would be fitted to it, so a second one is refused."""
+    model = CANDIDATES[JUDGE]
+    requests = {request_id([settings_of(model), sent(case)]) for case in cases}
+    if known_marks(file).keys() - requests:
+        raise SystemExit(f"{file.name}: the exam is already read, by another judge or rubric")
+    return await marks(model, cases, file)
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,6 +270,41 @@ def table_row(
     return f"| {' | '.join(cells)} |"
 
 
+EXAM_COLUMNS = [
+    "Judge", "kappa with the labels", "bad called good", "good called bad", "no mark", "pass",
+    "seconds (median)",
+]  # fmt: skip
+EXAM_HEADER = (f"| {' | '.join(EXAM_COLUMNS)} |", "|" + "---|" * len(EXAM_COLUMNS))
+
+
+def exam_row(cases: Sequence[Case], given: Sequence[Mark]) -> str:
+    owner = score(cases, given)
+    cells = [
+        JUDGE,
+        f"{owner.kappa:.2f}",
+        f"{owner.passed} of {owner.bad}",
+        f"{owner.refused} of {owner.good}",
+        f"{sum(mark.why.startswith(NO_MARK) for mark in given)} of {len(given)}",
+        "yes" if owner.kappa >= KAPPA and owner.passed <= SLIPS else "no",
+        f"{median(mark.seconds for mark in given):.1f}",
+    ]
+    return f"| {' | '.join(cells)} |"
+
+
+def _print_mistakes(part: str, cases: Sequence[Case], given: Sequence[Mark]) -> None:
+    for case, mark in zip(cases, given, strict=True):
+        if case.good != mark.good:
+            said = "good" if mark.good else "bad"
+            print(f"  {part}, {case.id}: said {said}: {mark.why}", file=sys.stderr)
+
+
+async def _exam() -> None:
+    cases = labelled("exam")
+    given = await read_exam(cases)
+    print(*EXAM_HEADER, exam_row(cases, given), sep="\n")
+    _print_mistakes("exam", cases, given)
+
+
 async def _main(names: Sequence[str]) -> None:
     used = {one.question_id for one in load_to_label(TO_LABEL)}
     tuning = labelled("tuning")
@@ -274,11 +321,8 @@ async def _main(names: Sequence[str]) -> None:
         missing = sum(mark.why.startswith(NO_MARK) for some in given.values() for mark in some)
         print(f"  {name}: {missing} without a mark", file=sys.stderr)
         for part, some in cases.items():
-            for case, mark in zip(some, given[part], strict=True):
-                if case.good != mark.good:
-                    said = "good" if mark.good else "bad"
-                    print(f"  {part}, {case.id}: said {said}: {mark.why}", file=sys.stderr)
+            _print_mistakes(part, some, given[part])
 
 
 if __name__ == "__main__":
-    asyncio.run(_main(sys.argv[1:]))
+    asyncio.run(_exam() if sys.argv[1:] == ["--exam"] else _main(sys.argv[1:]))

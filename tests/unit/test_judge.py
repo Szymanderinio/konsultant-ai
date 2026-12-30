@@ -9,10 +9,13 @@ from konsultant_ai.answering.reply import Citation
 from konsultant_ai.evaluation import judge
 from konsultant_ai.evaluation.golden import GoldenItem
 from konsultant_ai.evaluation.judge import (
+    CANDIDATES,
+    JUDGE,
     MADE,
     SEED,
     Case,
     Mark,
+    exam_row,
     known_marks,
     labelled,
     made_wrong,
@@ -21,7 +24,7 @@ from konsultant_ai.evaluation.judge import (
     sent,
     table_row,
 )
-from konsultant_ai.evaluation.labels import LABELS, TO_LABEL, load_to_label
+from konsultant_ai.evaluation.labels import LABELS, TO_LABEL, Label, load_to_label
 
 QUOTE = Citation("pzu", "PZU Auto Szyby", 7, "Franszyza wynosi 300 zł & nie więcej.")
 TERM = "Zgłoś szkodę w ciągu 7 dni od zdarzenia."
@@ -161,3 +164,47 @@ async def test_a_judge_that_does_not_finish_has_not_said_good(
     given = await judge.ask(judge.CANDIDATES["Gemma 4 12B"], case("a01", good=True), "r")
     assert not given.good
     assert given.why.startswith("no mark")
+
+
+@pytest.mark.parametrize(
+    ("passed", "refused", "fit"), [(0, 0, "yes"), (1, 4, "yes"), (2, 0, "no"), (1, 6, "no")]
+)
+def test_the_exam_needs_agreement_and_at_most_one_bad_answer_let_through(
+    passed: int, refused: int, fit: str
+) -> None:
+    cases = [case(f"a{n}", good=n < 15) for n in range(30)]
+    said = [n >= refused if n < 15 else n - 15 < passed for n in range(30)]
+    given = [mark(one.id, good) for one, good in zip(cases, said, strict=True)]
+    assert exam_row(cases, given).split(" | ")[-2] == fit
+
+
+def test_the_exam_waits_for_every_label(tmp_path: Path) -> None:
+    first = next(one for one in load_to_label(TO_LABEL) if one.part == "exam")
+    labels = tmp_path / "labels.jsonl"
+    labels.write_text(Label(id=first.id, good=True, by="the owner").model_dump_json() + "\n")
+    with pytest.raises(SystemExit, match="29 of 30 answers have no label"):
+        labelled("exam", TO_LABEL, labels)
+
+
+async def test_the_exam_is_read_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[str] = []
+
+    async def reply(*_: object) -> AsyncGenerator[str]:
+        asked.append("one")
+        yield '{"why":"ok","good":true}'
+
+    monkeypatch.setattr(judge, "reply_pieces", reply)
+    file = tmp_path / "exam.jsonl"
+    cases = [case("a16", good=True), case("a17", good=False, answer="Franszyza to 400 zł.")]
+    first = await judge.read_exam(cases, file)
+    assert await judge.read_exam(cases, file) == first
+    assert len(asked) == 2
+
+    monkeypatch.setattr(judge, "RUBRIC", "Another rubric.")
+    with pytest.raises(SystemExit, match="already read"):
+        await judge.read_exam(cases, file)
+    assert len(asked) == 2
+
+
+def test_the_judge_is_one_of_the_candidates() -> None:
+    assert JUDGE in CANDIDATES
