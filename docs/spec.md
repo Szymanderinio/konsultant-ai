@@ -272,8 +272,8 @@ The new cut stays when, with Sonnet and the golden set asked again:
 - of 10 runs of the gate at most 1 is refused, and each of its three broken versions is refused once more;
 - `make compare-agent` passes with its limits as they are.
 
-**The second exam of the judge,** written on 2026-12-30 before its answers exist, agreed with the owner. The first one had no bad
-answer of Sonnet. Others plant errors in good answers and count what the judge catches; agreement with people does not show it
+**The second exam of the judge,** written on 2026-12-30 before its answers exist, agreed with the owner. It runs in M9, on the rented
+GPU, and M6 closes without it (the owner, 2026-12-30). The first one had no bad answer of Sonnet. Others plant errors in good answers and count what the judge catches; agreement with people does not show it
 ([AUDIT, NeurIPS 2026](https://neurips.cc/virtual/2026/161258), which also finds that 4 of 5 planted errors are no use as a test).
 
 - 60 answers that Sonnet gives after the new cut, each to another question, none of them in the first exam or its tuning set. In 40 of them one

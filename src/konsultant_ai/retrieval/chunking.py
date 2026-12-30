@@ -11,7 +11,7 @@ piece is: a word, a paragraph, or a paragraph within one section.
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from itertools import takewhile
+from itertools import accumulate, takewhile
 
 from konsultant_ai.corpus.blocks import CHAPTER_NUMBER, Block
 
@@ -38,6 +38,8 @@ class Chunk:
     characters. A citation needs the page of the quote, and a chunk can begin on the page before.
     `title` is where the text begins after the title of its chapter. Most chunks come from the
     middle of a chapter, where the document has no title: a quote starts after it.
+    `items` says where each paragraph, list item and table row after the first one starts: the text
+    alone does not show where one condition ends and the next begins.
     """
 
     document: str
@@ -45,6 +47,7 @@ class Chunk:
     variant: str = ""
     pages: tuple[tuple[int, int], ...] = ()
     title: int = 0
+    items: tuple[int, ...] = ()
 
     def page_at(self, position: int) -> int:
         return [page for start, page in self.pages if start <= position][-1]
@@ -64,7 +67,7 @@ def cut(
 def chunks_to_index(
     documents: dict[str, list[Block]], count: CountTokens, overlap: int = OVERLAP
 ) -> list[Chunk]:
-    """The chunks of the best way of cutting (`by_heading`), each with its variant and pages."""
+    """The chunks of the best way of cutting (`by_heading`), with all that a quote needs."""
     return [
         Chunk(
             document,
@@ -72,6 +75,7 @@ def chunks_to_index(
             variant,
             _pages([*title, *pieces]),
             len(_text(title)) + 1 if title and pieces else 0,
+            _items(title, pieces),
         )
         for document, blocks in documents.items()
         for title, pieces, variant in _with_variants(blocks, MAX_TOKENS, overlap, count)
@@ -179,6 +183,12 @@ def _words(blocks: list[Block]) -> list[Block]:
 
 def _text(pieces: list[Block]) -> str:
     return " ".join(piece.text for piece in pieces)
+
+
+def _items(title: list[Block], pieces: list[Block]) -> tuple[int, ...]:
+    """Where each piece after the first starts in `_text([*title, *pieces])`."""
+    lengths = (len(piece.text) + 1 for piece in [*title, *pieces][:-1])
+    return tuple(accumulate(lengths))[len(title) :]
 
 
 def _pages(pieces: list[Block]) -> tuple[tuple[int, int], ...]:

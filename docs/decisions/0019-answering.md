@@ -114,6 +114,8 @@ unknown driver the phone number of an insurer. The count over all
   questions have failed.
 - A reply that is stopped halfway has no price in its trace: a disputed sentence, a number that does not exist, a
   customer who left. The provider counts the tokens in the last piece of the stream.
+- A sentence ends where a paragraph, a list item or a table row of the document does, and never at a comma inside one
+  (changed on 2026-12-30; the rule and the reason are in [`spec.md`](../spec.md), M6, "The cut of the terms").
 - Neighbouring sentences are one quote, unless they are on two pages: then two, each with its page.
 - A quote is the text of the document in one piece. The title that decision 0010 puts in front of a chunk is left
   out: with it 420 of the 4846 quotes that can be given were not one piece, and 55 chunks have their title on an

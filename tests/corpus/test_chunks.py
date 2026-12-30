@@ -55,6 +55,14 @@ def test_every_quote_that_can_be_given_is_one_piece_of_its_document() -> None:
     assert [quote.text for quote in quotes if quote.text not in whole[quote.document]] == []
 
 
+def test_the_limit_of_towing_and_the_condition_of_the_next_item_are_two_quotes() -> None:
+    chunks = chunks_to_index(load_benchmark().documents, token_counter())
+    limits = {s.text for s in numbered(chunks).values() if "nie dalej niż 1200 km" in s.text}
+
+    assert limits
+    assert [text for text in limits if not text.endswith("1200 km od miejsca zdarzenia,")] == []
+
+
 def test_a_question_whose_quote_is_in_two_variants_names_one_of_them() -> None:
     benchmark = load_benchmark()
     chunks = chunks_to_index(benchmark.documents, token_counter())

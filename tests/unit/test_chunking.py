@@ -223,6 +223,30 @@ def test_a_chapter_without_a_text_has_no_text_after_its_title() -> None:
     assert (chunk.text, chunk.title) == ("§ 7 Uchylony", 0)
 
 
+def test_a_chunk_knows_where_its_paragraphs_and_items_start() -> None:
+    blocks = [
+        heading("§ 5"), paragraph("Holujemy pojazd:"), paragraph("po awarii, do 150 km,"),
+        paragraph("po kradzieży."),
+    ]  # fmt: skip
+
+    [chunk] = chunks_to_index({"pzu": blocks}, words)
+
+    # Not the first one: it goes on from the title of the chapter, and a quote skips the title.
+    assert [chunk.text[start:] for start in chunk.items] == [
+        "po awarii, do 150 km, po kradzieży.",
+        "po kradzieży.",
+    ]
+
+
+def test_a_paragraph_longer_than_a_chunk_starts_no_item_where_it_is_cut() -> None:
+    long = paragraph(" ".join(f"w{n}" for n in range(25)))
+
+    chunks = chunks_to_index({"pzu": [long, paragraph("koniec")]}, lambda text: words(text) * 45)
+
+    starts = [chunk.text[start:].split()[0] for chunk in chunks for start in chunk.items]
+    assert starts == ["koniec"]
+
+
 def test_a_chunk_knows_the_page_of_every_place_in_its_text() -> None:
     blocks = [
         heading("§ 5", 4), paragraph("a b c d", 4), paragraph("e f g h", 5),
