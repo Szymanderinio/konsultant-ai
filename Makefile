@@ -60,7 +60,7 @@ compare-search: up lemma-model  ## compare searches and rerankers (needs `make c
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_search $(if $(FIRST),--first $(FIRST)) $(if $(SHORT),--short)
 
 compare-answers: up lemma-model  ## compare the answering models (needs `make index`, a Claude key and Ollama; costs about 2 USD), write the table in docs/measurements.md
-	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_answers $(if $(FIRST),--first $(FIRST))
+	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_answers $(if $(FIRST),--first $(FIRST)) $(if $(BATCH),--batch)
 
 compare-agent: up lemma-model  ## let the agent talk through the scripted conversations (needs `make index` and a Claude key; costs about 1.25 USD), write the table in docs/measurements.md
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.compare_agent $(if $(TUNING),--tuning) $(if $(RUNS),--runs $(RUNS)) $(if $(HAIKU),--haiku)

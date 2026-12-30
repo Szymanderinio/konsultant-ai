@@ -92,6 +92,9 @@ search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth
 - **The customer waits 4.3 seconds** for the first text (20 questions one by one, median of the 18 that got an
   answer, slowest 6.5), with the search on a laptop included: `experiments/over_http.py`, 2026-12-28. The table above
   is the model alone.
+- **A batch costs half and answers as well:** `make compare-answers BATCH=1`, 2026-12-30: 133 of 137 good for 0.84 USD,
+  live 133 for 1.69 USD, and no question has another mark, though only 26 replies have the same text. It took 2 minutes
+  20 seconds; Anthropic promises 24 hours. A batch has no seconds to measure, so the table comes from live answers.
 - **Bielik is the backup** when Claude does not answer a question about the terms, as long as the customer has seen
   nothing. The steps of the agent have no backup: it offers a consultant.
 

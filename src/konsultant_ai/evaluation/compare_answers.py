@@ -20,6 +20,7 @@ from contextlib import aclosing
 from dataclasses import dataclass
 from datetime import date
 from difflib import SequenceMatcher
+from functools import partial
 from pathlib import Path
 from statistics import median
 from time import perf_counter
@@ -41,6 +42,7 @@ from konsultant_ai.answering.reply import CheckedReply, Citation, NoAnswerError,
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import ROOT, SOURCES
 from konsultant_ai.corpus.sources import Source, load_sources
+from konsultant_ai.evaluation.batch import finished
 from konsultant_ai.evaluation.compare import MEASUREMENTS, holds_answer, put_table
 from konsultant_ai.evaluation.compare_search import p95
 from konsultant_ai.evaluation.golden import (
@@ -91,7 +93,7 @@ class Record(BaseModel):
     citations: list[Citation]
     answer: str
     checked_s: float | None  # the first words, their quotes already checked
-    whole_s: float
+    whole_s: float  # 0 in a batch, where nobody waits for it
     usd: float
     raw: str = ""
 
@@ -371,30 +373,58 @@ async def load_questions(first: int | None = None) -> tuple[list[Question], list
     return (await find_passages(load_golden(GOLDEN), sources))[:first], sources
 
 
+def _sent(question: Question, sources: Sequence[Source]) -> list[Message]:
+    titles = {source.id: source.title for source in sources}
+    return messages(question.item.question, question.passages, titles)
+
+
+def _identity(model: AnswerModel, sources: Sequence[Source], question: Question) -> object:
+    return [*settings_of(model), Reply.model_json_schema(), _sent(question, sources)]
+
+
 async def run_model(
     model: AnswerModel, questions: Sequence[Question], sources: Sequence[Source], at_once: int = 1
 ) -> list[Record]:
     """The model asked as the service asks it; the records in the order of the questions."""
-    titles = {source.id: source.title for source in sources}
     by_id = {source.id: source for source in sources}
-
-    def sent(question: Question) -> list[Message]:
-        return messages(question.item.question, question.passages, titles)
-
-    def identity(question: Question) -> object:
-        return [*settings_of(model), Reply.model_json_schema(), sent(question)]
 
     async def pay(question: Question, request: str) -> Record:
         checked = CheckedReply(question.passages, by_id)
-        return await ask_model(model, question, sent(question), checked, request)
+        return await ask_model(model, question, _sent(question, sources), checked, request)
 
-    ask = kept(records_file(model, "service"), identity, pay)
+    ask = kept(records_file(model, "service"), partial(_identity, model, sources), pay)
     name = model.name.split("/")[-1]
     parts = [answers(name, questions[start::at_once], ask) for start in range(at_once)]
     given = {record.id: record for part in await asyncio.gather(*parts) for record in part}
     return [
         _checked_again(record, CheckedReply(question.passages, by_id))
         for question, record in ((question, given[question.item.id]) for question in questions)
+    ]
+
+
+async def run_batch(
+    model: AnswerModel, questions: Sequence[Question], sources: Sequence[Source]
+) -> list[Record]:
+    """The same questions at half the price, without the seconds. The replies are kept apart from
+    those of `run_model`, whose table needs the seconds."""
+    by_id = {source.id: source for source in sources}
+    file = records_file(model, "batch")
+    known = known_records(file)
+    requests = {q.item.id: request_id(_identity(model, sources, q)) for q in questions}
+    new = {q.item.id: _sent(q, sources) for q in questions if requests[q.item.id] not in known}
+    key = Settings().anthropic_api_key
+    if new and key is not None:
+        done = await finished(model, new, Reply, key)
+        with file.open("a", encoding="utf-8") as lines:
+            for name, one in done.items():
+                known[requests[name]] = Record(
+                    id=name, request=requests[name], outcome="answered", citations=[], answer="",
+                    checked_s=None, whole_s=0, usd=one.usd, raw=one.raw,
+                )  # fmt: skip
+                lines.write(known[requests[name]].model_dump_json() + "\n")
+    return [
+        _checked_again(known[requests[q.item.id]], CheckedReply(q.passages, by_id))
+        for q in questions
     ]
 
 
@@ -447,10 +477,28 @@ async def measure(first: int | None) -> tuple[str, list[str]]:
     return table, not_good(questions, of_claude[CHOSEN])
 
 
+async def measure_batch(first: int | None) -> list[str]:
+    questions, sources = await load_questions(first)
+    model = CLAUDE[CHOSEN]
+    records = await run_batch(model, questions, sources)
+    good = sum(is_good(q, r) for q, r in zip(questions, records, strict=True))
+    usd = sum(record.usd for record in records)
+    return [
+        f"{CHOSEN} in a batch: good {good} of {len(records)}, {usd:.2f} USD",
+        split_line(CHOSEN, questions, records),
+        *not_good(questions, records),
+    ]
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Compare the answering models.")
     parser.add_argument("--first", type=int, help="only this many questions, and only print")
-    first = cast(int | None, parser.parse_args(argv).first)
+    parser.add_argument("--batch", action="store_true", help="half the price, no seconds, no table")
+    given = parser.parse_args(argv)
+    first = cast(int | None, given.first)
+    if cast(bool, given.batch):
+        print(*asyncio.run(measure_batch(first)), sep="\n")
+        return 0
     table, wrong = asyncio.run(measure(first))
     print(table, "", f"{CHOSEN}, not good:", *wrong, sep="\n")
     if first is None:
