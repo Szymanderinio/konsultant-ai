@@ -2,9 +2,11 @@
 tokenizer (17 MB)."""
 
 import re
+from itertools import pairwise
 
 import pytest
 
+from experiments.cut_quotes import goes_on
 from konsultant_ai.answering.reply import cited
 from konsultant_ai.answering.sentences import numbered
 from konsultant_ai.evaluation.compare import holds_answer, load_benchmark
@@ -61,6 +63,24 @@ def test_the_limit_of_towing_and_the_condition_of_the_next_item_are_two_quotes()
 
     assert limits
     assert [text for text in limits if not text.endswith("1200 km od miejsca zdarzenia,")] == []
+
+
+def test_no_sentence_that_a_quote_can_be_goes_on_in_the_next_one() -> None:
+    chunks = chunks_to_index(load_benchmark().documents, token_counter())
+
+    apart = [
+        right.text[:40]
+        for chunk in chunks
+        for left, right in pairwise(numbered([chunk]).values())
+        if left.end > chunk.title and goes_on(left.text, right.text)
+    ]
+
+    assert apart == [
+        "z dnia 29 maja 2026 r.",  # the text under the title of the act
+        "w wartości netto plus 50% VAT, odszkodow",  # a row that the reader of tables broke off
+        "ustalone uchwałą Zarządu Powszechnego Za",  # under the title of the terms
+        "jakie są rodzaje świadczeń i ich limity",  # under a heading
+    ]
 
 
 def test_a_question_whose_quote_is_in_two_variants_names_one_of_them() -> None:

@@ -2,8 +2,10 @@
 
     uv run --group embeddings --group lemmas python -m experiments.cut_quotes [before]
 
-Reads the replies of Claude Sonnet 5.6 that `make compare-answers` keeps, so it is free. `before`
-reads the last kept replies to other prompts: a count that says 0 has to find the cut quotes there.
+Reads the replies of Claude Sonnet 5.6 that `make compare-answers` keeps, so right after that
+command it is free; when a prompt has changed since, it asks Sonnet about it and pays. `before`
+reads the last kept replies to other prompts: a count that says 0 has to find the cut quotes
+there.
 The borders come from the documents and not from `Chunk.items`: a mistake there would hide itself.
 A border of a block is not enough: the PDF reader starts one where a sentence crosses a column or a
 page, so the text on both sides of the quote is read too.
