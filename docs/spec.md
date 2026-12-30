@@ -282,6 +282,14 @@ fact of the conversation covered, and is each point of the summary true.
   reported.
 - When it does not pass, the result is reported as it is. A change of the prompt is tried on other conversations first.
 
+The second run did not pass, 35 of 40, and the 5 facts were read. Four times the agent handed over after the second message, by
+its rule about two turns without an answer, so the customer never said the fact of the third one. Once the fact was there in
+other words ("nie jedzie"). Written on 2026-12-30, before a third run:
+
+- A fact counts only when the customer had sent the message with it. The table names the facts that were not said.
+- The first two runs are marked again as they are; the marks before and after are both reported.
+- The third run decides, with the same pass marks. The agent is not changed, and there is no fourth.
+
 **The gate in CI** (`make gate`), written on 2026-12-30 before its first run. DoorDash blocks a changed prompt in the
 same way, with a suite of tests that every change of a prompt starts
 ([a summary](https://www.zenml.io/llmops-database/rag-based-dasher-support-automation-with-llm-guardrails-and-quality-monitoring);

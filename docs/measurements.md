@@ -96,13 +96,13 @@ the customer gave, and no number that nobody said ([`spec.md`](spec.md), M6)? Mo
 
 | Mark | Result | Passes | Passed |
 |---|---|---|---|
-| Hand-offs that hold every fact | 39 of 40 | at least 38 | yes |
-| Hand-offs with a number that nobody said | 7 of 40 | 0 | **no** |
+| Hand-offs that hold every fact | 35 of 40 | at least 38 | **no** |
+| Hand-offs with a number that nobody said | 0 of 40 | 0 | yes |
 
-- facts found: 195 of 196
+- facts found: 191 of 196
 - conversations without a hand-off: 0
-- missed: h09 call before 14 (1)
-- USD for a conversation: 0.0260 on average
+- missed: h09 call before 14 (4), h04 the car cannot be driven (1)
+- USD for a conversation: 0.0266 on average
 
 <!-- make hand-offs: end -->
 

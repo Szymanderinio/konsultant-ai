@@ -15,9 +15,9 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 from statistics import mean
-from typing import ClassVar, Literal
+from typing import ClassVar, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from konsultant_ai.agent.policies import load_policies
 from konsultant_ai.corpus.build import ROOT
@@ -43,6 +43,7 @@ class Fact(BaseModel):
 
     what: str
     found_by: str  # a regular expression, in any case of letters
+    turn: int = Field(default=1, ge=1)  # the message in which the customer says it
 
     @field_validator("found_by")
     @classmethod
@@ -64,6 +65,12 @@ class Case(BaseModel):
     facts: list[Fact] = Field(min_length=1)
     policies_down: bool = False
 
+    @model_validator(mode="after")
+    def _facts_are_said(self) -> Self:
+        if late := [fact.what for fact in self.facts if fact.turn > len(self.turns)]:
+            raise ValueError(f"no such turn in {self.id}: {', '.join(late)}")
+        return self
+
 
 def load_cases(path: Path) -> list[Case]:
     lines = path.read_text(encoding="utf-8").splitlines()
@@ -78,13 +85,18 @@ def scenario(case: Case) -> Scenario:
     )  # fmt: skip
 
 
+def given(case: Case, talk: Talk) -> list[Fact]:
+    """The agent may hand over before the script ends; what was not said yet nobody can pass on."""
+    return [fact for fact in case.facts if fact.turn <= len(talk.turns)]
+
+
 def missed(case: Case, talk: Talk) -> list[str]:
-    row = talk.hand_off
+    row, facts = talk.hand_off, given(case, talk)
     if row is None:
-        return [fact.what for fact in case.facts]
+        return [fact.what for fact in facts]
     fields = [row.policy_number, row.claim_number, row.customer_wants, row.summary, *row.failed]
     text = "\n".join(field for field in fields if field)
-    return [f.what for f in case.facts if not re.search(f.found_by, text, re.IGNORECASE)]
+    return [f.what for f in facts if not re.search(f.found_by, text, re.IGNORECASE)]
 
 
 def invented(talk: Talk) -> set[str]:
@@ -125,12 +137,17 @@ def marks(cases: Sequence[Case], done: Sequence[Talk]) -> list[tuple[str, int, i
 def table(cases: Sequence[Case], done: Sequence[Talk]) -> list[str]:
     pairs = list(zip(cases, done, strict=True))
     lost = Counter(f"{case.id} {what}" for case, talk in pairs for what in missed(case, talk))
-    facts = sum(len(case.facts) for case in cases)
+    facts = sum(len(given(case, talk)) for case, talk in pairs)
+    unsaid = Counter(
+        f"{case.id} {fact.what}"
+        for case, talk in pairs
+        for fact in case.facts
+        if fact not in given(case, talk)
+    )
     rows = [
         f"| {what} | {n} of {of} | {passes} | {'yes' if passed else '**no**'} |"
         for what, n, of, passes, passed in marks(cases, done)
     ]
-    names = ", ".join(f"{what} ({n})" for what, n in sorted(lost.items(), key=lambda x: (-x[1], x)))
     return [
         "| Mark | Result | Passes | Passed |",
         "|---|---|---|---|",
@@ -138,9 +155,15 @@ def table(cases: Sequence[Case], done: Sequence[Talk]) -> list[str]:
         "",
         f"- facts found: {facts - lost.total()} of {facts}",
         f"- conversations without a hand-off: {sum(talk.hand_off is None for talk in done)}",
-        f"- missed: {names or 'none'}",
+        f"- missed: {_named(lost)}",
+        f"- not said, because the hand-off came earlier: {_named(unsaid)}",
         f"- USD for a conversation: {mean(talk.usd for talk in done):.4f} on average",
     ]
+
+
+def _named(facts: Counter[str]) -> str:
+    most_first = sorted(facts.items(), key=lambda x: (-x[1], x))
+    return ", ".join(f"{what} ({n})" for what, n in most_first) or "none"
 
 
 def written(cases: Sequence[Case], done: Sequence[Talk]) -> str:

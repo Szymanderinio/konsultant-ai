@@ -1,5 +1,6 @@
 """The marks of `make hand-offs`, on hand-offs written by hand."""
 
+import re
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -49,9 +50,9 @@ ROW = HandOff(
 
 
 def talk(row: HandOff | None = ROW, case: Case = CASE, *events: AgentEvent) -> Talk:
-    said = case.turns[-1]
-    turn = Turn(said, [*events, HandedOff("customer_asked")], 0.5, 1.0)
-    return Talk(scenario(case), [turn], [], ["hand_off"], 0.02, 1, 2000, hand_off=row)
+    turns = [Turn(said, [*events], 0.5, 1.0) for said in case.turns]
+    turns[-1].events.append(HandedOff("customer_asked"))
+    return Talk(scenario(case), turns, [], ["hand_off"], 0.02, 1, 2000, hand_off=row)
 
 
 def test_a_fact_is_found_in_the_fields_and_in_the_words() -> None:
@@ -59,6 +60,30 @@ def test_a_fact_is_found_in_the_fields_and_in_the_words() -> None:
     no_fields = ROW.model_copy(update={"policy_number": None, "failed": []})
     assert missed(CASE, talk(no_fields)) == ["the policy", "policies down"]
     assert missed(CASE, talk(ROW.model_copy(update={"customer_wants": ""}))) == ["a tow truck"]
+
+
+LATE = CASE.model_copy(
+    update={
+        "turns": [*CASE.turns, "Niech dzwoni przed 14."],
+        "facts": [*CASE.facts, Fact(what="call before 14", found_by=r"\b14\b", turn=2)],
+    }
+)
+
+
+def test_a_fact_counts_only_when_the_customer_had_the_time_to_say_it() -> None:
+    whole = talk(case=LATE)
+    early = replace(whole, turns=whole.turns[:1])
+    assert missed(LATE, whole) == ["call before 14"]
+    assert missed(LATE, early) == []
+    lines = table([LATE, LATE], [whole, early])
+    assert "- facts found: 6 of 7" in lines
+    assert "- not said, because the hand-off came earlier: h01 call before 14 (1)" in lines
+
+
+def test_a_fact_of_a_turn_that_is_not_there_is_refused() -> None:
+    facts = [{"what": "x", "found_by": "x", "turn": 2}]
+    with pytest.raises(ValueError, match="turn"):
+        _ = Case.model_validate({**CASE.model_dump(), "facts": facts})
 
 
 def test_a_conversation_without_a_hand_off_holds_no_fact() -> None:
@@ -164,6 +189,10 @@ def test_the_ten_conversations_are_new_and_their_customers_give_the_facts() -> N
             said = " ".join(str(turn) for turn in case.turns)
             row = ROW.model_copy(update={"policy_number": None, "failed": [], "summary": said})
             assert set(missed(case, talk(row, case))) <= from_code
+            for fact in case.facts:
+                asked = re.compile(fact.found_by, re.IGNORECASE)
+                heard = [n for n, x in enumerate(case.turns, 1) if asked.search(str(x))]
+                assert fact.what in from_code or fact.turn == heard[0], (case.id, fact.what)
 
 
 def test_a_pattern_that_is_not_one_is_refused() -> None:
