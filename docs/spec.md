@@ -259,6 +259,14 @@ Result: two calls passed the code on 24 of the 32 instead of 18, and Sonnet pass
 not answer customers, and Sonnet does. So the judge did not read these answers, the 20 questions of the gate were not
 asked, and 11B was not tried ([decision 0023](decisions/0023-no-weak-backup.md)).
 
+**The words of the answers,** written on 2026-12-30 before the run. The judge has passed its exam, so it reads every answer
+that Sonnet gave to the golden set, next to its quotes (`experiments/words_of_answers.py`).
+
+- Reported: how many the judge calls bad, apart for those whose quote code calls right, and how many got no mark. There is no
+  pass mark: this is the first count, and it changes nothing by itself.
+- Every answer called bad is read against the terms, and both counts are reported: called bad, and bad after reading.
+- The judge let 1 of 16 bad answers through in its exam, so the count is a lower limit, and the text says so.
+
 **The hand-off** (`make hand-offs`), written on 2026-12-30 before any run. M5 counts whether a consultant came in the right
 turn. This counts whether the consultant has to ask the customer again. Google scores the summaries of its
 [Agent Assist](https://docs.cloud.google.com/agent-assist/docs/summarization-autoeval-metrics) in the same two ways: is each
