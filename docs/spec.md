@@ -236,6 +236,22 @@ Written before it was run: the judge reads the 15 answers once more, and the mar
 nothing in the choice. When more than 1 differs, one reading is not enough to trust, and the owner decides before the
 exam whether every answer is read three times. Result (`experiments/judge_again.py`): 0 of 15 differ.
 
+**Bielik prepared better,** written on 2026-12-30 before any run, at the owner's request. Decision 0023 took Bielik 7B out as
+the backup by its score alone. Read one by one, the 7 of its 9 tuning answers that are bad fall into two groups: in 5 the
+words are in a sentence that it read and did not name, and in 2 it misread the text. So the first try is two calls: one
+names the sentences, and the next one sees only those and writes. [Command R](https://huggingface.co/CohereForAI/c4ai-command-r-35b)
+works in such steps: first the relevant documents, then what it will cite, then the answer.
+
+- It is tuned on 32 golden questions that are neither in the exam nor in the gate, and every try is reported.
+- A question passes when code finds the right quote, or no answer where the passages hold none, no number from nowhere, and
+  the judge calls the words good. The judge counts here only when it has passed its exam.
+- A more complicated way replaces a simpler one only when it passes at least 3 questions more.
+- Then the best way answers the 20 questions of the gate, once. Bielik is the backup again when at least 19 pass the code, the
+  limit of the main model, and the judge calls at most 1 of its answers bad.
+- When 7B does not pass, 11B gets the same preparation and one reading of the 20. When neither passes, a consultant stays
+  the answer to an outage, and the results are reported with the reasons.
+- The seconds until the first words are reported and decide nothing: they belong to the laptop, and M9 measures a GPU.
+
 **The hand-off** (`make hand-offs`), written on 2026-12-30 before any run. M5 counts whether a consultant came in the right
 turn. This counts whether the consultant has to ask the customer again. Google scores the summaries of its
 [Agent Assist](https://docs.cloud.google.com/agent-assist/docs/summarization-autoeval-metrics) in the same two ways: is each

@@ -124,11 +124,12 @@ Sonnet. Each is marked as good or bad against its own quotes, without the name o
 [`labels.jsonl`](labels.jsonl); the rule for "bad" and
 the pass marks of the judge are in [`docs/spec.md`](../docs/spec.md), M6, committed before the draw. The first 15
 (`tuning`) are for the rubric and the choice of the judge: Claude marked 14 of them and the owner approved the marks
-after reading the reasons; the owner decided the one in doubt. The other 30 (`exam`) are for the owner to label, and the
+after reading the reasons; the owner decided the one in doubt. The other 30 (`exam`) are the exam: the
 judge reads them once (`make judge EXAM=1`): it stops while a label is missing, keeps its marks in `judge-exam.jsonl`
 and refuses to read them again with another rubric or model.
-Ten Claude agents marked the 30 on their own, each in another order, and the owner labels with their marks and reasons in
-sight. The labels are not independent of Claude, and `by` will say so. How the agents marked comes here after the exam:
+Ten Claude agents marked the 30 on their own, each in another order. The owner read 8 of the answers with their marks and
+reasons in sight and called all 8 bad; for the other 22 the owner took the mark that most of the agents gave. The labels are
+not independent of Claude, and `by` says which is which. How the agents marked comes here after the exam:
 who changes the rubric should not read it before.
 
 ## 20 questions for the gate (2026-12-30)
