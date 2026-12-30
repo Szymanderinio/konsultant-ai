@@ -13,7 +13,6 @@ from contextlib import aclosing
 from pydantic import ValidationError
 
 from konsultant_ai.answering.gateway import Call, reply_pieces
-from konsultant_ai.evaluation.compare_answers import request_id, settings_of
 from konsultant_ai.evaluation.judge import (
     CANDIDATES,
     JUDGE,
@@ -21,6 +20,7 @@ from konsultant_ai.evaluation.judge import (
     kept_in,
     known_marks,
     labelled,
+    request_of,
     sent,
 )
 
@@ -30,7 +30,7 @@ async def main() -> None:
     first = known_marks(kept_in(JUDGE))
     differ = 0
     for case in cases:
-        before = first[request_id([settings_of(model), sent(case)])].good
+        before = first[request_of(model, case)].good
         call = Call()
         async with aclosing(reply_pieces(model, sent(case), None, call, Verdict)) as pieces:
             raw = "".join([piece async for piece in pieces])

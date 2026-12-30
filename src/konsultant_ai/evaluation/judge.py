@@ -11,6 +11,7 @@ are in `eval/judge-exam.jsonl`, and there a new rubric or model is refused.
 import asyncio
 import random
 import re
+import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from contextlib import aclosing
@@ -34,6 +35,14 @@ from konsultant_ai.evaluation.metrics import cohen_kappa
 
 MARKS = ROOT / "data" / "cache" / "judge"
 EXAM_MARKS = ROOT / "eval" / "judge-exam.jsonl"
+DECIDES = (  # what a mark of the exam depends on
+    "src/konsultant_ai/evaluation/judge.py",
+    "src/konsultant_ai/evaluation/labels.py",
+    "src/konsultant_ai/evaluation/compare_answers.py",
+    "src/konsultant_ai/answering/gateway.py",
+    "eval/labels.jsonl",
+    "eval/answers-to-label.jsonl",
+)
 DEADLINE_S = 600  # a local model that thinks; nobody waits for a mark
 MADE = 20
 SEED = 20261230
@@ -172,6 +181,12 @@ def labelled(part: str, to_label: Path = TO_LABEL, labels: Path = LABELS) -> lis
     return [Case(one.id, one.question, one.citations, one.answer, good[one.id]) for one in answers]
 
 
+def request_of(model: AnswerModel, case: Case) -> str:
+    """All that a mark depends on."""
+    shape = Verdict.model_json_schema()
+    return request_id([settings_of(model), shape, DEADLINE_S, sent(case)])
+
+
 async def ask(model: AnswerModel, case: Case, request: str) -> Mark:
     """An answer without a mark counts as bad: nobody has said that it is good."""
     start = perf_counter()
@@ -203,7 +218,7 @@ async def marks(model: AnswerModel, cases: Sequence[Case], file: Path) -> list[M
     known = known_marks(file)
     found: list[Mark] = []
     for case in cases:
-        request = request_id([settings_of(model), sent(case)])
+        request = request_of(model, case)
         if request not in known:
             known[request] = await ask(model, case, request)
             with file.open("a", encoding="utf-8") as kept:
@@ -212,10 +227,17 @@ async def marks(model: AnswerModel, cases: Sequence[Case], file: Path) -> list[M
     return found
 
 
-async def read_exam(cases: Sequence[Case], file: Path = EXAM_MARKS) -> list[Mark]:
+def uncommitted() -> list[str]:
+    """The files that decide a mark and differ from the last commit."""
+    command = ["git", "-C", str(ROOT), "status", "--porcelain", "--", *DECIDES]
+    lines = subprocess.run(command, capture_output=True, text=True, check=True).stdout.splitlines()  # noqa: S603 -- fixed words
+    return [line[3:] for line in lines]
+
+
+async def read_exam(cases: Sequence[Case], file: Path) -> list[Mark]:
     """A judge changed after the exam would be fitted to it, so a second one is refused."""
     model = CANDIDATES[JUDGE]
-    requests = {request_id([settings_of(model), sent(case)]) for case in cases}
+    requests = {request_of(model, case) for case in cases}
     if known_marks(file).keys() - requests:
         raise SystemExit(f"{file.name}: the exam is already read, by another judge or rubric")
     return await marks(model, cases, file)
@@ -302,14 +324,16 @@ def _print_mistakes(part: str, cases: Sequence[Case], given: Sequence[Mark]) -> 
             print(f"  {part}, {case.id}: said {said}: {mark.why}", file=sys.stderr)
 
 
-async def _exam() -> None:
-    cases = labelled("exam")
-    given = await read_exam(cases)
+async def exam() -> None:
+    if changed := uncommitted():
+        raise SystemExit(f"commit first, the exam is read once: {', '.join(changed)}")
+    cases = labelled("exam", TO_LABEL, LABELS)
+    given = await read_exam(cases, EXAM_MARKS)
     print(*EXAM_HEADER, exam_row(cases, given), sep="\n")
     _print_mistakes("exam", cases, given)
 
 
-async def _main(names: Sequence[str]) -> None:
+async def compare(names: Sequence[str]) -> None:
     used = {one.question_id for one in load_to_label(TO_LABEL)}
     tuning = labelled("tuning")
     cases = {
@@ -328,5 +352,9 @@ async def _main(names: Sequence[str]) -> None:
             _print_mistakes(part, some, given[part])
 
 
+def main(arguments: Sequence[str]) -> None:
+    asyncio.run(exam() if arguments == ["--exam"] else compare(arguments))
+
+
 if __name__ == "__main__":
-    asyncio.run(_exam() if sys.argv[1:] == ["--exam"] else _main(sys.argv[1:]))
+    main(sys.argv[1:])
