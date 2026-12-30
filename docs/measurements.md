@@ -11,10 +11,10 @@ do not promise the same on new questions. The search is told the customer's insu
 |---|---|---|
 | Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (96 and 92 of 122), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | a reranker: from 96 to 107 of 122; BM25 beside it: a tie, with or without lemmatisation (108 and 106), table below |
-| Does the hand-off summary spare the consultant a question back to the customer? | M6 | not measured yet: the conversations wait for the owner's yes |
+| Does the hand-off summary spare the consultant a question back to the customer? | M6 | in the third run 39 of 40 hand-offs hold every fact, 0 have a number that nobody said, table below |
 | How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 133 of 137; the model's first words after 2.6 s; 12.37 USD per 1000 questions, table below |
 | Does the agent take the right step, and is a claim opened only after a yes? | M5 | 76 of 80 conversations as they should be, 0 claims without a yes, table below |
-| Do the words of the answer say what its quote says? | M6 | not measured yet: a judge is chosen, its exam is not read |
+| Do the words of the answer say what its quote says? | M6 | not measured yet: the judge passed an exam with no bad answer of Sonnet in it, below |
 | Does the gate in CI refuse a broken prompt? | M6 | three broken versions in 3 runs of 3; 1 of 10 runs of a good one too, table below |
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
@@ -58,6 +58,11 @@ The exam, `make judge EXAM=1`, read once on 2026-12-30. The marks are in `eval/j
 
 - The pass marks were written before: kappa at least 0.61, at most 1 bad answer called good. 1 of 16 still allows up to 30%
   (95% interval).
+- **What the exam does not show:** whether the judge catches the mistakes of the model that answers customers. Of the 16 bad
+  answers Bielik 7B wrote 14 and Claude Haiku 5.5 wrote 2, and the judge let 1 of those 2 through. None is from Claude
+  Sonnet 5.6: all 6 of its answers in the exam are good.
+- "Bad" means that the quote does not say it, and that is not the same as untrue. In a16, a22, a30, a31, a35 and a41 the
+  fact that the judge missed in the quote is in the terms, outside the quote.
 - The two answers without a mark are bad ones, so counting them as bad helped the judge: it named 13 of the 16 itself.
 - Its mistake is a27. The quote joins two items of a list: "not further than 1200 km" and the condition of the next item,
   "when the towing vehicle cannot carry people". The answer repeats the condition as the quote has it, and the judge saw only

@@ -53,7 +53,11 @@ the one good answer called bad. The limit stays, because another one would be an
 |---|---|---|---|---|
 | 0.93 | 1 of 16 | 0 of 14 | 2, both bad answers | yes |
 
-So this judge is used. Its mistake (a27) starts in our cut of the terms: [`measurements.md`](../measurements.md).
+It passed by the rule. Its mistake (a27) starts in our cut of the terms: [`measurements.md`](../measurements.md).
+
+**Found after the exam:** Bielik 7B wrote 14 of the 16 bad answers and Haiku 2, and the judge let 1 of those 2 through. No bad
+answer is from Sonnet, which answers the customers. Before the judge says anything about Sonnet, it has to be tried on bad
+answers of Sonnet.
 
 ## Consequences
 

@@ -259,8 +259,9 @@ Result: two calls passed the code on 24 of the 32 instead of 18, and Sonnet pass
 not answer customers, and Sonnet does. So the judge did not read these answers, the 20 questions of the gate were not
 asked, and 11B was not tried ([decision 0023](decisions/0023-no-weak-backup.md)).
 
-**The words of the answers,** written on 2026-12-30 before the run. The judge has passed its exam, so it reads every answer
-that Sonnet gave to the golden set, next to its quotes (`experiments/words_of_answers.py`).
+**The words of the answers,** written on 2026-12-30 before the run. The judge reads every answer that
+Sonnet gave to the golden set, next to its quotes (`experiments/words_of_answers.py`). Not run yet: the exam had no bad
+answer of Sonnet in it ([`measurements.md`](measurements.md)), so the judge is first tried on some.
 
 - Reported: how many the judge calls bad, apart for those whose quote code calls right, and how many got no mark. There is no
   pass mark: this is the first count, and it changes nothing by itself.
