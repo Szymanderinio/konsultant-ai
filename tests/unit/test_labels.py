@@ -1,6 +1,7 @@
 """The draw of the answers to label: which ones a person gets, and that the exam stays unseen."""
 
 import asyncio
+from collections import Counter
 
 import pytest
 
@@ -90,7 +91,7 @@ def test_too_few_answers_stop_the_draw() -> None:
         _ = draw(GIVEN, {"small": (5, 6)}, seed=1)
 
 
-def test_an_answer_of_the_exam_is_labelled_by_the_owner() -> None:
+def test_the_labels_say_which_answers_of_the_exam_the_owner_read() -> None:
     parts = {one.id: one.part for one in load_to_label(TO_LABEL)}
     labels = load_labels(LABELS)
 
@@ -98,8 +99,10 @@ def test_an_answer_of_the_exam_is_labelled_by_the_owner() -> None:
     assert {label.id for label in labels if parts[label.id] == "tuning"} == {
         f"a{number:02}" for number in range(1, 16)
     }
-    exam = [label for label in labels if parts[label.id] == "exam"]
-    assert [label.id for label in exam if not label.by.startswith("the owner")] == []
+    assert Counter(label.by for label in labels if parts[label.id] == "exam") == {
+        "the owner, who saw the marks of ten Claude agents": 8,
+        "Claude, approved by the owner": 22,
+    }
 
 
 def test_a_bad_answer_has_a_reason() -> None:
