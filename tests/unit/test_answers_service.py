@@ -8,7 +8,7 @@ from langfuse import Langfuse
 
 from konsultant_ai.answering import gateway
 from konsultant_ai.answering.answer import Failed
-from konsultant_ai.answering.gateway import BIELIK, HAIKU, AnswerModel
+from konsultant_ai.answering.gateway import HAIKU, AnswerModel
 from konsultant_ai.api import answers as service
 from konsultant_ai.config import Settings
 from konsultant_ai.retrieval import terms
@@ -80,7 +80,7 @@ def steps(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return seen
 
 
-async def test_the_models_are_loaded_before_a_customer_and_the_chosen_one_is_asked_first(
+async def test_the_models_are_loaded_before_a_customer_and_only_the_chosen_one_is_asked(
     steps: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(service, "ANSWERS_WITH", HAIKU)
@@ -88,7 +88,7 @@ async def test_the_models_are_loaded_before_a_customer_and_the_chosen_one_is_ask
         assert steps == ["read"]
         given = [event async for event in answerer.answer("Ile mam dni?", "PZU")]
         assert given == [Failed(after_words=False)]
-    assert steps == ["read", "read", HAIKU.name, BIELIK.name, *CLOSED]
+    assert steps == ["read", "read", HAIKU.name, *CLOSED]
 
 
 async def test_everything_is_closed_when_the_app_fails(steps: list[str]) -> None:

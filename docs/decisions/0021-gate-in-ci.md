@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-30).
+Accepted (2026-12-30): the owner chose the limit of 19 and one run, after reading what 18 and three runs would change.
 
 ## Context
 

@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from qdrant_client import AsyncQdrantClient
 
 from konsultant_ai.answering.answer import Answerer, Done, Event, NoAnswer, Text
-from konsultant_ai.answering.gateway import ANSWERS_WITH, BIELIK, GatewayModel
+from konsultant_ai.answering.gateway import ANSWERS_WITH, GatewayModel
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import SOURCES
 from konsultant_ai.corpus.sources import load_sources
@@ -79,7 +79,7 @@ async def open_answerer(settings: Settings) -> AsyncGenerator[Answerer]:
         search = TermsSearch(client, encoder(BGE_M3), lemmatizer(), reranker(BGE))
         try:
             await search.load()
-            models = [GatewayModel(ANSWERS_WITH, settings.anthropic_api_key), GatewayModel(BIELIK)]
+            models = [GatewayModel(ANSWERS_WITH, settings.anthropic_api_key)]
             traces = open_traces(settings)
             try:
                 yield Answerer(search, models, load_sources(SOURCES), traces)

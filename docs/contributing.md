@@ -25,7 +25,7 @@ curl -N localhost:8000/conversations/<id>/messages -H 'content-type: application
   -d '{"text": "Zgłoś szkodę: wczoraj ktoś porysował mi drzwi. Polisa PL-318542."}'
 ```
 
-The backup model is optional and runs in [Ollama](https://ollama.com):
+`make compare-answers` also asks a local model, in [Ollama](https://ollama.com):
 `ollama pull SpeakLeash/bielik-minitron-7B-v3.0-instruct:Q4_K_M` (4.5 GB).
 
 ![Readiness: HTTP 200 with every service up, 503 naming Redis after it is stopped](readme/health.svg)

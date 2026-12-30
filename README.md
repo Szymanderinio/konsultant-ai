@@ -51,7 +51,7 @@ flowchart LR
   Q --> S[one answer]
   A -->|a question about the terms| S
   S --> R[hybrid search<br/>+ reranker] --> IDX
-  S --> L[LiteLLM<br/>Claude · Bielik]
+  S --> L[LiteLLM<br/>Claude]
   A --> PG[(Postgres<br/>claims, conversations)]
   S --> T[Langfuse traces]
 ```
@@ -92,8 +92,8 @@ curl -N localhost:8000/answers -H 'content-type: application/json' \
   -d '{"question": "Ile mam dni na zgłoszenie szkody?", "insurer": "PZU"}'
 ```
 
-Ask only test questions when Langfuse keys are set: personal data is not masked before M7. Conversations, the backup
-model and the comparisons: [`docs/contributing.md`](docs/contributing.md).
+Ask only test questions when Langfuse keys are set: personal data is not masked before M7. Conversations and
+the comparisons: [`docs/contributing.md`](docs/contributing.md).
 
 ## Data and license
 

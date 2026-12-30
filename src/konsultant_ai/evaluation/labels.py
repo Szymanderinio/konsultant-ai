@@ -17,9 +17,9 @@ from konsultant_ai.answering.gateway import BIELIK
 from konsultant_ai.answering.reply import Citation
 from konsultant_ai.corpus.build import ROOT
 from konsultant_ai.evaluation.compare_answers import (
-    BACKUP,
     CLAUDE,
     EVERY,
+    LOCAL,
     Question,
     Record,
     load_questions,
@@ -30,7 +30,7 @@ TO_LABEL = ROOT / "eval" / "answers-to-label.jsonl"
 LABELS = ROOT / "eval" / "labels.jsonl"
 SEED = 20261229
 # (for the rubric and the choice of the judge, for the exam)
-SHARES = {BACKUP: (9, 18), "Claude Haiku 5.5": (3, 6), "Claude Sonnet 5.6": (3, 6)}
+SHARES = {LOCAL: (9, 18), "Claude Haiku 5.5": (3, 6), "Claude Sonnet 5.6": (3, 6)}
 
 type Part = Literal["tuning", "exam"]
 type Drawn = tuple[str, Question, Record]  # the model, what it was asked, what it said
@@ -120,10 +120,10 @@ async def main() -> None:
     if LABELS.exists():  # a label holds only the id of its answer
         raise SystemExit(f"{LABELS.name} exists: a new draw would give its labels to other answers")
     questions, sources = await load_questions()
-    of_backup = [q for number, q in enumerate(questions) if number % EVERY in (0, 1)]
-    given = {BACKUP: await run_model(BIELIK, of_backup, sources)}
+    of_local = [q for number, q in enumerate(questions) if number % EVERY in (0, 1)]
+    given = {LOCAL: await run_model(BIELIK, of_local, sources)}
     given |= {name: await run_model(model, questions, sources) for name, model in CLAUDE.items()}
-    asked = {name: of_backup if name == BACKUP else questions for name in given}
+    asked = {name: of_local if name == LOCAL else questions for name in given}
     pairs = {name: list(zip(asked[name], given[name], strict=True)) for name in given}
     drawn = draw(pairs, SHARES, SEED)
     TO_LABEL.write_text("".join(f"{one.model_dump_json()}\n" for one in drawn), encoding="utf-8")

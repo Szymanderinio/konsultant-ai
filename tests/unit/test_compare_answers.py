@@ -350,7 +350,7 @@ async def test_a_reply_that_broke_off_after_its_first_words_is_counted_so_the_se
     assert (given.outcome, given.answer) == ("broken", "Masz 7 dni.")
 
 
-async def test_the_table_gives_each_model_its_own_answers_and_the_backup_every_fifth(
+async def test_the_table_gives_each_model_its_own_answers_and_the_local_one_every_fifth(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     asked = [Question(ANSWERABLE.model_copy(update={"id": f"q{n}"}), [TERMS]) for n in range(10)]

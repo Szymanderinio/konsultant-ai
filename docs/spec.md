@@ -119,8 +119,9 @@ Search code for M4 to use and a comparison of its variants; the service does not
   answer, so the customer or a test can check it.
 - Without a quote from the retrieved text there is no answer: the assistant says that it does not find one in the
   terms and asks whether to connect the customer with a consultant. It never turns silence of the terms into "not covered".
-- LiteLLM (version pinned with hashes) calls Claude and a local Bielik through Ollama. Our own loop changes the
-  model while the customer has seen nothing, and leaves a failing one alone for a while (decision 0019). Langfuse
+- LiteLLM (version pinned with hashes) calls the model. Our own loop can ask a second model while the customer has seen
+  nothing, and leaves a failing one alone for a while (decision 0019). There is no second one today: when Claude fails, the
+  customer is offered a consultant (decision 0023). Langfuse
   keeps a trace of every answer.
 - Output: `make compare-answers`: good answers, time to the first words, p95, cost per question.
 
@@ -252,8 +253,8 @@ fact of the conversation covered, and is each point of the summary true.
 | Hand-offs with a number that nobody in the conversation said | 0 |
 
 - A conversation that ends without a hand-off holds no fact, so it is not good.
-- Said by somebody: in a message of the customer or of the agent, or in today's date. A month that was named may be
-  written as a number, with its year. Numbers in the two texts are compared, whatever they are written like (9 and 9:00).
+- Said by somebody: in a message of the customer or of the agent, in today's date, or in the policy that the agent read. A
+  month that was named may be written as a number, with its year. Numbers in the two texts are compared, whatever they are written like (9 and 9:00).
 - Every fact that code did not find is read. When it is there in other words, the words are added, and both counts are
   reported.
 - When it does not pass, the result is reported as it is. A change of the prompt is tried on other conversations first.
@@ -304,6 +305,7 @@ on another quote. A red gate prints the replies that were not good: read them be
 
 ### M9 GPU session
 
+- Whether Bielik 11B may answer customers when Claude fails (decision 0023). The pass mark is written before the run.
 - vLLM serves `speakleash/Bielik-11B-v3.0-Instruct` (Apache-2.0; gated, auto-approved) in bf16, FP8 and
   NVFP4; quality on the golden set,
   time to first token and p95 at 1, 8 and 32 concurrent requests; memory per variant.
@@ -331,7 +333,7 @@ words needs a metric of its own.
 - One trace from the request to the last word: search, models, tools. Log lines are JSON with the id of the trace; a test
   finds the log line and the trace of the same failed answer.
 - Metrics: seconds to the first words, USD per conversation, and the shares of conversations that were answered, had no
-  answer, went to a consultant, failed, or were answered by the backup model.
+  answer, went to a consultant or failed.
 - No words of a customer leave the service unmasked: a test with a PESEL and a plate number reads what is exported.
 - The judge of M6 reads a sample of the traces, and its marks are saved next to them.
 - Two objectives with thresholds taken from a measurement, one for the time to the first words and one for failures, each

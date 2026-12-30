@@ -6,7 +6,7 @@ import pytest
 
 from konsultant_ai.answering.reply import Citation
 from konsultant_ai.evaluation import labels as module
-from konsultant_ai.evaluation.compare_answers import BACKUP, Outcome, Question, Record
+from konsultant_ai.evaluation.compare_answers import LOCAL, Outcome, Question, Record
 from konsultant_ai.evaluation.golden import GoldenItem
 from konsultant_ai.evaluation.labels import (
     LABELS,
@@ -119,4 +119,4 @@ def test_the_answers_are_not_drawn_again_under_the_labels(monkeypatch: pytest.Mo
 
 def test_the_shares_are_the_ones_agreed_with_the_owner() -> None:
     assert sorted(module.SHARES.values()) == [(3, 6), (3, 6), (9, 18)]
-    assert module.SHARES[BACKUP] == (9, 18)
+    assert module.SHARES[LOCAL] == (9, 18)

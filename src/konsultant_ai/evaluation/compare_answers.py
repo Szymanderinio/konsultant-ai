@@ -4,7 +4,7 @@
     make compare-answers FIRST=5    # a quick look, only printed
 
 Every question goes to every model the way the service asks it: the five passages of its search, its
-prompt, its check of the reply (decision 0019). The local backup is slow, so it gets every fifth
+prompt, its check of the reply (decision 0019). The local model is slow, so it gets every fifth
 question. Needs `make index`, the Claude key and Ollama. Every answer is kept in
 `data/cache/answers/`, and a second run asks only what has changed.
 """
@@ -68,8 +68,8 @@ DEADLINE_S = 60
 AT_ONCE = 4  # questions to one Claude model; one by one is no faster (decision 0019)
 CLAUDE = {"Claude Haiku 5.5": HAIKU, "Claude Sonnet 5.6": SONNET}
 CHOSEN = next(name for name, model in CLAUDE.items() if model is ANSWERS_WITH)
-BACKUP = "Bielik 7B, on a laptop"
-EVERY = 5  # the backup answers every fifth question
+LOCAL = "Bielik 7B, on a laptop"
+EVERY = 5  # the local model answers every fifth question
 START, END = "<!-- make compare-answers: start -->", "<!-- make compare-answers: end -->"
 
 type Kind = Literal["answerable", "unanswerable", "not found"]
@@ -450,10 +450,10 @@ def _checked_again(record: Record, checked: CheckedReply) -> Record:
 def summary(
     questions: Sequence[Question],
     of_claude: Mapping[str, Sequence[Record]],
-    backup: tuple[Sequence[Question], Sequence[Record]],
+    local: tuple[Sequence[Question], Sequence[Record]],
 ) -> list[str]:
     """Every further model is compared with the first one."""
-    runs = {**{name: (questions, r) for name, r in of_claude.items()}, BACKUP: backup}
+    runs = {**{name: (questions, r) for name, r in of_claude.items()}, LOCAL: local}
     (cheapest, simpler), *others = of_claude.items()
     said = ", ".join(f"{name} {formal(*run)}" for name, run in runs.items())
     long = ", ".join(f"{name} {long_sentence(run[1])}" for name, run in runs.items())
@@ -472,12 +472,12 @@ async def measure(first: int | None) -> tuple[str, list[str]]:
     """The text for docs/measurements.md, and the answers of the chosen model that are not good."""
     questions, sources = await load_questions(first)
     few = questions[::EVERY]
-    backup, *others = await asyncio.gather(
+    local, *others = await asyncio.gather(
         run_model(BIELIK, few, sources),
         *(run_model(model, questions, sources, AT_ONCE) for model in CLAUDE.values()),
     )
     of_claude = dict(zip(CLAUDE, others, strict=True))
-    lines = summary(questions, of_claude, (few, backup))
+    lines = summary(questions, of_claude, (few, local))
     table = "\n".join([f"`make compare-answers`, {date.today().isoformat()}:", "", *lines])
     return table, not_good(questions, of_claude[CHOSEN])
 

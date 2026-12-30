@@ -73,7 +73,17 @@ the customer gave, and no number that nobody said ([`spec.md`](spec.md), M6)? Mo
 
 <!-- make hand-offs: start -->
 
-Not run yet.
+`make hand-offs`, 2026-12-30:
+
+| Mark | Result | Passes | Passed |
+|---|---|---|---|
+| Hand-offs that hold every fact | 39 of 40 | at least 38 | yes |
+| Hand-offs with a number that nobody said | 7 of 40 | 0 | **no** |
+
+- facts found: 195 of 196
+- conversations without a hand-off: 0
+- missed: h09 call before 14 (1)
+- USD for a conversation: 0.0260 on average
 
 <!-- make hand-offs: end -->
 
@@ -154,8 +164,8 @@ search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth
 - **A batch costs half and answers as well:** `make compare-answers BATCH=1`, 2026-12-30: 133 of 137 good for 0.84 USD,
   live 133 for 1.69 USD, and no question has another mark, though only 26 replies have the same text
   (`experiments/batch_and_live.py`). It took 2 minutes 20 seconds; Anthropic promises 24 hours. A batch has no seconds to measure, so the table comes from live answers.
-- **Bielik is the backup** when Claude does not answer a question about the terms, as long as the customer has seen
-  nothing. The steps of the agent have no backup: it offers a consultant.
+- **Bielik 7B does not answer customers.** It was the backup until 2026-12-30. The right quote on 13 of 22 questions, and
+  words that go beyond the quote in 7 of its 9 labelled answers, are worse than "I can't answer now" (decision 0023).
 
 ## Hybrid search and reranking (M3)
 

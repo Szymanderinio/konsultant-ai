@@ -3,7 +3,8 @@
 ## Status
 
 Accepted (2026-12-28): the owner chose Sonnet 5.6 with sentence numbers and our own fallback, after reading the
-table, the costs and the lost questions.
+table, the costs and the lost questions. The backup model of point 3 was taken out by
+[0023](0023-no-weak-backup.md).
 
 ## Context
 
