@@ -58,14 +58,18 @@ DECLARE = {"export", "declare", "typeset", "local", "readonly"}
 NAMES_ONLY = {"ls", "test", "[", "[[", "touch", "stat", "file", "rm", "chmod", "echo", "printf"}
 PATTERN_FIRST = {"grep", "egrep", "fgrep", "rg", "sed", "awk"}
 GIT_NAMES_ONLY = {"check-ignore", "status", "ls-files", "rm", "log"}
-KNOWN = {"git", "runpodctl", "eval", "cat"} | WRAPPERS | SHELLS | PATTERN_FIRST | DECLARE
+KNOWN = {"git", "gh", "runpodctl", "eval", "cat"} | WRAPPERS | SHELLS | PATTERN_FIRST | DECLARE
 # The runpodctl docs/ folder lists both the current and the legacy (`create pod`) forms.
 PAID_RUNPOD = {
     ("pod", "create"), ("pod", "start"), ("serverless", "create"),
     ("create", "pod"), ("create", "pods"), ("start", "pod"),
 }  # fmt: skip
-GH_PUBLISHES = {("pr", "create"), ("pr", "merge")}  # `pr create` pushes the branch too
-GH_MERGE = re.compile(r"/(pulls/\d+/merge|merges)$")
+# `pr create` pushes the branch too; `pr new` is its other name.
+GH_PUBLISHES = {("pr", "create"), ("pr", "new"), ("pr", "merge"), ("repo", "create")}
+# Written through the API: a merge, a new pull request, a file, a branch. The text of a pull
+# request (`pulls/8`) and its labels put no code on GitHub.
+GH_CODE = re.compile(r"/(pulls(/[^/]+/merge)?|merges|contents/.+|git/.+)/?$|mergePullRequest")
+GH_FIELD = re.compile(r"-[fF]|--(raw-)?field|--input")  # with one of these `gh api` sends a POST
 # Options of these subcommands that take a value: `-m -a` is a message "-a", not the -a flag.
 VALUE_OPTIONS: dict[str, tuple[set[str], set[str]]] = {
     "commit": (set("mFcCt"), {"--message", "--file", "--author", "--date", "--template",
@@ -464,16 +468,27 @@ def needs_approval(argv: list[str]) -> str | None:
     pairs = {tuple(args[i : i + 2]) for i in range(len(args))}
     if argv[0] == "runpodctl" and pairs & PAID_RUNPOD:
         return "starts paid GPU time: confirm the cost estimate with the user first"
-    if argv[0] == "gh" and (pairs & GH_PUBLISHES or any(GH_MERGE.search(a) for a in args)):
+    if argv[0] == "gh" and gh_publishes(args):
         return PUSH_REASON
     git = git_subcommand(argv)
     if git is None:
         return None
-    if git[0] == "push":
+    if git[0] == "push" or (git[0] == "subtree" and "push" in git[1]):
         return PUSH_REASON
     if destroys_work(git[0], git[1]):
         return "destroys uncommitted or unmerged work: confirm with the user first"
     return None
+
+
+def gh_publishes(args: list[str]) -> bool:
+    """`gh -R o/r pr merge 8` and `gh pr -R o/r merge 8` are the same command."""
+    repo = {i + shift for i, a in enumerate(args) if a in {"-R", "--repo"} for shift in (0, 1)}
+    words = [a for i, a in enumerate(args) if i not in repo and not a.startswith("-")]
+    if words[:1] != ["api"]:
+        return tuple(words[:2]) in GH_PUBLISHES
+    method = re.search(r"(?:^| )(?:-X|--method)[ =]?(\w+)", " ".join(args))
+    writes = method[1].upper() != "GET" if method else any(GH_FIELD.match(a) for a in args)
+    return writes and any(GH_CODE.search(a) for a in args)
 
 
 def destroys_work(sub: str, args: list[str]) -> bool:
@@ -513,7 +528,7 @@ def shell_code(argv: list[str]) -> str | None:
         arg = argv[i]
         if SHELL_CODE_FLAG.fullmatch(arg):
             return argv[i + 1] if i + 1 < len(argv) else ""
-        if arg in {"-o", "+o"}:
+        if re.fullmatch(r"[-+][A-Za-z]*o", arg):  # also joined: `bash -euo pipefail -c`
             i += 1
         elif arg == "--" or not arg.startswith(("-", "+")):
             return None

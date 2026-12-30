@@ -69,7 +69,7 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
 - Body: what changed and why, a few short points.
 - No AI attribution lines. The `commit-msg` hook refuses them; the `pre-commit` hook refuses secrets,
   `.env` files, raw data, files over 1 MB, Python that ruff refuses, and red unit tests when code,
-  tests or data change (12 s).
+  tests or data change (12 s), or red tests of the tools when those or the settings change (45 s).
 
 ## Guardrails
 
@@ -77,7 +77,7 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
 |---|---|---|
 | Claude Code deny rules | `.claude/settings.json` | the plain forms: `git add -A`, `push -f`, reading `.env`; asks before a push |
 | Bash hook | `tools/hooks/bash_guard.py` | the disguised forms (`git -C x add -A`, `bash -c "cat .env"`); asks before a push, a pull request and a merge, before paid GPU time and before git commands that throw work away |
-| Git hooks | `.githooks/`, `tools/git_hooks/` | secrets, big files, Python that ruff refuses, red unit tests; bad commit messages |
+| Git hooks | `.githooks/`, `tools/git_hooks/` | secrets, big files, Python that ruff refuses, red tests; bad commit messages |
 | Lint | `pyproject.toml` | blocking calls in async code (ruff `ASYNC`), layer breaks (import-linter), type holes (basedpyright, warnings fail) |
 | Audit clock | `tools/audit_due.py` | more than 20 commits without a quality audit |
 | Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md` or README, a README number that `measurements.md` does not have, incomplete decision records, test counts that differ from pytest, a done milestone without an audit, a README status behind `status.md` |

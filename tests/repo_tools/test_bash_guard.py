@@ -314,6 +314,8 @@ def test_asks_before_destroying_uncommitted_work(command: str) -> None:
         "cat {.env,}",
         "GIT_CONFIG_GLOBAL=/tmp/g git commit -m x",
         'cat ".env',
+        "find . -name x -exec git push ;",
+        "setsid git push",
         "uv run python -c 'from dotenv import dotenv_values; print(dotenv_values())'",
     ],
 )
@@ -337,7 +339,24 @@ def test_known_misses_listed_in_decision_0005(command: str) -> None:
         "gh pr merge 8 --squash --delete-branch",
         "GH_TOKEN=x gh pr merge 8",
         "gh api -X PUT repos/o/r/pulls/8/merge",
+        "gh api -X PUT repos/o/r/pulls/123/merge",
+        'gh api -X PUT "repos/o/r/pulls/$PR/merge"',
         "gh api -X POST repos/o/r/merges",
+        "gh api repos/o/r/pulls -f title=x -f head=feat/x -f base=main",
+        "gh api --method PUT repos/o/r/contents/README.md -f content=x",
+        "gh api --input ref.json repos/o/r/git/refs",
+        "gh api -XPATCH repos/o/r/git/refs/heads/main -f sha=x",
+        "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
+        "gh -R o/r pr merge 8",
+        "gh pr -R o/r merge 8",
+        "gh pr --repo=o/r merge 8",
+        "gh pr new --fill",
+        "gh repo create x --public --source . --push",
+        "env -u GITHUB_TOKEN gh pr create",
+        "sudo -u x gh pr merge 8",
+        "xargs -I {} gh pr merge {}",
+        "bash -euo pipefail -c 'git push'",
+        "git subtree push --prefix docs origin pages",
     ],
 )
 def test_only_the_owner_confirms_what_goes_to_github(command: str) -> None:
@@ -346,6 +365,29 @@ def test_only_the_owner_confirms_what_goes_to_github(command: str) -> None:
     decision = cast(dict[str, dict[str, str]], json.loads(out))["hookSpecificOutput"]
     assert decision["permissionDecision"] == "ask"
     assert "only the owner confirms" in decision["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh pr view 8",
+        "gh pr -R o/r checks 8",
+        "gh api repos/o/r/pulls/8",
+        "gh api repos/o/r/pulls",
+        "gh api -X GET repos/o/r/pulls -f state=open",
+        "gh api repos/o/r/contents/README.md",
+        "gh api -X PATCH repos/o/r/pulls/8 -F body=@body.md",
+        "gh api -X POST repos/o/r/issues/8/labels -f 'labels[]=gate'",
+        "git subtree split --prefix docs",
+    ],
+)
+def test_reading_github_and_the_text_of_a_pull_request_pass(command: str) -> None:
+    assert decide(command) == (0, "")
+
+
+@pytest.mark.parametrize("code", ["git add -A", "git push --force"])
+def test_a_shell_with_joined_options_is_read_too(code: str) -> None:
+    assert decide(f"bash -euo pipefail -c '{code}'")[0] == 2
 
 
 def test_a_refusal_wins_over_an_ask() -> None:
