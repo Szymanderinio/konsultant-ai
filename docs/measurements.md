@@ -24,8 +24,8 @@ do not promise the same on new questions. The search is told the customer's insu
 A model reads an answer with its quotes and says good or bad. Four candidates marked three sets: 15 answers that have a
 label (Claude marked 14 of them and the owner approved the marks, the owner decided one), the same 15 with polite
 sentences, and 20 right answers with one number changed. Kappa is agreement with the labels above chance: 0 is chance, 1
-is full, and more is better. In the other columns less is better. This chose the judge; the exam on 30 other answers
-decides whether it is used, and it has not been read yet.
+is full, and more is better. In the other columns less is better. This chose the judge; the exam on 30 other answers, below,
+decided that it is used.
 
 `make judge`, 2026-12-30:
 
@@ -49,6 +49,21 @@ decides whether it is used, and it has not been read yet.
   ([`spec.md`](spec.md), M6): kappa 1.00, 0 of 7 bad called good, 0 of 8 good called bad, but 2 of 15 marks changed by politeness
   (one of them is a missing mark), 1 of 20 changed numbers called good, 2 without a mark, 32 s a mark. More than 1 mark changed, so
   the table above and its rubric stay.
+
+The exam, `make judge EXAM=1`, read once on 2026-12-30. The marks are in `eval/judge-exam.jsonl`:
+
+| Judge | kappa with the labels | Bad called good | Good called bad | No mark, of 30 | Seconds a mark | Pass |
+|---|---|---|---|---|---|---|
+| Gemma 4 12B, thinking | 0.93 | 1 of 16 | 0 of 14 | 2 | 32 | yes |
+
+- The pass marks were written before: kappa at least 0.61, at most 1 bad answer called good. 1 of 16 still allows up to 30%
+  (95% interval).
+- The two answers without a mark are bad ones, so counting them as bad helped the judge: it named 13 of the 16 itself.
+- Its mistake is a27. The quote joins two items of a list: "not further than 1200 km" and the condition of the next item,
+  "when the towing vehicle cannot carry people". The answer repeats the condition as the quote has it, and the judge saw only
+  the quote. In the terms the limit has no condition.
+- The owner read 8 of the 30 labels and took the mark of most of ten Claude agents for the other 22, so the exam shows
+  agreement with those labels, not with a person who read all 30.
 
 ## The gate in CI (M6)
 

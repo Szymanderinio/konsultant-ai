@@ -47,12 +47,22 @@ the rule written before it. That still allows up to 22% (95% interval).
 The missing mark is a07, a good answer, both times: the thinking used up all 6000 tokens before the first word. It is
 the one good answer called bad. The limit stays, because another one would be another judge than the one measured.
 
+**The exam,** `make judge EXAM=1`, read once on 2026-12-30:
+
+| kappa with the labels | Bad called good | Good called bad | No mark, of 30 | Pass |
+|---|---|---|---|---|
+| 0.93 | 1 of 16 | 0 of 14 | 2, both bad answers | yes |
+
+So this judge is used. Its mistake (a27) starts in our cut of the terms: [`measurements.md`](../measurements.md).
+
 ## Consequences
 
 - The labels are not independent of Claude: it marked 14 of the 15 and the owner approved them. Of the 30 the owner
-  read 8, with the marks of ten Claude agents in sight, and took the mark of most agents for the other 22. The exam shows that the judge agrees with those labels.
-- The 15 answers cannot show that the judge is good: 1 of 7 let through still allows up to 58% (95% interval). They only
-  chose it, and four candidates on 15 answers favour a lucky one. Until the exam its marks are not evidence.
+  read 8, with the marks of ten Claude agents in sight, and took the mark of most agents for the other 22. The exam shows agreement with those labels.
+- The 15 answers could not show that the judge is good; they only chose it. The exam can, within its size: 1 of 16 let
+  through still allows up to 30% (95% interval).
+- The candidates were found by licence, memory and family. Which models others use as judges, and how they do in Polish, was
+  not researched first: the measurement chose the better of two, and a better third may exist.
 - It is free and no text leaves the laptop, but it does not run in CI, so the gate keeps its marks by code (decision 0021).
 - 26 seconds a mark (median) on a laptop, over 3 minutes when it thinks to the limit.
 - The rubric is about the quote only. An answer that is true and beside the question is good for this judge;
@@ -62,8 +72,8 @@ the one good answer called bad. The limit stays, because another one would be an
 
 - **The same models without thinking:** 6 seconds a mark, and both let too many bad answers through.
 - **Claude as the judge:** it writes the answers of the service, so it would mark its own family.
-- **A paid model of another family:** no candidate yet, because a free one met the rule. It is the next step when the exam
-  fails.
+- **A paid model of another family:** no candidate yet, because a free one met the rule. It would have been the next step after a
+  failed exam.
 - **[RAGAS](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/), faithfulness:** a model
   splits the answer into claims and checks each against the passages. It needs a judge that people have checked too, and
   it reads all passages, while our customer sees only the quotes.

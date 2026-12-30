@@ -11,7 +11,7 @@ passes; the row then names the commit.
 | M3 Hybrid search and reranking | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare` and `make compare-search` green, 2026-12-28, pull request 3; tables in [`measurements.md`](measurements.md); the search for M4 chosen (decision 0017); decisions 0012–0015 and 0017 accepted; audit in [`audits/2026-12-28-2.md`](audits/2026-12-28-2.md) |
 | M4 Answering service | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-search` and `make compare-answers` green, 2026-12-28, pull request 5; table in [`measurements.md`](measurements.md); `experiments/disputed_terms.py`; decisions 0018 and 0019 accepted; audit in [`audits/2026-12-28-3.md`](audits/2026-12-28-3.md) |
 | M5 Agent | done | `make ci`, `make test-integration`, `make test-corpus` and `make compare-agent` green, 2026-12-29, pull request 6; table in [`measurements.md`](measurements.md); `experiments/agent_history.py` and `two_yeses.py`; decision 0020 accepted; audit in [`audits/2026-12-29.md`](audits/2026-12-29.md) |
-| M6 Evaluation | in progress | the gate and the batch run, decisions 0021 and 0022 proposed; the judge is chosen and the 30 labels of its exam are in; `make hand-offs` is written and waits for the owner to read its 10 conversations |
+| M6 Evaluation | in progress | the gate and the batch run (decision 0021); the judge passed its exam: kappa 0.93, 1 of 16 bad answers let through (0022); Bielik does not answer customers (0023); hand-offs ran once and wait for a second run |
 | M7 Guardrails | not started | |
 | M8 Experiments | not started | |
 | M9 GPU session | not started | |
@@ -39,6 +39,8 @@ passes; the row then names the commit.
 - M6, the words of the rubric: [`spec.md`](spec.md) calls an answer bad when it leaves out *something* that changes what the
   customer gets or has to do; the rubric names only a *condition*. Words that say the same as the spec were tried and not kept,
   because politeness then moved one mark too many ([`measurements.md`](measurements.md)). An omitted limit is what this judge may miss.
+- A quote can join two items of a list of the terms, and then it ties a limit to the condition of the next item (answer a27,
+  `uniqa-assistance`, towing abroad). Cutting the sentences in another way changes their numbers, so every answer would be asked again.
 - To settle before M7, found by an agent that planned it from the documents: where the guardrails sit (above `answering`
   they cannot see the retrieved passages, which never leave it); whether masking covers the model, the trace, Postgres
   or all three, when `check_policy` and `open_claim` need the policy number; a pass mark, a file and an author for the
