@@ -28,3 +28,4 @@ commits a record names are in its pull request on GitHub (`gh pr view <number> -
 | [0018 The models run in one thread, and a new index replaces the old one behind an alias](0018-search-in-the-service.md) | Accepted |
 | [0019 The model names its sentences first, and the answer streams once they are known](0019-answering.md) | Accepted |
 | [0020 The model chooses the step, code guards the claim and the hand-off](0020-agent.md) | Accepted |
+| [0021 A gate of 20 questions, marked by code, run in CI by a label](0021-gate-in-ci.md) | Proposed |
