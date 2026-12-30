@@ -201,6 +201,22 @@ def test_python_that_ruff_refuses_is_not_committed(
     assert said is None or (said in result.stderr and "żółw.py" in result.stderr)
 
 
+def test_a_file_with_its_own_python_version_is_checked_against_that_version(repo: Path) -> None:
+    # Python 3.14 drops these parentheses, and the hooks have to run on 3.9.
+    (repo / ".venv/bin").mkdir(parents=True)
+    (repo / ".venv/bin/ruff").symlink_to(ROOT / ".venv/bin/ruff")
+    (repo / "pyproject.toml").write_text(
+        '[tool.ruff]\ntarget-version = "py314"\nper-file-target-version = { "old/**" = "py39" }\n'
+    )
+    (repo / "old").mkdir()
+    (repo / "old/a.py").write_text("try:\n    pass\nexcept (KeyError, ValueError):\n    pass\n")
+    git(repo, "add", "old/a.py")
+
+    ok = git(repo, "commit", "-m", "feat: old")
+
+    assert ok.returncode == 0, ok.stderr
+
+
 def test_a_picture_and_a_link_to_a_file_that_is_no_python_are_committed(repo: Path) -> None:
     (repo / ".venv/bin").mkdir(parents=True)
     (repo / ".venv/bin/ruff").symlink_to(ROOT / ".venv/bin/ruff")

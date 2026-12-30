@@ -85,11 +85,12 @@ def lint_problems(paths: list[str]) -> list[str]:
     if not RUFF.exists():
         return []
     found: list[str] = []
+    # ruff matches `per-file-target-version` only against an absolute path.
     for path in (p for p in paths if p.endswith(".py") and not Path(p).is_symlink()):
         code = git("show", f":{path}")
         for command in (["check", "--quiet", "--output-format=concise"], ["format", "--check"]):
             result = subprocess.run(
-                [str(RUFF), *command, "--stdin-filename", path, "-"],
+                [str(RUFF), *command, "--stdin-filename", str(Path(path).absolute()), "-"],
                 input=code, capture_output=True, text=True, check=False,
             )  # fmt: skip
             if result.returncode != 0:
