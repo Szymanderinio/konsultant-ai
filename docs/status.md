@@ -32,7 +32,12 @@ passes; the row then names the commit.
 - The owner has read 10 of the 137 questions with their quotes (2026-12-28, `eval/README.md`), the sample agreed
   before publication; no person has read the others. M6 needs 30 human labels in any case.
 - "Ile mam dni na zgłoszenie stłuczki z AC?" gets "I can't find it" with the right passage among the five (s13, 4 of 4
-  runs). Questions of this kind belong to the larger golden set of M6; the prompt is not changed for one of the 20.
+  runs). Questions of this kind need a larger golden set, which no milestone has yet; the prompt is not changed for one of the 20.
 - M6, answers that the terms do not hold: the golden set has 15 such questions and Sonnet answered none of them.
-  0 of 15 still allows up to 18% (95% confidence); 60 more questions without a slip would bring that down to 4%.
+  0 of 15 still allows up to 22% (95% interval); 60 more questions without a slip would bring that down to 5%.
   4 conversations of 20 end with a consultant, so the 80 of 80 good hand-offs of M5 rest on 4 that ask for one.
+- To settle before M7, found by an agent that planned it from the documents: where the guardrails sit (above `answering`
+  they cannot see the retrieved passages, which never leave it); whether masking covers the model, the trace, Postgres
+  or all three, when `check_policy` and `open_claim` need the policy number; a pass mark, a file and an author for the
+  40 attacks and 40 ordinary questions; the Hugging Face token for the two gated models; whether spaCy's larger model is
+  compared (decision 0013 says so, the spec does not).

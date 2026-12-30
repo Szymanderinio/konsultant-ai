@@ -212,7 +212,7 @@ QUOTED = (
         ),
     ),
     (
-        r"finish within ([\d.]+) s, without it within ([\d.]+) s",
+        r"finish within ([\d.]+) s with it and ([\d.]+) s without it",
         (
             r"^\| \+ BM25, dictionary forms \| bge-reranker-v2-m3 \|.* {0} \|$",
             r"^\| \+ BM25, dictionary forms \| none \|.* {1} \|$",

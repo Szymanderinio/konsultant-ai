@@ -53,7 +53,8 @@ The rules about the runs were committed before them (docs/spec.md, M6).
 On GitHub, pull request 8: 6 minutes, of which 5.5 convert the documents and 27 seconds are the gate. The insurers' pages
 let the runner in, and every passage cut on Linux had the same hash as on the Mac. The documents are then in the cache.
 
-A batch of the 137 questions: 133 good for 0.84 USD, live 133 for 1.69 USD, the same mark on every question.
+A batch of the 137 questions: 133 good for 0.84 USD, live 133 for 1.69 USD, the same mark on every question
+(`experiments/batch_and_live.py`).
 
 ## Consequences
 
@@ -65,6 +66,8 @@ A batch of the 137 questions: 133 good for 0.84 USD, live 133 for 1.69 USD, the 
 - The gate sees large breaks. A prompt that is worse on 3 questions of 137 can get through; `make compare-answers` before
   a release is for that.
 - All 20 questions are in Polish.
+- It asks the model that the service answers with (`ANSWERS_WITH`), so a new one meets the gate. The agent's own prompt and
+  steps are not in it: `make compare-agent` is for them.
 - With the label on, every push asks again and costs again: put the label on when the prompt is ready, and take it off.
 
 ## Alternatives

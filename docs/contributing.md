@@ -32,14 +32,14 @@ The backup model is optional and runs in [Ollama](https://ollama.com):
 
 ## Measure
 
-The commands write their tables to [`measurements.md`](measurements.md):
+The `compare` commands write their tables to [`measurements.md`](measurements.md), the others only print:
 
 ```sh
 make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
 make compare-search     # score 4 searches, each without a reranker and with two (25 minutes on an M3 Pro)
 make compare-answers    # the answering models on 137 questions; about 2 USD
 make compare-answers BATCH=1  # only the chosen model, through the Batch API, without the seconds; about 0.85 USD
-make gate               # after a change of the prompt or the model: 20 questions, about 0.25 USD, only printed
+make gate               # after a change of the answering prompt or model: 20 questions, about 0.25 USD, only printed
 make judge              # the candidates for the judge on labelled answers, 4 hours on a laptop, free; EXAM=1: the chosen one on the exam
 make compare-agent      # the agent on 20 scripted conversations, 4 times each; about 1.25 USD
 make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
@@ -52,10 +52,12 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
 2. Record any choice someone could make differently in [`decisions/`](decisions/README.md).
 3. Write the test that fails, then the code, then the missing cases ([`testing.md`](testing.md)).
 4. `make ci` green; commit with explicit paths.
-5. A milestone goes to `main` through a pull request: `git push -u origin <branch>`,
+5. At the end of a milestone: the `audit` skill, then `wrapup`; after a change of the answering prompt or model also the
+   label `gate` on the pull request.
+6. A milestone goes to `main` through a pull request: `git push -u origin <branch>`,
    `gh pr create`, CI green, the owner's yes, `gh pr merge --squash --delete-branch`. CI runs on pull
    requests and on pushes to `main`; pushing a branch alone runs nothing.
-6. Update [`status.md`](status.md) when a milestone criterion passes; add a lesson when something
+7. Update [`status.md`](status.md) when a milestone criterion passes; add a lesson when something
    went wrong ([`lessons.md`](lessons.md)).
 
 ## Commits

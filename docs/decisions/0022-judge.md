@@ -8,7 +8,7 @@ Proposed (2026-12-30).
 
 Code can check that a number of an answer is in its quote. It cannot check that the words say the same: "unless agreed
 otherwise" and "unless you pay an extra premium" are different promises. M6 asks for a model that reads this, of another
-family than the models that answer, checked against a person (docs/spec.md).
+family than the models that answer, checked against people's marks (docs/spec.md).
 
 How others do it, read on 2026-12-29:
 
@@ -27,7 +27,7 @@ How others do it, read on 2026-12-29:
 2. **One answer at a time,** with its quotes and their headings, good or bad, the reason before the mark. The rubric is
    in `evaluation/judge.py`.
 3. **No mark counts as bad:** nobody has said that the answer is good.
-4. **The exam decides.** 30 other answers that the owner marked, read once (`make judge EXAM=1`): kappa at least 0.61 and
+4. **The exam decides.** 30 other answers that the owner marks, read once (`make judge EXAM=1`): kappa at least 0.61 and
    at most 1 bad answer called good. A judge that fails is not used, and another one needs new answers for its exam.
 
 ## Evidence
@@ -49,10 +49,12 @@ the one good answer called bad. The limit stays, because another one would be an
 
 ## Consequences
 
+- The labels are not independent of Claude: it marked 14 of the 15 and the owner approved them, and the owner marks the 30
+  with the marks of ten Claude agents in sight. The exam shows that the judge agrees with those labels.
 - The 15 answers cannot show that the judge is good: 1 of 7 let through still allows up to 58% (95% interval). They only
   chose it, and four candidates on 15 answers favour a lucky one. Until the exam its marks are not evidence.
 - It is free and no text leaves the laptop, but it does not run in CI, so the gate keeps its marks by code (decision 0021).
-- Half of the marks take up to 26 seconds, and the mean is 40: over an hour for all the answers of one model.
+- 26 seconds a mark (median) on a laptop, over 3 minutes when it thinks to the limit.
 - The rubric is about the quote only. An answer that is true and beside the question is good for this judge;
   `make compare-answers` and the golden set look at that.
 

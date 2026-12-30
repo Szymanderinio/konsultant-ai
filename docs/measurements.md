@@ -1,7 +1,7 @@
 # Measurements
 
-Every number that the README quotes, with its command and date. The commands write the tables between the markers;
-`make docs-check` fails when the README says something else than these tables.
+Every number that the README quotes, with its command and date. The commands write the tables between the markers; the
+others are copied from what a command prints. `make docs-check` fails when the README says something else than these tables.
 
 **What the numbers do not prove.** The 137 questions were drafted and reviewed by AI agents, code checked every quote, and
 a person has read 10 of them ([`eval/README.md`](../eval/README.md)). None are held out: the tables compare variants, they
@@ -14,9 +14,55 @@ do not promise the same on new questions. The search is told the customer's insu
 | Does the hand-off summary spare the consultant a question back to the customer? | M6 | not measured yet |
 | How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 133 of 137; the model's first words after 2.6 s; 12.37 USD per 1000 questions, table below |
 | Does the agent take the right step, and is a claim opened only after a yes? | M5 | 76 of 80 conversations as they should be, 0 claims without a yes, table below |
-| Do the words of the answer say what its quote says? | M6 | not measured yet |
+| Do the words of the answer say what its quote says? | M6 | not measured yet: a judge is chosen, its exam is not read |
+| Does the gate in CI refuse a broken prompt? | M6 | three broken versions in 3 runs of 3; 1 of 10 runs of a good one too, table below |
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
+
+## The judge of the answers (M6)
+
+A model reads an answer with its quotes and says good or bad. Four candidates marked three sets: 15 answers that have a
+label (Claude marked 14 of them and the owner approved the marks, the owner decided one), the same 15 with polite
+sentences, and 20 right answers with one number changed. Kappa is agreement with the labels above chance: 0 is chance, 1
+is full, and more is better. In the other columns less is better. This chose the judge; the exam on 30 other answers
+decides whether it is used, and it has not been read yet.
+
+`make judge`, 2026-12-30:
+
+| Candidate | kappa | Bad called good | Good called bad | Marks changed by politeness | Changed numbers called good | No mark, of 50 | Seconds a mark | Fit |
+|---|---|---|---|---|---|---|---|---|
+| Qwen 3.5 9B | 0.59 | 3 of 7 | 0 of 8 | 1 of 15 | 0 of 20 | 0 | 6 | no |
+| Gemma 4 12B | 0.59 | 2 of 7 | 1 of 8 | 2 of 15 | 1 of 20 | 0 | 6 | no |
+| Qwen 3.5 9B, thinking | 0.73 | 2 of 7 | 0 of 8 | 2 of 15 | 0 of 20 | 17 | 264 | no |
+| **Gemma 4 12B, thinking** | 0.73 | 1 of 7 | 1 of 8 | 1 of 15 | 0 of 20 | 1 | 26 | yes |
+
+- One candidate is fit, so it is the judge ([decision 0022](decisions/0022-judge.md)).
+- An answer without a mark counts as bad. Qwen with thinking gave none on 11 of the 20 changed numbers, so its 0 of 20
+  says little. The one that Gemma missed is a good answer (a07): it is its one good called bad and its one changed mark.
+- Its mistake is a05: the answer adds an extra premium that is not in the quote. Three of the four candidates call it good.
+- With 7 bad answers, 1 let through can still mean that it lets through up to 58% of them (95% interval). The exam has
+  more of them, and it decides.
+- Asked again, it gave the same 15 marks (`experiments/judge_again.py`).
+
+## The gate in CI (M6)
+
+`make gate` asks 20 fixed questions, and code marks the replies. The table counts good replies of 20 in each run; more is
+better, and a run below 19 is refused ([decision 0021](decisions/0021-gate-in-ci.md)).
+
+`experiments/gate_breaks.py`, 2026-12-30:
+
+| Version | Runs | Refused |
+|---|---|---|
+| The prompt as it is | 20, 20 and eight times 19 | sets the limit: 19 |
+| Without rule 3 | 17, 17, 17 | 3 of 3 |
+| Cut to one sentence | 12, 10, 14 | 3 of 3 |
+| Sentences numbered one too high | 8, 7, 8 | 3 of 3 |
+| Haiku instead of Sonnet | 18, 18, 16 | 3 of 3 |
+
+The reply that is not good in eight runs is right: "about 23 days are left" is 30 days less a week, and the number 23 is
+in no quote.
+
+10 more runs of the prompt as it is counted the false alarms: 18 and nine times 19, so 1 of 10 is refused.
 
 ## Agent (M5)
 
@@ -93,8 +139,8 @@ search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth
   answer, slowest 6.5), with the search on a laptop included: `experiments/over_http.py`, 2026-12-28. The table above
   is the model alone.
 - **A batch costs half and answers as well:** `make compare-answers BATCH=1`, 2026-12-30: 133 of 137 good for 0.84 USD,
-  live 133 for 1.69 USD, and no question has another mark, though only 26 replies have the same text. It took 2 minutes
-  20 seconds; Anthropic promises 24 hours. A batch has no seconds to measure, so the table comes from live answers.
+  live 133 for 1.69 USD, and no question has another mark, though only 26 replies have the same text
+  (`experiments/batch_and_live.py`). It took 2 minutes 20 seconds; Anthropic promises 24 hours. A batch has no seconds to measure, so the table comes from live answers.
 - **Bielik is the backup** when Claude does not answer a question about the terms, as long as the customer has seen
   nothing. The steps of the agent have no backup: it offers a consultant.
 

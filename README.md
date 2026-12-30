@@ -5,7 +5,7 @@ public terms (OWU), with the quote and the page under every answer. When it find
 person.
 
 > **Status:** M0–M5 of the milestones M0–M11 are done: the search, answers with a quote, and an agent that opens
-> claims. Next is M6, a judge for the words of the answers. It is a text chat, and no consultant is on the other side yet:
+> claims. M6 is in progress: a gate in CI and a judge for the words of the answers. It is a text chat, and no consultant is on the other side yet:
 > a hand-off is saved with its summary. All milestones: [`docs/status.md`](docs/status.md).
 
 ## Results
@@ -24,7 +24,7 @@ held out, so new questions may do worse. The marks look at the quote; M6 checks 
 **What the measurements decided:**
 
 - **A reranker is in.** It puts the answer in the first 5 passages for 107 of 122 questions instead of 96. The price is
-  time: with it 95 of 100 questions finish within 1.80 s, without it within 0.09 s, on a laptop.
+  time: 95 of 100 questions finish within 1.80 s with it and 0.09 s without it (the search with BM25, on a laptop).
 - **BM25 stays for questions that name a paragraph:** 232 of 319 found, against 104 without it. On the other
   questions it is a tie.
 - **Sonnet answers instead of Haiku:** 133 good replies of 137 against 126, for 17 times the price. The difference may

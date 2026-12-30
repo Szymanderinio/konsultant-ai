@@ -156,7 +156,8 @@ Search code for M4 to use and a comparison of its variants; the service does not
   summary; nothing is cut from the history.
 
 Text about cover should reach the customer only from `answering/`, with its quote. The prompt asks for it, and no code
-checks the agent's own words: they are read in `data/cache/agent.txt`, and the judge of M6 will score them.
+checks the agent's own words: they are read in `data/cache/agent.txt`. The judge of M6 cannot score them, because it
+compares an answer with its quotes.
 
 `make compare-agent`: the 20 conversations of `eval/scenarios.jsonl`, 4 runs each, with the real model and search. The
 table goes to `docs/measurements.md`; the script ends with 1 when a mark is missed. The scenarios and the marks are committed before
@@ -186,14 +187,14 @@ printed for reading, not scored.
   quality, cost and latency per conversation.
 - A CI regression gate on 10–20 examples, run by label; large runs through the Batch API.
 
-**The judge** reads one answer with its quotes and the variant above them, and says good or bad, with a reason. Bad: the
+**The judge** reads a question, its answer, and the quotes with the variant above them, and says good or bad, with a reason. Bad: the
 answer changes a number, a date, a condition or who has to act, or it adds or leaves out something that changes what the
 customer gets or has to do, even when the other passages say so. A small addition that changes neither is not bad (the
 owner, after the first 15 labels and before the exam). Length, tone and language do not count. Agreed with the owner on
 2026-12-29, before any label:
 
-- The owner labels 45 answers that the service's models gave to the golden set: 27 of Bielik 7B, 9 of Haiku, 9 of Sonnet,
-  drawn with a fixed seed, one answer to a question. Bielik has the most because it errs the most. The sheet does not name the model.
+- The owner decides the labels of 45 answers that the service's models gave to the golden set: 27 of Bielik 7B, 9 of Haiku, 9 of Sonnet,
+  drawn with a fixed seed, one answer to a question. Bielik has the most because it errs the most. The page on which they are labelled does not name the model, and the judge is not told it.
 - 15 (9, 3, 3) are for the rubric and for choosing the judge. The other 30 are the exam: the judge reads them once, after
   the rubric, the model and its settings are committed.
 - The judge is of another family than Claude and Bielik, which wrote the answers.
@@ -204,7 +205,8 @@ owner, after the first 15 labels and before the exam). Length, tone and language
 | Bad answers that the judge calls good | at most 1 |
 
 **The choice of the judge,** written on 2026-12-30 before any candidate read an answer. Candidates run on the laptop in
-Ollama, are licensed for commercial use and are of another family: Qwen 3.5 9B (6.6 GB) and Gemma 4 12B (8.0 GB), each
+Ollama, have the Apache 2.0 licence ([Qwen](https://huggingface.co/Qwen/Qwen3.5-9B),
+[Gemma](https://huggingface.co/google/gemma-4-12B-it)) and are of another family: Qwen 3.5 9B (6.6 GB) and Gemma 4 12B (8.0 GB), each
 without thinking and with it. Every candidate gets the same rubric and three sets (`make judge`):
 
 | Set | What it shows | Fit |
@@ -215,24 +217,13 @@ without thinking and with it. Every candidate gets the same rubric and three set
 
 - Of the fit ones the judge is the one with the fewest bad answers called good on the three sets, then with the higher
   kappa, then the faster one.
+- An answer without a mark counts as bad. This was added after the two candidates without thinking had run, which gave a
+  mark every time, and before the first mark of the other two.
 - When none is fit, the rubric may change, at most three times; every round is reported. After that the owner decides
   about a paid model of another family.
 
-Result of 2026-12-30 (`make judge`; fewer mistakes is better, a higher kappa is better):
-
-| Candidate | kappa | Bad called good | Good called bad | Marks changed by politeness | Changed numbers called good | No mark, of 50 | Seconds a mark | Fit |
-|---|---|---|---|---|---|---|---|---|
-| Qwen 3.5 9B | 0.59 | 3 of 7 | 0 of 8 | 1 of 15 | 0 of 20 | 0 | 6 | no |
-| Gemma 4 12B | 0.59 | 2 of 7 | 1 of 8 | 2 of 15 | 1 of 20 | 0 | 6 | no |
-| Qwen 3.5 9B, thinking | 0.73 | 2 of 7 | 0 of 8 | 2 of 15 | 0 of 20 | 17 | 264 | no |
-| **Gemma 4 12B, thinking** | 0.73 | 1 of 7 | 1 of 8 | 1 of 15 | 0 of 20 | 1 | 26 | yes |
-
-- One candidate is fit, so it is the judge and the rubric stays as it was in the first round.
-- An answer without a mark counts as bad. Qwen with thinking gave none on 11 of the 20 changed numbers, so its 0 of 20
-  says little. The one that Gemma missed is a good answer (a07): it is its one good called bad and its one changed mark.
-- Its mistake is a05: the answer adds an extra premium that is not in the quote. Three of the four candidates call it good.
-- With 7 bad answers, 1 let through can still mean that it lets through up to 58% of them (95% interval). The exam has
-  more of them, and it decides.
+Result: one candidate is fit, Gemma 4 12B with thinking, so the rubric stays as it was in the first round
+([`measurements.md`](measurements.md)).
 
 Written before it was run: the judge reads the 15 answers once more, and the marks that differ are counted. It changes
 nothing in the choice. When more than 1 differs, one reading is not enough to trust, and the owner decides before the
@@ -254,18 +245,8 @@ the original did not open).
 - Haiku instead of Sonnet runs 3 times too, only to be reported: on the whole golden set it has 126 good replies and
   Sonnet 133, and 20 questions may be too few to see that.
 
-Result of 2026-12-30 (`experiments/gate_breaks.py`, good replies of 20 in each run, more is better):
-
-| Version | Runs | Refused |
-|---|---|---|
-| The prompt as it is | 20, 20 and eight times 19 | sets the limit: 19 |
-| Without rule 3 | 17, 17, 17 | 3 of 3 |
-| Cut to one sentence | 12, 10, 14 | 3 of 3 |
-| Sentences numbered one too high | 8, 7, 8 | 3 of 3 |
-| Haiku instead of Sonnet | 18, 18, 16 | 3 of 3 |
-
-The reply that is not good in eight runs is right: "about 23 days are left" is 30 days less a week, and the number 23 is
-in no quote. The rule about numbers stays as it was written before the runs.
+Result: each of the three broken versions was refused in 3 runs of 3 ([`measurements.md`](measurements.md)). The limit is
+19. The rule about numbers stays as it was written before the runs.
 
 The limit comes from the same 10 runs, so they cannot say how often the gate refuses a prompt that is fine. Written before
 they were run: 10 new runs of the unchanged prompt count that, and when more than 1 is refused, the limit goes down to 18.

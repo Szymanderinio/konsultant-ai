@@ -119,17 +119,18 @@ Sonnet. Each is marked as good or bad against its own quotes, without the name o
 [`labels.jsonl`](labels.jsonl); the rule for "bad" and
 the pass marks of the judge are in [`docs/spec.md`](../docs/spec.md), M6, committed before the draw. The first 15
 (`tuning`) are for the rubric and the choice of the judge: Claude marked 14 of them and the owner approved the marks
-after reading the reasons; the owner decided the one in doubt. The other 30 (`exam`) are labelled by the owner, and the
+after reading the reasons; the owner decided the one in doubt. The other 30 (`exam`) are for the owner to label, and the
 judge reads them once (`make judge EXAM=1`): it stops while a label is missing, keeps its marks in `judge-exam.jsonl`
 and refuses to read them again with another rubric or model.
-Before that, ten Claude agents marked the 30 on their own, each in another order: 14 good and 15 bad by all ten, one bad
-by seven. The owner labels with these marks and their reasons in sight, so the labels are not independent of Claude;
-`by` in `labels.jsonl` says so.
+Ten Claude agents marked the 30 on their own, each in another order, and the owner labels with their marks and reasons in
+sight. The labels are not independent of Claude, and `by` will say so. How the agents marked comes here after the exam:
+who changes the rubric should not read it before.
 
 ## 20 questions for the gate (2026-12-30)
 
 [`gate.jsonl`](gate.jsonl): ids of 20 items of the golden set with the hashes of the five passages that the search found
 for each, drawn with a fixed seed (`make gate DRAW=1`): 14 whose passages hold the answer, 2 where the search missed it
 (q005, q016), 4 that the terms do not answer. `make gate` asks the model about them and fails below the limit of
-[`docs/spec.md`](../docs/spec.md), M6. A changed chunker changes the hashes, and the gate then asks for a new draw. All 20
+[`docs/spec.md`](../docs/spec.md), M6. A changed chunker changes the hashes, and the gate then asks for a new draw. That needs `make index`
+first, and the limit is measured again (`experiments/gate_breaks.py`): 19 belongs to these 20. All 20
 are in Polish: the draw took none of the 15 English questions, and it was not repeated until it did.
