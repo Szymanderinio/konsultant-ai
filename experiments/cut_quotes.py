@@ -5,6 +5,8 @@
 Reads the replies of Claude Sonnet 5.6 that `make compare-answers` keeps, so it is free. `before`
 reads the last kept replies to other prompts: a count that says 0 has to find the cut quotes there.
 The borders come from the documents and not from `Chunk.items`: a mistake there would hide itself.
+A border of a block is not enough: the PDF reader starts one where a sentence crosses a column or a
+page, so the text on both sides of the quote is read too.
 """
 
 import asyncio
@@ -29,6 +31,8 @@ END = re.compile(
     + rf"|;\s+|[:,]\s+(?={ITEM})"
 )
 WORDS = 60  # characters that are compared at each end of a quote
+STOP = re.compile(r"([.,;:!?)]|\b(lub|albo|oraz|i))$")
+SHORT_FORM = re.compile(r"\b(art|ust|pkt|ppkt|poz|rozdz|Dz|Urz|np|ul|T\.U)\.$", re.IGNORECASE)
 
 
 def tails(text: str) -> Iterator[str]:
@@ -53,6 +57,24 @@ def is_whole(quote: str, blocks: list[str]) -> bool:
     )
 
 
+def goes_on(left: str, right: str) -> bool:
+    """One sentence on both sides of this place."""
+    if SHORT_FORM.search(left):
+        return True
+    in_table = "|" in left[-WORDS:] + right[:WORDS]
+    return bool(left) and right[:1].islower() and not in_table and not STOP.search(left)
+
+
+def is_cut(quote: str, blocks: list[str]) -> bool:
+    text = " ".join(blocks)
+    places = [found.start() for found in re.finditer(re.escape(quote), text)]
+    inside = all(
+        goes_on(text[:at].rstrip(), quote) or goes_on(quote, text[at + len(quote) :].lstrip())
+        for at in places
+    )
+    return inside or not is_whole(quote, blocks)
+
+
 def before(now: list[Record], kept: str) -> list[Record]:
     """The last reply to each question that was asked with another prompt."""
     asked = {record.request for record in now}
@@ -75,7 +97,7 @@ async def main() -> None:
         if record.outcome == "answered"
         for quote in record.citations
     ]
-    cut = [one for one in quotes if not is_whole(one[2], blocks[one[1]])]
+    cut = [one for one in quotes if is_cut(one[2], blocks[one[1]])]
     small = sum(text[0].islower() for _, _, text in quotes)
     print(f"cut: {len(cut)} of {len(quotes)} quotes, in {len({one[0] for one in cut})} answers")
     print(f"start with a small letter, so in the middle of a list: {small}")

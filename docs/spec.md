@@ -277,6 +277,15 @@ Result: the new cut stays. 0 of 191 quotes are cut, 134 of 137 replies are good 
 runs of the gate was refused and so was each broken version, and 78 of 80 conversations of the agent went as they should
 ([`measurements.md`](measurements.md)).
 
+**Lines that go on,** written on 2026-12-30 before the code. The audit of M6 found that the PDF reader starts a new block where a
+sentence crosses a column or a page, and the new cut takes each block for an item. Two of the 191 quotes are cut there (q015 and
+q030: "not later than" without "on the next working day"), and the count said 0, because it knew the borders by the same rule.
+A block goes on from the one before when that one ends without a mark and without "lub", "albo", "oraz" or "i", the next
+starts with a small letter, and neither is a heading or a row of a table. The short forms get "ul.", "rozdz.", "ppkt.",
+"Urz." and "T.U.", and "S.A." and "r." end no sentence before a dash or a bracket. The count looks at the text on both sides of a quote.
+The fix stays when the four points above still hold. Only the prompts that change are asked again: the other replies are the same
+question to the same model. In the gate each changed question is asked 10 times.
+
 **The second exam of the judge,** written on 2026-12-30 before its answers exist, agreed with the owner. It runs in M9, on the rented
 GPU, and M6 closes without it (the owner, 2026-12-30). The first one had no bad answer of Sonnet. Others plant errors in good answers and count what the judge catches; agreement with people does not show it
 ([AUDIT, NeurIPS 2026](https://neurips.cc/virtual/2026/161258), which also finds that 4 of 5 planted errors are no use as a test).

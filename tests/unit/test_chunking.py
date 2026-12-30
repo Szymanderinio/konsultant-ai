@@ -238,13 +238,36 @@ def test_a_chunk_knows_where_its_paragraphs_and_items_start() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "is_item"),
+    [
+        ("zgłoś kradzież nie później niż", "w najbliższym dniu roboczym;", False),
+        ("zapłacimy do 100 EURO lub", "odholujemy pojazd;", True),
+        ("pojazd uczestniczył w wyścigu,", "kierowca był pod wpływem alkoholu,", True),
+        ("Holujemy pojazd", "Płacimy za parking", True),
+        ("Pakiet: Max | Limit: tak", "parking | Limit: nie", True),
+    ],
+)
+def test_a_line_that_goes_on_over_a_column_or_a_page_starts_no_item(
+    first: str, second: str, is_item: bool
+) -> None:
+    [chunk] = chunks_to_index({"pzu": [paragraph(first, 1), paragraph(second, 2)]}, words)
+    assert [chunk.text[start:] for start in chunk.items] == [second] * is_item
+
+
+def test_the_text_under_a_heading_is_an_item_even_with_a_small_letter() -> None:
+    blocks = [paragraph("Umowa trwa rok."), heading("Szczegóły"), paragraph("jako pierwsze:")]
+    chunks = chunks_to_index({"pzu": blocks}, words)
+    assert [chunk.text[start:] for chunk in chunks for start in chunk.items] == ["jako pierwsze:"]
+
+
 def test_a_paragraph_longer_than_a_chunk_starts_no_item_where_it_is_cut() -> None:
     long = paragraph(" ".join(f"w{n}" for n in range(25)))
 
-    chunks = chunks_to_index({"pzu": [long, paragraph("koniec")]}, lambda text: words(text) * 45)
+    chunks = chunks_to_index({"pzu": [long, paragraph("Koniec")]}, lambda text: words(text) * 45)
 
     starts = [chunk.text[start:].split()[0] for chunk in chunks for start in chunk.items]
-    assert starts == ["koniec"]
+    assert starts == ["Koniec"]
 
 
 def test_a_chunk_knows_the_page_of_every_place_in_its_text() -> None:

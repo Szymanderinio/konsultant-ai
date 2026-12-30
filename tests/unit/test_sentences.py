@@ -36,6 +36,41 @@ def cut(text: str) -> list[str]:
                 "2) powstałe na torze.",
             ],
         ),
+        (  # letters, dashes and a comma before an item
+            "Nie płacimy za szkody, gdy: a) kierowca uciekł z miejsca, "
+            + "2a) auto brało udział w wyścigu, - szkoda powstała poza Polską.",
+            [
+                "Nie płacimy za szkody, gdy:",
+                "a) kierowca uciekł z miejsca,",
+                "2a) auto brało udział w wyścigu,",
+                "- szkoda powstała poza Polską.",
+            ],
+        ),
+        (  # a Polish capital, a quotation mark, a bracket and a paragraph sign start a sentence
+            "Umowa trwa jeden rok. Świadczenia opisuje tabela niżej. „Pojazd” to samochód osobowy. "
+            + "(Limit jest w tabeli.) § 5 ust. 1 stosuje się dalej.",
+            [
+                "Umowa trwa jeden rok.",
+                "Świadczenia opisuje tabela niżej.",
+                "„Pojazd” to samochód osobowy.",
+                "(Limit jest w tabeli.) § 5 ust. 1 stosuje się dalej.",
+            ],
+        ),
+        (  # three words are too few for a sentence
+            "Nie płacimy za szkody w wyścigu; ani na torze; ani w czasie jazdy próbnej.",
+            ["Nie płacimy za szkody w wyścigu;", "ani na torze; ani w czasie jazdy próbnej."],
+        ),
+        (  # a company and a year go on before a dash or a bracket
+            "Dzwonisz do UNIQA TU S.A. - najpóźniej 6 godzin przed zwrotem. "
+            + "Ustawa z 2003 r. (Dz. U. poz. 1152) też obowiązuje. "
+            + "Płaci UNIQA TU S.A. Reszta jest w tabeli.",
+            [
+                "Dzwonisz do UNIQA TU S.A. - najpóźniej 6 godzin przed zwrotem.",
+                "Ustawa z 2003 r. (Dz. U. poz. 1152) też obowiązuje.",
+                "Płaci UNIQA TU S.A.",
+                "Reszta jest w tabeli.",
+            ],
+        ),
         (  # a heading of two words is no sentence of its own
             "§ 8. Zgłoszenie szkody następuje przez telefon.",
             ["§ 8. Zgłoszenie szkody następuje przez telefon."],
@@ -46,7 +81,20 @@ def test_a_passage_is_cut_into_sentences_and_items(text: str, sentences: list[st
     assert cut(text) == sentences
 
 
-@pytest.mark.parametrize("form", ["art. 6", "ust. 2", "pkt. 3", "Dz. U"])
+@pytest.mark.parametrize(
+    "form",
+    [
+        "art. 6",
+        "ust. 2",
+        "pkt. 3",
+        "Dz. U",
+        "ul. Gdańska 132",
+        "rozdz. 32",
+        "ppkt. 2",
+        "Dz. Urz. UE",
+        "T.U. S.A",
+    ],
+)
 def test_a_short_form_before_a_number_or_a_capital_does_not_end_a_sentence(form: str) -> None:
     first = f"Ten obowiązek opisuje dalej {form}."
     assert cut(f"{first} Reszta jest w tabeli.") == [first, "Reszta jest w tabeli."]

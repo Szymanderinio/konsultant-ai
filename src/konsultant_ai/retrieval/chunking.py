@@ -11,7 +11,7 @@ piece is: a word, a paragraph, or a paragraph within one section.
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from itertools import accumulate, takewhile
+from itertools import accumulate, pairwise, takewhile
 
 from konsultant_ai.corpus.blocks import CHAPTER_NUMBER, Block
 
@@ -23,6 +23,7 @@ CHAPTER = re.compile(r"^(§ ?\d|rozdział \w)|§ ?\d+$", re.IGNORECASE)
 SUBSECTION = re.compile(r"\d+\. ")  # "1. Holowanie pojazdu", inside a chapter of Generali
 PART = re.compile(r"ROZDZIAŁ [IVX]+\b")  # one insurance of the PZU terms, many chapters
 VARIANT = re.compile(r"WARIANT\b")  # one variant of UNIQA, inside a chapter
+END_OF_ITEM = re.compile(r"([.,;:!?)]|\b(lub|albo|oraz|i))$")
 
 type CountTokens = Callable[[str], int]
 type Chunker = Callable[[list[Block], int, int, CountTokens], list[str]]
@@ -188,7 +189,15 @@ def _text(pieces: list[Block]) -> str:
 def _items(title: list[Block], pieces: list[Block]) -> tuple[int, ...]:
     """Where each piece after the first starts in `_text([*title, *pieces])`."""
     lengths = (len(piece.text) + 1 for piece in [*title, *pieces][:-1])
-    return tuple(accumulate(lengths))[len(title) :]
+    starts = tuple(accumulate(lengths))[len(title) :]
+    neighbours = zip(starts, pairwise(pieces), strict=True)
+    return tuple(start for start, (left, right) in neighbours if not _goes_on(left, right))
+
+
+def _goes_on(left: Block, right: Block) -> bool:
+    """The reader of the PDF starts a new block where a sentence crosses a column or a page."""
+    apart = left.is_heading or right.is_heading or "|" in left.text + right.text
+    return not apart and right.text[:1].islower() and not END_OF_ITEM.search(left.text.rstrip())
 
 
 def _pages(pieces: list[Block]) -> tuple[tuple[int, int], ...]:

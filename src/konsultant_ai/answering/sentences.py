@@ -12,9 +12,16 @@ from itertools import pairwise
 from konsultant_ai.retrieval.chunking import Chunk
 
 SHORTEST = 4  # words
-_SHORT_FORMS = r"(?<!\b[Aa]rt)(?<!\bust)(?<!\bpkt)(?<!\bpoz)(?<!\bDz)(?<!\bnp)"
+_SHORT_FORMS = "".join(
+    rf"(?<!\b{form})"
+    for form in ("[Aa]rt", "ust", "pkt", "ppkt", "poz", "rozdz", "Dz", "Urz", "np", "ul", r"T\.U")
+)
+# "UNIQA TU S.A. - nie później niż", "ustawa z 2003 r. (Dz. U. poz. 1152)"
+_GOES_ON = r"(?!(?:(?<=\bS\.A\.)|(?<=\br\.))\s+[(\u2013-])"
 _ITEM = r"(?:\d+[a-z]?[.)]|[a-z]\)|[\u2013-])\s"  # "1. ", "2a) ", "b) ", "- "
-_END = re.compile(rf"{_SHORT_FORMS}\.\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ„(§]|{_ITEM})|;\s+|[:,]\s+(?={_ITEM})")
+_END = re.compile(
+    rf"{_SHORT_FORMS}\.{_GOES_ON}\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ„(§]|{_ITEM})" + rf"|;\s+|[:,]\s+(?={_ITEM})"
+)
 
 
 @dataclass(frozen=True, slots=True)
