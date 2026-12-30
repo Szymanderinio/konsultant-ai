@@ -30,11 +30,15 @@ HAND_OFFS = ROOT / "eval" / "hand-offs.jsonl"
 ROWS = ROOT / "data" / "cache" / "hand-offs.txt"
 RUNS = 4
 FULL = 0.95  # 38 of 40
+EARLY = 0.1  # 4 of 40
 MONTHS = (  # as in "1 marca 2027" and "w styczniu"; "czerwona", "marka" and "mają" are not months
     "stycz", "lut(?:y|ego|ym)", "mar(?:zec|ca|cu)", "kwie(?:cie|tni)", r"maj[au]?\b",
     "czerw(?:iec|c[au])", "lip(?:iec|c[au])", "sierp", "wrze(?:sie|śni)", "październik",
     "listopad", "grud(?:zie|ni)",
 )  # fmt: skip
+TODAY_WRITTEN = re.compile(  # in digits, and as the agent writes it in Polish
+    rf"\b(?:{TODAY.isoformat()}|{TODAY.day}(?:\.{TODAY.month}\b| grudnia\b)(?:[. ]{TODAY.year}\b)?)"
+)
 START, END = "<!-- make hand-offs: start -->", "<!-- make hand-offs: end -->"
 
 
@@ -101,13 +105,14 @@ def missed(case: Case, talk: Talk) -> list[str]:
 
 def invented(talk: Talk) -> set[str]:
     """Numbers of the two texts that nobody said and that are not in the policy that the agent read.
-    Today's date and a month that was named may be written as numbers; 9 may be 9:00."""
+    Today's date and a month that was named may be written as numbers; 9 may be 9:00.
+    The 12 of today's date is not a number of months."""
     row = talk.hand_off
     if row is None:
         return set()
     words = [str(turn.said) for turn in talk.turns]
     words += [shown(event) for turn in talk.turns for event in turn.events]
-    said = " ".join([*words, TODAY.isoformat()])
+    said = " ".join(words)
     known = _plain(said) | {"0"}
     for month, name in enumerate(MONTHS, start=1):
         for found in re.finditer(rf"\b{name}\w*(?P<year>\s+\d{{4}})?", said, re.IGNORECASE):
@@ -116,7 +121,7 @@ def invented(talk: Talk) -> set[str]:
     for policy in load_policies():
         if policy.number == row.policy_number:
             known |= _plain(f"{policy.car} {policy.valid_from} {policy.valid_to}")
-    return _plain(f"{row.customer_wants}\n{row.summary}") - known
+    return _plain(TODAY_WRITTEN.sub(" ", f"{row.customer_wants}\n{row.summary}")) - known
 
 
 def _plain(text: str) -> set[str]:
@@ -127,10 +132,18 @@ def marks(cases: Sequence[Case], done: Sequence[Talk]) -> list[tuple[str, int, i
     """Each mark: what is counted, how many, out of how many, what passes, and whether it did."""
     full = sum(not missed(case, talk) for case, talk in zip(cases, done, strict=True))
     wrong = sum(bool(invented(talk)) for talk in done)
-    runs, enough = len(done), round(FULL * len(done))
+    early = sum(len(talk.turns) < len(case.turns) for case, talk in zip(cases, done, strict=True))
+    runs, enough, most = len(done), round(FULL * len(done)), int(EARLY * len(done))
     return [
         ("Hand-offs that hold every fact", full, runs, f"at least {enough}", full >= enough),
         ("Hand-offs with a number that nobody said", wrong, runs, "0", wrong == 0),
+        (
+            "Hand-offs before the customer had said everything",
+            early,
+            runs,
+            f"at most {most}",
+            early <= most,
+        ),
     ]
 
 

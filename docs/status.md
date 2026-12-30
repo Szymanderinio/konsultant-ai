@@ -11,7 +11,7 @@ passes; the row then names the commit.
 | M3 Hybrid search and reranking | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare` and `make compare-search` green, 2026-12-28, pull request 3; tables in [`measurements.md`](measurements.md); the search for M4 chosen (decision 0017); decisions 0012–0015 and 0017 accepted; audit in [`audits/2026-12-28-2.md`](audits/2026-12-28-2.md) |
 | M4 Answering service | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-search` and `make compare-answers` green, 2026-12-28, pull request 5; table in [`measurements.md`](measurements.md); `experiments/disputed_terms.py`; decisions 0018 and 0019 accepted; audit in [`audits/2026-12-28-3.md`](audits/2026-12-28-3.md) |
 | M5 Agent | done | `make ci`, `make test-integration`, `make test-corpus` and `make compare-agent` green, 2026-12-29, pull request 6; table in [`measurements.md`](measurements.md); `experiments/agent_history.py` and `two_yeses.py`; decision 0020 accepted; audit in [`audits/2026-12-29.md`](audits/2026-12-29.md) |
-| M6 Evaluation | in progress, its audit is left | `make ci`, `make test-integration`, `make test-corpus`, `make compare-answers` and `make compare-agent` green, 2026-12-30, pull request 8; tables in [`measurements.md`](measurements.md); the gate and the batch run (decision 0021); the judge passed its exam: kappa 0.93, 1 of 16 bad answers let through (0022, proposed); Bielik does not answer customers (0023); hand-offs passed in the third run: 39 of 40 hold every fact, 0 with a number that nobody said; 0 of 191 quotes are cut. Moved to M9 by the owner: the second exam of the judge, and its reading of the answers of Sonnet |
+| M6 Evaluation | in progress, its audit is left | `make ci`, `make test-integration`, `make test-corpus`, `make compare-answers` and `make compare-agent` green, 2026-12-30, pull request 8; tables in [`measurements.md`](measurements.md); the gate and the batch run (decision 0021); the judge passed its exam: kappa 0.93, 1 of 16 bad answers let through (0022, proposed); Bielik does not answer customers (0023); hand-offs passed in the third run: 39 of 40 hold every fact, 0 with a number that nobody said; 0 of 191 quotes are cut, after an audit found 2. Moved to M9 by the owner: the second exam of the judge, and its reading of the answers of Sonnet |
 | M7 Guardrails | not started | |
 | M8 Experiments | not started | |
 | M9 GPU session | not started | |
@@ -32,16 +32,19 @@ passes; the row then names the commit.
 - The owner has read 10 of the 137 questions with their quotes (2026-12-28, `eval/README.md`), the sample agreed
   before publication; no person has read the others.
 - "Ile mam dni na zgłoszenie stłuczki z AC?" gets "I can't find it" with the right passage among the five (s13, 4 of 4
-  runs on 2026-12-29, 2 of 4 on 2026-12-30). Questions of this kind need a larger golden set, which no milestone has yet; the prompt is not changed for one of the 20.
+  runs on 2026-12-29, 2 and then 1 of 4 on 2026-12-30). Questions of this kind need a larger golden set, which no milestone has yet; the prompt is not changed for one of the 20.
 - M6, answers that the terms do not hold: the golden set has 15 such questions and Sonnet answered none of them.
   0 of 15 still allows up to 22% (95% interval); 60 more questions without a slip would bring that down to 5%.
   4 conversations of 20 end with a consultant, so the 80 of 80 good hand-offs of M5 rest on 4 that ask for one.
 - M6, the words of the rubric: [`spec.md`](spec.md) calls an answer bad when it leaves out *something* that changes what the
   customer gets or has to do; the rubric names only a *condition*. Words that say the same as the spec were tried and not kept,
   because politeness then moved one mark too many ([`measurements.md`](measurements.md)). An omitted limit is what this judge may miss.
-- 84 of 191 quotes start in the middle of a list and do not show the sentence before it, such as "We do not pay for damage:"
+- 83 of 191 quotes start in the middle of a list and do not show the sentence before it, such as "We do not pay for damage:"
   ([`measurements.md`](measurements.md), 2026-12-30). A quote of the item with that sentence is not one piece of the terms, so it
   needs a design first. Any new cut means that every answer is asked again, about 5 USD.
+- An index built before the shape of its points changed breaks every search with a `KeyError`, and `/health/ready` says ready: a customer
+  hears "I can't answer now" until `make index` runs. A readiness probe that reads one point is a part of M11,
+  before the demo. In the count of numbers "since 3.12 480 zł" reads as 12480; no hand-off had it.
 - The judge of M6 has not been tried on mistakes of Sonnet, and it has not read the answers of Sonnet: both are in M9, on the
   rented GPU, and decision 0022 stays proposed until then.
 - To settle before M7, found by an agent that planned it from the documents: where the guardrails sit (above `answering`

@@ -22,7 +22,7 @@ Rules that must always hold are enforced by mechanisms, each tested in `tests/re
   the agent can act on; it asks the user before `runpodctl pod create|start`,
   `runpodctl serverless create` and their legacy forms (`create pod`, `start pod`; all listed in the
   [runpodctl docs](https://github.com/runpod/runpodctl/tree/main/docs), read 2026-12-21), before
-  anything that puts code on GitHub (`git push`, `git subtree push`, `gh pr create|merge`, `gh repo create`, and a merge, a
+  anything that puts code on GitHub (`git push`, `git subtree push`, `gh pr create|merge`, `gh repo|release create`, and a merge, a
   pull request, a file or a branch written through `gh api`; the owner's rule of 2026-12-30) and before git commands that throw away work: `reset --hard`, `clean -f`, `branch -D` (or `-d` with
   `--force`), `stash drop|clear`, `restore` of the working tree, `checkout -- | . | -f`,
   `switch -f|--discard-changes`. Input it cannot parse passes: a guard bug must not block work.
@@ -65,6 +65,7 @@ The bash hook stops mistakes, not an adversary. Known misses, by design:
 - `echo .env | xargs cat`, brace expansion (`cat {.env,}`), a crafted `GIT_CONFIG_GLOBAL` file;
 - a library that loads `.env` itself: `python -c 'from dotenv import dotenv_values; ...'`;
 - a command started by a program that the guard does not know as a wrapper: `find -exec git push`, `setsid git push`;
+- another way to GitHub than `git push` and `gh`: `git send-pack`, `curl` to its API;
 - input with unbalanced quotes (`cat ".env`), passed rather than guessed.
 
 False alarms it keeps on purpose: a heredoc fed to `python3 -` that mentions `.env` (the guard cannot

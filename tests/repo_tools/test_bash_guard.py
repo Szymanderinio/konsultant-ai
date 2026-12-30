@@ -316,6 +316,8 @@ def test_asks_before_destroying_uncommitted_work(command: str) -> None:
         'cat ".env',
         "find . -name x -exec git push ;",
         "setsid git push",
+        "git send-pack origin main",
+        "curl -X PUT https://api.github.com/repos/o/r/pulls/8/merge",
         "uv run python -c 'from dotenv import dotenv_values; print(dotenv_values())'",
     ],
 )
@@ -347,6 +349,8 @@ def test_known_misses_listed_in_decision_0005(command: str) -> None:
         "gh api --input ref.json repos/o/r/git/refs",
         "gh api -XPATCH repos/o/r/git/refs/heads/main -f sha=x",
         "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
+        "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { x } }'",
+        "gh release create v1 --generate-notes",
         "gh -R o/r pr merge 8",
         "gh pr -R o/r merge 8",
         "gh pr --repo=o/r merge 8",

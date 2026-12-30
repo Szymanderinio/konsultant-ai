@@ -286,6 +286,10 @@ starts with a small letter, and neither is a heading or a row of a table. The sh
 The fix stays when the four points above still hold. Only the prompts that change are asked again: the other replies are the same
 question to the same model. In the gate each changed question is asked 10 times.
 
+Result: the fix stays. 0 of 191 quotes are cut, 134 of 137 replies are good and the 15 questions still get no answer. The 8 changed
+questions of the gate got 80 good replies of 80, and the three broken versions were refused. 79 of 80 conversations
+of the agent went as they should. All of it cost about 3.70 USD.
+
 **The second exam of the judge,** written on 2026-12-30 before its answers exist, agreed with the owner. It runs in M9, on the rented
 GPU, and M6 closes without it (the owner, 2026-12-30). The first one had no bad answer of Sonnet. Others plant errors in good answers and count what the judge catches; agreement with people does not show it
 ([AUDIT, NeurIPS 2026](https://neurips.cc/virtual/2026/161258), which also finds that 4 of 5 planted errors are no use as a test).
@@ -345,6 +349,14 @@ other words ("nie jedzie"). Written on 2026-12-30, before a third run:
 - A fact counts only when the customer had sent the message with it. The table names the facts that were not said.
 - The first two runs are marked again as they are; the marks before and after are both reported.
 - The third run decides, with the same pass marks. The agent is not changed, and there is no fourth.
+
+The audit of M6 found on 2026-12-30 that the marks can pass a bad agent: one that hands over after the first message holds
+every fact said by then, "12 months" passed for "2 months", and the 29 and 12 of today's date were known as any number. Three
+corrections, written after the third run and counted on its kept hand-offs, so they are guards for later changes and no proof:
+
+- a third mark: at most 4 of 40 hand-offs come before the customer has said everything;
+- a number in the pattern of a fact starts at the start of a number;
+- today's date is known as a date only.
 
 **The gate in CI** (`make gate`), written on 2026-12-30 before its first run. DoorDash blocks a changed prompt in the
 same way, with a suite of tests that every change of a prompt starts

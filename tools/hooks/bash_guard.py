@@ -65,10 +65,14 @@ PAID_RUNPOD = {
     ("create", "pod"), ("create", "pods"), ("start", "pod"),
 }  # fmt: skip
 # `pr create` pushes the branch too; `pr new` is its other name.
-GH_PUBLISHES = {("pr", "create"), ("pr", "new"), ("pr", "merge"), ("repo", "create")}
+GH_PUBLISHES = {
+    ("pr", "create"), ("pr", "new"), ("pr", "merge"), ("repo", "create"), ("release", "create"),
+}  # fmt: skip
 # Written through the API: a merge, a new pull request, a file, a branch. The text of a pull
 # request (`pulls/8`) and its labels put no code on GitHub.
-GH_CODE = re.compile(r"/(pulls(/[^/]+/merge)?|merges|contents/.+|git/.+)/?$|mergePullRequest")
+GH_CODE = re.compile(
+    r"/(pulls(/[^/]+/merge)?|merges|contents/.+|git/.+)/?$|(merge|enable)PullRequest"
+)
 GH_FIELD = re.compile(r"-[fF]|--(raw-)?field|--input")  # with one of these `gh api` sends a POST
 # Options of these subcommands that take a value: `-m -a` is a message "-a", not the -a flag.
 VALUE_OPTIONS: dict[str, tuple[set[str], set[str]]] = {

@@ -5,6 +5,7 @@ from typing import override
 
 import pytest
 from langfuse import Langfuse
+from pydantic import SecretStr
 
 from konsultant_ai.answering import gateway
 from konsultant_ai.answering.answer import Failed
@@ -55,8 +56,10 @@ def steps(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     def encoder(_name: str) -> Encode:
         return lambda texts: [seen.append("read") or [1.0] for _ in texts]
 
-    async def reply_pieces(model: AnswerModel, *_: object) -> AsyncGenerator[str]:
-        seen.append(model.name)
+    async def reply_pieces(
+        model: AnswerModel, _messages: object, key: SecretStr | None, *_: object
+    ) -> AsyncGenerator[str]:
+        seen.append(f"{model.name} with {key.get_secret_value() if key else 'no key'}")
         for nothing in ():
             yield nothing
 
@@ -84,11 +87,12 @@ async def test_the_models_are_loaded_before_a_customer_and_only_the_chosen_one_i
     steps: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(service, "ANSWERS_WITH", HAIKU)
-    async with service.open_answerer(Settings()) as answerer:
+    settings = Settings(anthropic_api_key=SecretStr("the-key"))
+    async with service.open_answerer(settings) as answerer:
         assert steps == ["read"]
         given = [event async for event in answerer.answer("Ile mam dni?", "PZU")]
         assert given == [Failed(after_words=False)]
-    assert steps == ["read", "read", HAIKU.name, *CLOSED]
+    assert steps == ["read", "read", f"{HAIKU.name} with the-key", *CLOSED]
 
 
 async def test_everything_is_closed_when_the_app_fails(steps: list[str]) -> None:

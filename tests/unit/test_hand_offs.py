@@ -78,6 +78,28 @@ def test_a_fact_counts_only_when_the_customer_had_the_time_to_say_it() -> None:
     lines = table([LATE, LATE], [whole, early])
     assert "- facts found: 6 of 7" in lines
     assert "- not said, because the hand-off came earlier: h01 call before 14 (1)" in lines
+    assert (
+        "| Hand-offs before the customer had said everything | 1 of 2 | at most 0 | **no** |"
+        in lines
+    )
+
+
+def test_the_agent_talks_with_the_customer_of_the_case() -> None:
+    case = LATE.model_copy(update={"insurer": "PZU", "language": "en", "policies_down": True})
+    one = scenario(case)
+    assert (one.insurer, one.language, one.policies_down) == ("PZU", "en", True)
+    assert (one.turns, one.hand_off_turn) == (case.turns, 2)
+
+
+def test_the_number_of_a_claim_is_a_field_that_holds_a_fact() -> None:
+    case = CASE.model_copy(update={"facts": [Fact(what="the claim", found_by=r"SZK-\d+")]})
+    assert missed(case, talk(case=case)) == ["the claim"]
+    assert missed(case, talk(ROW.model_copy(update={"claim_number": "SZK-7"}), case)) == []
+
+
+def test_the_price_is_that_of_one_conversation() -> None:
+    done = [replace(talk(), usd=usd) for usd in (0.01, 0.03)]
+    assert "- USD for a conversation: 0.0200 on average" in table([CASE, CASE], done)
 
 
 def test_a_fact_of_a_turn_that_is_not_there_is_refused() -> None:
@@ -95,7 +117,8 @@ def test_a_conversation_without_a_hand_off_holds_no_fact() -> None:
     ("summary", "wrong"),
     [
         ("Od 9:00, 1200 zł, 1 200 zł.", set[str]()),
-        ("Dziś, 29.12.2026.", set[str]()),
+        ("Dziś, 29.12.2026, 29.12, 2026-12-29, 29 grudnia 2026.", set[str]()),
+        ("Prawo jazdy od 12 miesięcy, 29 lat.", {"12", "29"}),
         ("Czeka 3 godziny.", {"3"}),
         ("Polisa PL-450267.", {"450267"}),
         ("Agent podał 7 dni.", set[str]()),
@@ -151,10 +174,21 @@ def test_the_marks_are_those_of_the_spec() -> None:
     assert [passes for _, _, _, passes, _ in marks([CASE] * 40, [talk()] * 40)] == [
         "at least 38",
         "0",
+        "at most 4",
     ]
-    assert passed(38, 0) == [True, True]
-    assert passed(37, 0) == [False, True]
-    assert passed(40, 1) == [True, False]
+    assert passed(38, 0) == [True, True, True]
+    assert passed(37, 0) == [False, True, True]
+    assert passed(40, 1) == [True, False, True]
+
+
+@pytest.mark.parametrize(("early", "is_passed"), [(4, True), (5, False)])
+def test_an_agent_that_hands_over_before_the_facts_does_not_pass(
+    early: int, is_passed: bool
+) -> None:
+    whole = talk(ROW.model_copy(update={"summary": "Od 9:00, 1200 zł, przed 14."}), LATE)
+    first = replace(talk(case=LATE), turns=whole.turns[:1])
+    done = [first] * early + [whole] * (40 - early)
+    assert [is_so for *_, is_so in marks([LATE] * 40, done)] == [True, True, is_passed]
 
 
 def test_the_table_names_the_facts_that_were_missed() -> None:
