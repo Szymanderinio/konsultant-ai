@@ -39,6 +39,8 @@ decides whether it is used, and it has not been read yet.
 - One candidate is fit, so it is the judge ([decision 0022](decisions/0022-judge.md)).
 - An answer without a mark counts as bad. Qwen with thinking gave none on 11 of the 20 changed numbers, so its 0 of 20
   says little. The one that Gemma missed is a good answer (a07): it is its one good called bad and its one changed mark.
+- One of the 20 (q050) was bad before its number was changed: its right answer also names 14 days, which its quote does not
+  have. So 19 of them test the number alone.
 - Its mistake is a05: the answer adds an extra premium that is not in the quote. Three of the four candidates call it good.
 - With 7 bad answers, 1 let through can still mean that it lets through up to 58% of them (95% interval). The exam has
   more of them, and it decides.

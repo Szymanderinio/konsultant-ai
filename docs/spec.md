@@ -259,6 +259,8 @@ the original did not open).
   it, 4 that the terms do not answer. The passages are fixed by their hash, so the gate checks the prompt, the model and
   the check of the reply. The search has `make compare-search`. The judge is not in it: it needs a laptop with Ollama.
 - A reply is good when `make compare-answers` calls it good, and every number in it is in its quotes or in the question.
+- A reply that is too slow is asked for once more; a second slow one is not good (added after the runs below, on
+  2026-12-30: until then one slow reply ended the gate without a result).
 - The limit is the lowest count of good replies in 10 runs of the prompt as it is.
 - The gate must refuse each of three broken versions in 3 runs of 3: the prompt without its rule 3 (say nothing when the
   passages do not answer), the prompt cut to one sentence, and the sentences numbered one too high. A version that gets

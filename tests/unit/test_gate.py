@@ -172,15 +172,19 @@ async def test_a_slow_reply_is_asked_again_and_a_second_slow_one_is_not_good(
     """Not even where silence is right: nobody said that the terms do not answer."""
     tries: list[str] = []
 
-    async def slow(_model: object, asked: Question, *_: object, **__: object) -> Record:
+    async def slow(_model: object, asked: Question, *_: object, request: str) -> Record:
+        assert request == "gate"
         tries.append(asked.item.id)
         if asked.item.id != "q001" or tries.count("q001") == 1:
             raise TimeoutError
         return record("W ciągu 7 dni.")
 
+    def no_prompt(_question: str, _passages: Sequence[Chunk], _titles: object) -> list[Message]:
+        return []
+
     monkeypatch.setattr(gate, "ask_model", slow)
     questions = [question(1), question(2), question(3, answered=False)]
-    given = await replies(AnswerModel("local/model", 5), questions, [], lambda *_: [])
+    given = await replies(AnswerModel("local/model", 5), questions, [], no_prompt)
     assert [is_passed(q, r) for q, r in zip(questions, given, strict=True)] == [True, False, False]
     assert sorted(tries) == ["q001", "q001", "q002", "q002", "q003", "q003"]
 
@@ -189,13 +193,16 @@ def test_a_new_draw_asks_no_model(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
     async def none() -> tuple[list[Question], list[Source]]:
         return [], []
 
+    def no_rows(_: object) -> list[Row]:
+        return []
+
     def paid(*_: object) -> None:
         raise AssertionError("the paid gate ran")
 
     monkeypatch.setattr(gate, "ROOT", tmp_path)
     monkeypatch.setattr(gate, "GATE", tmp_path / "gate.jsonl")
     monkeypatch.setattr(gate, "load_questions", none)
-    monkeypatch.setattr(gate, "draw", lambda _: list[Row]())
+    monkeypatch.setattr(gate, "draw", no_rows)
     monkeypatch.setattr(gate, "load_gate", paid)
     assert gate.main(["--draw"]) == 0
 
