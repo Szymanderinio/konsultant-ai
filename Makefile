@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model index tables compare compare-search compare-answers compare-agent judge ci
+.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model index tables compare compare-search compare-answers compare-agent judge gate ci
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -67,6 +67,9 @@ compare-agent: up lemma-model  ## let the agent talk through the scripted conver
 
 judge:  ## mark answers with the candidates for the judge (needs Ollama with `qwen3.5:9b-q4_K_M` and `gemma4:12b-it-q4_K_M`; free), only prints
 	uv run python -m konsultant_ai.evaluation.judge
+
+gate:  ## refuse a prompt or a model that answers 20 questions worse (needs `make corpus` and a Claude key; costs about 0.25 USD)
+	uv run $(if $(DRAW),--group embeddings --group lemmas) python -m konsultant_ai.evaluation.gate $(if $(DRAW),--draw)
 
 readme-media: up lemma-model  ## recapture the images of docs/contributing.md from the running system
 	uv run --group embeddings --group lemmas python tools/readme_media.py

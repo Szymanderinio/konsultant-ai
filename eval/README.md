@@ -123,3 +123,11 @@ after reading the reasons; the owner decided the one in doubt. The other 30 (`ex
 Before that, ten Claude agents marked the 30 on their own, each in another order: 14 good and 15 bad by all ten, one bad
 by seven. The owner labels with these marks and their reasons in sight, so the labels are not independent of Claude;
 `by` in `labels.jsonl` says so.
+
+## 20 questions for the gate (2026-12-30)
+
+[`gate.jsonl`](gate.jsonl): ids of 20 items of the golden set with the hashes of the five passages that the search found
+for each, drawn with a fixed seed (`make gate DRAW=1`): 14 whose passages hold the answer, 2 where the search missed it
+(q005, q016), 4 that the terms do not answer. `make gate` asks the model about them and fails below the limit of
+[`docs/spec.md`](../docs/spec.md), M6. A changed chunker changes the hashes, and the gate then asks for a new draw. All 20
+are in Polish: the draw took none of the 15 English questions, and it was not repeated until it did.

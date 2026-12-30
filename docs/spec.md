@@ -234,6 +234,23 @@ the original did not open).
 - Haiku instead of Sonnet runs 3 times too, only to be reported: on the whole golden set it has 126 good replies and
   Sonnet 133, and 20 questions may be too few to see that.
 
+Result of 2026-12-30 (`experiments/gate_breaks.py`, good replies of 20 in each run, more is better):
+
+| Version | Runs | Refused |
+|---|---|---|
+| The prompt as it is | 20, 20 and eight times 19 | sets the limit: 19 |
+| Without rule 3 | 17, 17, 17 | 3 of 3 |
+| Cut to one sentence | 12, 10, 14 | 3 of 3 |
+| Sentences numbered one too high | 8, 7, 8 | 3 of 3 |
+| Haiku instead of Sonnet | 18, 18, 16 | 3 of 3 |
+
+The reply that is not good in eight runs is right: "about 23 days are left" is 30 days less a week, and the number 23 is
+in no quote. The rule about numbers stays as it was written before the runs.
+
+The limit comes from the same 10 runs, so they cannot say how often the gate refuses a prompt that is fine. Written before
+they are run: 10 new runs of the unchanged prompt count that. When more than 1 is refused, the limit goes down to 18,
+and it is reported that Haiku then passes in 2 runs of 3.
+
 ### M7 Guardrails
 
 - Presidio with Polish recognizers: PESEL (built in), NIP, phone, plate number, policy number;
