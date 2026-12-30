@@ -20,7 +20,7 @@ from typing import ClassVar, cast
 
 from pydantic import BaseModel, ConfigDict
 
-from konsultant_ai.answering.gateway import SONNET, AnswerModel
+from konsultant_ai.answering.gateway import ANSWERS_WITH, AnswerModel
 from konsultant_ai.answering.prompt import Message, messages
 from konsultant_ai.answering.reply import CheckedReply
 from konsultant_ai.corpus.build import ROOT
@@ -158,7 +158,7 @@ def main(argv: list[str]) -> int:
         print(f"{len(rows)} questions in {GATE.relative_to(ROOT)}")
         return 0
     questions, sources = load_gate()
-    given = asyncio.run(replies(SONNET, questions, sources))
+    given = asyncio.run(replies(ANSWERS_WITH, questions, sources))
     wrong = refused(questions, given)
     print(*wrong, sep="\n")
     good = len(questions) - len(wrong)

@@ -33,6 +33,7 @@ BIELIK = AnswerModel(
     context=16_384,
     max_tokens=600,  # it can write numbers of sentences without an end
 )
+ANSWERS_WITH = SONNET  # the service, the gate in CI and the batch: a new model meets the gate
 
 
 def register_local(name: str) -> None:

@@ -30,6 +30,7 @@ from pydantic import BaseModel, ConfigDict, TypeAdapter
 from qdrant_client import AsyncQdrantClient
 
 from konsultant_ai.answering.gateway import (
+    ANSWERS_WITH,
     BIELIK,
     HAIKU,
     SONNET,
@@ -66,7 +67,7 @@ DEADLINE_S = 60
 
 AT_ONCE = 4  # questions to one Claude model; one by one is no faster (decision 0019)
 CLAUDE = {"Claude Haiku 5.5": HAIKU, "Claude Sonnet 5.6": SONNET}
-CHOSEN = "Claude Sonnet 5.6"
+CHOSEN = next(name for name, model in CLAUDE.items() if model is ANSWERS_WITH)
 BACKUP = "Bielik 7B, on a laptop"
 EVERY = 5  # the backup answers every fifth question
 START, END = "<!-- make compare-answers: start -->", "<!-- make compare-answers: end -->"

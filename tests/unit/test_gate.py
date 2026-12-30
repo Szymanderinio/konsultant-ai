@@ -149,3 +149,21 @@ def test_ci_stops_below_the_limit(wrong: int, code: int, monkeypatch: pytest.Mon
     monkeypatch.setattr(gate, "load_gate", lambda: (questions, sources))
     monkeypatch.setattr(gate, "replies", given)
     assert gate.main([]) == code
+
+
+def test_the_gate_asks_the_model_that_the_service_answers_with(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    other = AnswerModel("local/other", 5)
+    asked: list[AnswerModel] = []
+
+    async def given(model: AnswerModel, *_: object) -> list[Record]:
+        asked.append(model)
+        return []
+
+    nothing: tuple[list[Question], list[Source]] = ([], [])
+    monkeypatch.setattr(gate, "load_gate", lambda: nothing)
+    monkeypatch.setattr(gate, "replies", given)
+    monkeypatch.setattr(gate, "ANSWERS_WITH", other)
+    gate.main([])
+    assert asked == [other]
