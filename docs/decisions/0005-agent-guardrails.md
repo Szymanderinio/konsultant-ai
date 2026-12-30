@@ -21,10 +21,13 @@ Rules that must always hold are enforced by mechanisms, each tested in `tests/re
   interpreter, backslash line breaks, and git's long-option prefixes (`--no-verif`). It refuses with exit code 2 and a reason
   the agent can act on; it asks the user before `runpodctl pod create|start`,
   `runpodctl serverless create` and their legacy forms (`create pod`, `start pod`; all listed in the
-  [runpodctl docs](https://github.com/runpod/runpodctl/tree/main/docs), read 2026-12-21) and before
-  git commands that throw away work: `reset --hard`, `clean -f`, `branch -D` (or `-d` with
+  [runpodctl docs](https://github.com/runpod/runpodctl/tree/main/docs), read 2026-12-21), before
+  anything that puts code on GitHub (`git push`, `gh pr create|merge`, a merge through `gh api`; the owner's rule of
+  2026-12-30) and before git commands that throw away work: `reset --hard`, `clean -f`, `branch -D` (or `-d` with
   `--force`), `stash drop|clear`, `restore` of the working tree, `checkout -- | . | -f`,
   `switch -f|--discard-changes`. Input it cannot parse passes: a guard bug must not block work.
+- `permissions.ask` repeats the push rules: an ask rule [stops for the user in every mode](https://code.claude.com/docs/en/permission-modes.md#actions-no-mode-auto-approves),
+  also when prompts are bypassed (read 2026-12-30).
 - `permissions.deny` also covers the Read tool: `Read(.env)` and `Read(.env.*)` match at any depth,
   and `Read(!.env.example)` after them carves the example out (Claude Code permissions docs, read
   2026-12-21: a `!` negation applies to the rules listed before it).

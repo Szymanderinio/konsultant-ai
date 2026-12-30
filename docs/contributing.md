@@ -56,7 +56,8 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
 5. At the end of a milestone: the `audit` skill, then `wrapup`; after a change of the answering prompt or model also the
    label `gate` on the pull request.
 6. A milestone goes to `main` through a pull request: `git push -u origin <branch>`,
-   `gh pr create`, CI green, the owner's yes, `gh pr merge --squash --delete-branch`. CI runs on pull
+   `gh pr create`, CI green, `gh pr merge --squash --delete-branch`. The owner confirms each of the three:
+   the guard stops an agent there, and the agent first says what goes out and which checks passed. CI runs on pull
    requests and on pushes to `main`; pushing a branch alone runs nothing.
 7. Update [`status.md`](status.md) when a milestone criterion passes; add a lesson when something
    went wrong ([`lessons.md`](lessons.md)).
@@ -73,8 +74,8 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
 
 | Layer | Where | What it stops |
 |---|---|---|
-| Claude Code deny rules | `.claude/settings.json` | the plain forms: `git add -A`, `push -f`, reading `.env` |
-| Bash hook | `tools/hooks/bash_guard.py` | the disguised forms (`git -C x add -A`, `bash -c "cat .env"`); asks before paid GPU time and before git commands that throw work away |
+| Claude Code deny rules | `.claude/settings.json` | the plain forms: `git add -A`, `push -f`, reading `.env`; asks before a push |
+| Bash hook | `tools/hooks/bash_guard.py` | the disguised forms (`git -C x add -A`, `bash -c "cat .env"`); asks before a push, a pull request and a merge, before paid GPU time and before git commands that throw work away |
 | Git hooks | `.githooks/`, `tools/git_hooks/` | secrets, big files and Python that ruff refuses; bad commit messages |
 | Lint | `pyproject.toml` | blocking calls in async code (ruff `ASYNC`), layer breaks (import-linter), type holes (basedpyright, warnings fail) |
 | Audit clock | `tools/audit_due.py` | more than 20 commits without a quality audit |

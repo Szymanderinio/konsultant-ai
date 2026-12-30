@@ -170,7 +170,6 @@ def test_refuses(command: str) -> None:
     [
         "git add src/konsultant_ai/config.py tests/unit/test_health_api.py",
         "git commit -m 'feat(health): readiness'",
-        "git push origin feat/health",
         "git log --oneline -5 -- .env.example",
         "cat .env.example",
         "cp .env.example .env",
@@ -198,7 +197,10 @@ def test_refuses(command: str) -> None:
         "git check-ignore -q .env",
         "git rm --cached .env",
         "echo '$(git push -f)'",
-        "git push --follow-tags origin feat/x",
+        "gh pr checks 8",
+        "gh pr view 8 --json commits",
+        "gh api repos/o/r/pulls/8",
+        "git log origin/main..HEAD --grep push",
         "git config --get core.hooksPath",
         "git log --oneline 2>&1",
         "/usr/bin/git status",
@@ -209,7 +211,6 @@ def test_refuses(command: str) -> None:
         "git commit -mand",
         "git commit -m feat -m -a",
         "git commit -m 'fix: x' -- tools/hooks/bash_guard.py",
-        "git push -o ci.skip origin feat/x",
         # Ordinary commands the second review found refused.
         "[[ -f .env ]] || cp .env.example .env",
         "git config core.hooksPath",
@@ -319,6 +320,32 @@ def test_asks_before_destroying_uncommitted_work(command: str) -> None:
 def test_known_misses_listed_in_decision_0005(command: str) -> None:
     """Not a wish: the list in the decision record must match what the guard really does."""
     assert decide(command) == (0, "")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push",
+        "git push -u origin feat/x",
+        "git push --follow-tags origin feat/x",
+        "git push -o ci.skip origin feat/x",
+        "git -C ../konsultant-ai push origin feat/x",
+        "make ci && git push",
+        "bash -c 'git push origin feat/x'",
+        "timeout 60 git push",
+        "gh pr create --draft",
+        "gh pr merge 8 --squash --delete-branch",
+        "GH_TOKEN=x gh pr merge 8",
+        "gh api -X PUT repos/o/r/pulls/8/merge",
+        "gh api -X POST repos/o/r/merges",
+    ],
+)
+def test_only_the_owner_confirms_what_goes_to_github(command: str) -> None:
+    code, out = decide(command)
+    assert code == 0
+    decision = cast(dict[str, dict[str, str]], json.loads(out))["hookSpecificOutput"]
+    assert decision["permissionDecision"] == "ask"
+    assert "only the owner confirms" in decision["permissionDecisionReason"]
 
 
 def test_a_refusal_wins_over_an_ask() -> None:

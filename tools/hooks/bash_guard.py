@@ -13,7 +13,8 @@ Reads one hook payload (JSON on stdin), splits the command into simple commands 
   all in the runpodctl docs/ folder, github.com/runpod/runpodctl, read 2026-12-21) and before git
   commands that throw away work: `reset --hard`, `clean -f`, `branch -D`, `stash drop|clear`,
   `restore` of the working tree, `checkout -- | . | -f | <rev> <path> | --ours|--theirs`,
-  `switch -f|--discard-changes`.
+  `switch -f|--discard-changes`, and before anything that puts code on GitHub: `git push`,
+  `gh pr create|merge`, a merge through `gh api`.
 
 It resolves what a command really runs: a path (`/usr/bin/git`), wrappers with their options
 (`env -i`, `nice -n 5`, `timeout 60`, `uv run`), `sh -c` / `bash -lc` / `eval` bodies, `$(...)` and
@@ -63,6 +64,8 @@ PAID_RUNPOD = {
     ("pod", "create"), ("pod", "start"), ("serverless", "create"),
     ("create", "pod"), ("create", "pods"), ("start", "pod"),
 }  # fmt: skip
+GH_PUBLISHES = {("pr", "create"), ("pr", "merge")}  # `pr create` pushes the branch too
+GH_MERGE = re.compile(r"/(pulls/\d+/merge|merges)$")
 # Options of these subcommands that take a value: `-m -a` is a message "-a", not the -a flag.
 VALUE_OPTIONS: dict[str, tuple[set[str], set[str]]] = {
     "commit": (set("mFcCt"), {"--message", "--file", "--author", "--date", "--template",
@@ -77,6 +80,7 @@ VALUE_OPTIONS: dict[str, tuple[set[str], set[str]]] = {
 MAX_DEPTH = 5
 
 SECRET_REASON = "reads or writes a secrets file; read .env.example for the variable names"  # noqa: S105
+PUSH_REASON = "puts code on GitHub: only the owner confirms a push"
 HOOKS_REASON = "skips or moves the git hooks; fix what the hook reports instead"
 
 
@@ -460,9 +464,13 @@ def needs_approval(argv: list[str]) -> str | None:
     pairs = {tuple(args[i : i + 2]) for i in range(len(args))}
     if argv[0] == "runpodctl" and pairs & PAID_RUNPOD:
         return "starts paid GPU time: confirm the cost estimate with the user first"
+    if argv[0] == "gh" and (pairs & GH_PUBLISHES or any(GH_MERGE.search(a) for a in args)):
+        return PUSH_REASON
     git = git_subcommand(argv)
     if git is None:
         return None
+    if git[0] == "push":
+        return PUSH_REASON
     if destroys_work(git[0], git[1]):
         return "destroys uncommitted or unmerged work: confirm with the user first"
     return None
