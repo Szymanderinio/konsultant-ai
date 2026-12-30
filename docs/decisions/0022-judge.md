@@ -57,7 +57,8 @@ It passed by the rule. Its mistake (a27) starts in our cut of the terms: [`measu
 
 **Found after the exam:** Bielik 7B wrote 14 of the 16 bad answers and Haiku 2, and the judge let 1 of those 2 through. No bad
 answer is from Sonnet, which answers the customers. Before the judge says anything about Sonnet, it has to be tried on bad
-answers of Sonnet.
+answers of Sonnet. The owner moved this second exam to M9, on the rented GPU (2026-12-30; the rules are in
+[`spec.md`](../spec.md), M6), so this record stays proposed until then.
 
 ## Consequences
 

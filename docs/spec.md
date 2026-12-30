@@ -184,8 +184,8 @@ printed for reading, not scored.
 
 - An LLM judge with a rubric, from a different model family than the generator, calibrated against
   30 human labels; agreement reported.
-- Metrics: hallucination on unanswerable questions, whether the words of an answer say what its quote says, hand-off
-  quality, cost and latency per conversation.
+- Metrics: hallucination on unanswerable questions, hand-off quality, cost and latency per conversation. Whether the words
+  of an answer say what its quote says was a part of M6 and is in M9 now (the owner, 2026-12-30): the judge needs a second exam first.
 - A CI regression gate on 10–20 examples, run by label; large runs through the Batch API.
 
 **The judge** reads a question, its answer, and the quotes with the variant above them, and says good or bad, with a reason. Bad: the
@@ -271,6 +271,10 @@ The new cut stays when, with Sonnet and the golden set asked again:
   15 questions that the terms do not answer still get no answer;
 - of 10 runs of the gate at most 1 is refused, and each of its three broken versions is refused once more;
 - `make compare-agent` passes with its limits as they are.
+
+Result: the new cut stays. 0 of 191 quotes are cut, 134 of 137 replies are good and none of the 15 questions got an answer, 1 of 10
+runs of the gate was refused and so was each broken version, and 78 of 80 conversations of the agent went as they should
+([`measurements.md`](measurements.md)).
 
 **The second exam of the judge,** written on 2026-12-30 before its answers exist, agreed with the owner. It runs in M9, on the rented
 GPU, and M6 closes without it (the owner, 2026-12-30). The first one had no bad answer of Sonnet. Others plant errors in good answers and count what the judge catches; agreement with people does not show it
@@ -381,6 +385,8 @@ on another quote. A red gate prints the replies that were not good: read them be
 - TEI serves bge-m3 and the reranker: batch size against latency.
 - The reranker with 20 and with 50 chunks: p95, and whether the first 5 are the same as on the laptop
   (decision 0017).
+- The judge of M6: the same 15 marks as on the laptop first (`experiments/judge_again.py`), then its second exam, and only when it
+  passes, the answers of Sonnet (`experiments/words_of_answers.py`). The rules are in M6 above, and decision 0022 waits for them.
 
 ### M11 Monitoring
 

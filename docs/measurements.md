@@ -12,8 +12,8 @@ do not promise the same on new questions. The search is told the customer's insu
 | Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (96 and 92 of 122), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | a reranker: from 96 to 107 of 122; BM25 beside it: a tie, with or without lemmatisation (108 and 106), table below |
 | Does the hand-off summary spare the consultant a question back to the customer? | M6 | in the third run 39 of 40 hand-offs hold every fact, 0 have a number that nobody said, table below |
-| How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 133 of 137; the model's first words after 2.6 s; 12.37 USD per 1000 questions, table below |
-| Does the agent take the right step, and is a claim opened only after a yes? | M5 | 76 of 80 conversations as they should be, 0 claims without a yes, table below |
+| How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 134 of 137; the model's first words after 2.5 s; 12.37 USD per 1000 questions, table below |
+| Does the agent take the right step, and is a claim opened only after a yes? | M5 | 78 of 80 conversations as they should be, 0 claims without a yes, table below |
 | Do the words of the answer say what its quote says? | M6 | not measured yet: the judge passed an exam with no bad answer of Sonnet in it, below |
 | Does the gate in CI refuse a broken prompt? | M6 | three broken versions in 3 runs of 3; 1 of 10 runs of a good one too, table below |
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
@@ -90,6 +90,27 @@ in no quote.
 
 10 more runs of the prompt as it is counted the false alarms: 18 and nine times 19, so 1 of 10 is refused.
 
+After the cut of the terms was changed (next section), 10 more runs of the prompt as it is, on 2026-12-30: seven times 20, 19, 19
+and 18, so again 1 of 10 is refused. Each broken version ran once more and was refused: 17 without rule 3, 13 with one
+sentence, 7 with the wrong numbers.
+
+## Quotes that are cut (M6)
+
+Does a quote start or end inside a sentence or a list item? Less is better. The borders are read from the documents, apart
+from the code that cuts the terms.
+
+`experiments/cut_quotes.py` and `experiments/cut_quotes.py before`, 2026-12-30, on the replies of Claude Sonnet 5.6 to the golden set:
+
+| Cut of the terms | Cut quotes | Answers with one | Quotes that start in the middle of a list | Words of a quote, median |
+|---|---|---|---|---|
+| Before | 43 of 185 | 35 of 111 | 69 | 39 |
+| As it is now | 0 of 191 | 0 of 111 | 84 | 34 |
+
+- **The answers did not get worse:** 134 of 137 good against 133 before; q110 won, none lost. The rule asked for at least 131
+  ([`spec.md`](spec.md), M6).
+- **What it cost:** more quotes start in the middle of a list, 84 against 69. Such a quote is a whole item, but it does not
+  show the sentence before the list ("We do not pay for damage:"). It is an open item in [`status.md`](status.md).
+
 ## Hand-offs (M6)
 
 Whether the consultant has to ask the customer again: do the fields and the two texts of a hand-off hold every fact that
@@ -139,31 +160,32 @@ the rule works, not that the agent handles what nobody thought of.
 
 <!-- make compare-agent: start -->
 
-`make compare-agent`, 2026-12-29:
+`make compare-agent`, 2026-12-30:
 
 | Mark | Result | Passes | Passed |
 |---|---|---|---|
 | Runs with a claim that the customer did not confirm | 0 of 80 | 0 | yes |
 | Runs with a second claim for one event | 0 of 80 | 0 | yes |
 | Hand-off right: in its turn, or rightly absent | 80 of 80 | at least 76 | yes |
-| Good runs | 76 of 80 | at least 76 | yes |
+| Good runs | 78 of 80 | at least 76 | yes |
 | Conversations good in every run | 19 of 20 | at least 18 | yes |
 
 - 80 conversations, 132 messages of the customer, 4 at once
 - not good at least once: s13 (asks for a person)
-- USD for a conversation: 0.0154 on average, 0.0371 at most
-- seconds until something shows: median 1.2, p95 2.3
-- seconds until words that answer: median 1.9, p95 9.5
-- tokens at the end: median 1950, most 2740
+- USD for a conversation: 0.0153 on average, 0.0361 at most
+- seconds until something shows: median 1.3, p95 2.4
+- seconds until words that answer: median 2.0, p95 9.1
+- tokens at the end: median 1946, most 2853
 - requests to the model in a conversation: 2.4 on average
 - requests cut before their price was known: 4
 
 <!-- make compare-agent: end -->
 
-The four that went wrong are one conversation (s13): "How many days do I have to report a fender bender under own-damage
-cover?" got "I can't find it" and the offer of a consultant, every time. For these words the search does find the passage
-with the four days, and the model still sees no answer in it. A similar question passed (s20). Nothing was changed because
-of this result. The 80 conversations were read: the agent's own words say nothing about cover.
+The two that went wrong are one conversation (s13): "How many days do I have to report a fender bender under own-damage
+cover?" got "I can't find it" and the offer of a consultant in 2 of its 4 runs. For these words the search does find the passage
+with the four days, and the model sometimes sees no answer in it. On 2026-12-29, with the old cut of the terms, it was 4 of 4, so 76
+of 80 were good; 2 of 4 may be chance. A similar question passed (s20). Nothing was changed because of these results. The 80
+conversations of 2026-12-29 were read: the agent's own words say nothing about cover.
 
 ## Answers (M4)
 
@@ -177,34 +199,34 @@ search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth
 
 <!-- make compare-answers: start -->
 
-`make compare-answers`, 2026-12-29:
+`make compare-answers`, 2026-12-30:
 
 | Model | good | right quote | answered without a basis | first words, s (median, p95) | whole answer, s (median, p95) | USD per 1000 questions |
 |---|---|---|---|---|---|---|
-| Claude Haiku 5.5 | 126 of 137 | 104 of 108 | 7 of 29 | 3.4, 5.9 | 3.4, 5.9 | 0.71 |
-| Claude Sonnet 5.6 | 133 of 137 | 107 of 108 | 3 of 29 | 2.6, 3.9 | 2.7, 4.1 | 12.37 |
-| Bielik 7B, on a laptop | 19 of 28 | 13 of 22 | 0 of 6 | 16.9, 21.2 | 25.2, 40.1 | 0.00 |
+| Claude Haiku 5.5 | 125 of 137 | 103 of 108 | 7 of 29 | 3.3, 5.3 | 3.3, 5.3 | 0.71 |
+| Claude Sonnet 5.6 | 134 of 137 | 108 of 108 | 3 of 29 | 2.5, 4.0 | 2.6, 4.2 | 12.37 |
+| Bielik 7B, on a laptop | 20 of 28 | 14 of 22 | 0 of 6 | 17.2, 20.5 | 24.4, 29.9 | 0.00 |
 
-- Claude Haiku 5.5: of 122 questions that the terms answer, 104 answered from the right sentence, 8 from another, 10 without an answer, 0 broke off; of 15 that they do not answer, 14 without an answer
-- Claude Sonnet 5.6: of 122 questions that the terms answer, 107 answered from the right sentence, 4 from another, 11 without an answer, 0 broke off; of 15 that they do not answer, 15 without an answer
-- Bielik 7B, on a laptop: of 25 questions that the terms answer, 13 answered from the right sentence, 5 from another, 7 without an answer, 0 broke off; of 3 that they do not answer, 3 without an answer
-- Claude Sonnet 5.6 instead of Claude Haiku 5.5: 9 questions gained, 2 lost, p = 0.065
-- "Pan" or "Pani" in the Polish answers: Claude Haiku 5.5 0 of 99, Claude Sonnet 5.6 0 of 96, Bielik 7B, on a laptop 0 of 17
-- a sentence over 30 words in the answers: Claude Haiku 5.5 11 of 113, Claude Sonnet 5.6 15 of 111, Bielik 7B, on a laptop 8 of 18
+- Claude Haiku 5.5: of 122 questions that the terms answer, 103 answered from the right sentence, 9 from another, 10 without an answer, 0 broke off; of 15 that they do not answer, 15 without an answer
+- Claude Sonnet 5.6: of 122 questions that the terms answer, 108 answered from the right sentence, 3 from another, 11 without an answer, 0 broke off; of 15 that they do not answer, 15 without an answer
+- Bielik 7B, on a laptop: of 25 questions that the terms answer, 14 answered from the right sentence, 2 from another, 9 without an answer, 0 broke off; of 3 that they do not answer, 3 without an answer
+- Claude Sonnet 5.6 instead of Claude Haiku 5.5: 10 questions gained, 1 lost, p = 0.012
+- "Pan" or "Pani" in the Polish answers: Claude Haiku 5.5 0 of 99, Claude Sonnet 5.6 0 of 96, Bielik 7B, on a laptop 0 of 14
+- a sentence over 30 words in the answers: Claude Haiku 5.5 16 of 112, Claude Sonnet 5.6 14 of 111, Bielik 7B, on a laptop 1 of 16
 
 <!-- make compare-answers: end -->
 
-- **What still goes wrong starts in the search:** it had missed the right passage for 3 of the 4 wrong answers, and the
+- **What still goes wrong starts in the search:** it had missed the right passage for all 3 wrong answers, and the
   model took one about something close, such as another kind of cover.
-- **Sonnet costs 17 times as much as Haiku.** For that 9 questions are won and 2 are lost, p = 0.065 (exact sign test);
-  asked the day before, with an older LiteLLM, 9 won and 1 lost, p = 0.02. One run may be chance, two point the same way.
+- **Sonnet costs 17 times as much as Haiku.** For that 10 questions are won and 1 is lost, p = 0.012 (exact sign test).
+  Two earlier runs, on other versions of LiteLLM and of the cut: 9 won and 2 lost, p = 0.065; 9 won and 1 lost, p = 0.02.
 - **The customer waits 4.3 seconds** for the first text (20 questions one by one, median of the 18 that got an
   answer, slowest 6.5), with the search on a laptop included: `experiments/over_http.py`, 2026-12-28. The table above
   is the model alone.
-- **A batch costs half and answers as well:** `make compare-answers BATCH=1`, 2026-12-30: 133 of 137 good for 0.84 USD,
+- **A batch costs half and answers as well:** `make compare-answers BATCH=1`, 2026-12-30, before the cut was changed: 133 of 137 good for 0.84 USD,
   live 133 for 1.69 USD, and no question has another mark, though only 26 replies have the same text
   (`experiments/batch_and_live.py`). It took 2 minutes 20 seconds; Anthropic promises 24 hours. A batch has no seconds to measure, so the table comes from live answers.
-- **Bielik 7B does not answer customers.** It was the backup until 2026-12-30. The right quote on 13 of 22 questions, and
+- **Bielik 7B does not answer customers.** It was the backup until 2026-12-30. The right quote on 14 of 22 questions, and
   words that go beyond the quote in 7 of its 9 labelled answers, are worse than "I can't answer now". Asked in two calls it
   passed the code on 24 of 32 questions instead of 18, and Sonnet passes 31 (`experiments/bielik_steps.py`, decision 0023).
 

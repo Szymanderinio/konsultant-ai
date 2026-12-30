@@ -233,7 +233,22 @@ QUOTED = (
             r"^\| Claude Haiku 5\.5 \| {2} of {1} \|",
         ),
     ),
-    (r"\(p = ([\d.]+)\)", (r"^- Claude Sonnet 5\.6 instead of Claude Haiku 5\.5: .* p = {0}$",)),
+    (
+        r"list item\? \| (\d+) of (\d+) quotes; (\d+) of (\d+) before",
+        (r"^\| As it is now \| {0} of {1} \|", r"^\| Before \| {2} of {3} \|"),
+    ),
+    (
+        r"(\d+) of (\d+) hand-offs hold every fact that the customer gave, (\d+) hold a number",
+        (
+            r"^\| Hand-offs that hold every fact \| {0} of {1} \|",
+            r"^\| Hand-offs with a number that nobody said \| {2} of {1} \|",
+        ),
+    ),
+    (
+        r"let (\d+) of (\d+) bad answers through and refused (\d+) of (\d+) good ones",
+        (r"^\| Gemma 4 12B, thinking \| [\d.]+ \| {0} of {1} \| {2} of {3} \|",),
+    ),
+    (r"\(p = ([\d.]+);", (r"^- Claude Sonnet 5\.6 instead of Claude Haiku 5\.5: .* p = {0}$",)),
 )
 
 
