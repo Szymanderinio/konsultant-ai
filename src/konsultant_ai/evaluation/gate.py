@@ -15,6 +15,7 @@ import random
 import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from pathlib import Path
 from typing import ClassVar, cast
 
@@ -43,6 +44,7 @@ GATE = ROOT / "eval" / "gate.jsonl"
 DRAWN: dict[Kind, int] = {"answerable": 14, "not found": 2, "unanswerable": 4}
 SEED = 20261230
 AT_ONCE = 4
+TRIES = 2  # when a reply is too slow; one outage of a minute is not a bad prompt
 LIMIT = 19  # the lowest of 10 runs of the prompt of 2026-12-30 (`experiments/gate_breaks.py`)
 
 type Write = Callable[[str, Sequence[Chunk], Mapping[str, str]], list[Message]]
@@ -103,7 +105,9 @@ def loose_numbers(question: Question, record: Record) -> set[str]:
 
 
 def is_passed(question: Question, record: Record) -> bool:
-    return is_good(question, record) and not loose_numbers(question, record)
+    """A reply that broke off is not good, even where "I do not find it" would be."""
+    whole = record.outcome != "broken"
+    return whole and is_good(question, record) and not loose_numbers(question, record)
 
 
 async def replies(
@@ -120,8 +124,14 @@ async def replies(
     async def one(question: Question) -> Record:
         sent = write(question.item.question, question.passages, titles)
         async with turns:
-            checked = CheckedReply(question.passages, by_id)
-            return await ask_model(model, question, sent, checked, request="gate")
+            for _ in range(TRIES):
+                checked = CheckedReply(question.passages, by_id)
+                with suppress(TimeoutError):
+                    return await ask_model(model, question, sent, checked, request="gate")
+        return Record(
+            id=question.item.id, request="gate", outcome="broken", citations=[], answer="",
+            checked_s=None, whole_s=0, usd=0, raw="",
+        )  # fmt: skip
 
     return list(await asyncio.gather(*(one(question) for question in questions)))
 

@@ -1,4 +1,4 @@
-"""The batch: the request that LiteLLM sends, half the price, no result without every reply."""
+"""The batch: the request that LiteLLM sends, half the price, each reply with its question."""
 
 from collections.abc import AsyncGenerator
 from dataclasses import replace
@@ -6,6 +6,7 @@ from typing import Self, cast
 
 import pytest
 from anthropic.types.messages import MessageBatch, MessageBatchIndividualResponse
+from anthropic.types.messages.batch_create_params import Request
 from litellm.types.utils import CallTypes  # pyright: ignore[reportMissingTypeStubs]
 from litellm.utils import return_raw_request
 from pydantic import SecretStr
@@ -19,6 +20,7 @@ from konsultant_ai.evaluation.batch import BatchError, finished, params
 # Pydantic warns about types inside the SDK and LiteLLM that we do not use.
 pytestmark = pytest.mark.filterwarnings("ignore:.*`ReadOnly` qualifier:UserWarning")
 
+CREATED: list[list[Request]] = []  # what the last client was given
 SENT: list[Message] = [
     {"role": "system", "content": "The rules."},
     {"role": "user", "content": "The question."},
@@ -86,8 +88,8 @@ def client(results: list[MessageBatchIndividualResponse], polls: int) -> type:
             state = "in_progress" if self.left else "ended"
             return MessageBatch.model_construct(id="msgbatch_1", processing_status=state)
 
-        async def create(self, requests: list[object]) -> MessageBatch:
-            assert len(requests) == 2
+        async def create(self, requests: list[Request]) -> MessageBatch:
+            CREATED[:] = [requests]
             return self._now()
 
         async def retrieve(self, _id: str) -> MessageBatch:
@@ -95,6 +97,8 @@ def client(results: list[MessageBatchIndividualResponse], polls: int) -> type:
             return self._now()
 
         async def results(self, _id: str) -> AsyncGenerator[MessageBatchIndividualResponse]:
+            assert not self.left, "read before the end"
+
             async def each() -> AsyncGenerator[MessageBatchIndividualResponse]:
                 for one in results:
                     yield one
@@ -125,10 +129,20 @@ async def test_the_replies_come_by_their_ids_and_cost_half(monkeypatch: pytest.M
     assert done["q001"].usd == pytest.approx((2.0 + 1.0) / 2)
 
 
-async def test_a_missing_reply_is_an_error_and_not_a_smaller_result(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+async def test_a_request_that_expired_has_no_reply(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = client([result("q001"), result("q002", "expired")], polls=0)
     monkeypatch.setattr(batch, "AsyncAnthropic", fake)
-    with pytest.raises(BatchError, match="q002"):
-        _ = await finished(SONNET, {"q001": SENT, "q002": SENT}, Reply, SecretStr("key"))
+    done = await finished(SONNET, {"q001": SENT, "q002": SENT}, Reply, SecretStr("key"))
+    assert list(done) == ["q001"]
+
+
+async def test_each_request_has_its_own_question(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = client([result("q001"), result("q002")], polls=0)
+    monkeypatch.setattr(batch, "AsyncAnthropic", fake)
+    other: list[Message] = [SENT[0], {"role": "user", "content": "Another question."}]
+    _ = await finished(SONNET, {"q001": SENT, "q002": other}, Reply, SecretStr("key"))
+    [sent] = CREATED
+    assert [(one["custom_id"], one["params"]["messages"]) for one in sent] == [
+        ("q001", [SENT[1]]),
+        ("q002", [other[1]]),
+    ]

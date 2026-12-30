@@ -1,7 +1,7 @@
 """The marks and the summary of `make compare-answers`, on answers written by hand."""
 
 import asyncio
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,6 +13,7 @@ from konsultant_ai.answering.prompt import Message
 from konsultant_ai.answering.reply import Citation, Reply
 from konsultant_ai.corpus.sources import Disputed, Source
 from konsultant_ai.evaluation import compare_answers as comparison
+from konsultant_ai.evaluation.batch import BatchError, Finished
 from konsultant_ai.evaluation.compare_answers import (
     HEADER,
     Outcome,
@@ -25,8 +26,10 @@ from konsultant_ai.evaluation.compare_answers import (
     known_records,
     long_sentence,
     measure,
+    measure_batch,
     not_good,
     records_file,
+    run_batch,
     run_model,
     settings_of,
     split_line,
@@ -251,9 +254,13 @@ def test_a_paid_answer_is_used_again_only_for_the_same_request(tmp_path: Path) -
     assert known_records(tmp_path / "none.jsonl") == {}
 
 
-def test_a_changed_limit_of_the_local_model_asks_it_again() -> None:
-    changed = [replace(BIELIK, max_tokens=60), replace(BIELIK, context=2048)]
-    assert len({str(settings_of(model)) for model in [BIELIK, *changed]}) == 3
+def test_a_changed_setting_of_the_local_model_asks_it_again() -> None:
+    changed = [
+        replace(BIELIK, max_tokens=60),
+        replace(BIELIK, context=2048),
+        replace(BIELIK, temperature=0),
+    ]
+    assert len({str(settings_of(model)) for model in [BIELIK, *changed]}) == 4
 
 
 async def test_four_at_once_come_back_in_the_order_of_the_questions(
@@ -422,3 +429,72 @@ async def test_the_passages_are_found_again_for_another_index_and_after_a_change
     assert [await times(), await times()] == [2, 2]
     _ = file.write_text("k = 60")
     assert [await times(), await times()] == [3, 3]
+
+
+type Batches = list[list[str]]
+
+
+@pytest.fixture
+def batches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Batches:
+    """The questions of each batch. The first has no reply to q2; q1 gets the wrong sentence."""
+    sent_to: Batches = []
+
+    async def finished(
+        _model: object, sent: Mapping[str, list[Message]], *_: object
+    ) -> dict[str, Finished]:
+        assert all(f"Pytanie {name}?" in one[-1]["content"] for name, one in sent.items())
+        sent_to.append(list(sent))
+        came = [name for name in sent if name != "q2" or len(sent_to) > 1]
+        sentence = {name: 2 if name == "q1" else 3 for name in came}
+        return {
+            name: Finished(f'{{"sentences":[{sentence[name]}],"answer":"{name}"}}', 0.5)
+            for name in came
+        }
+
+    async def load(first: int | None) -> tuple[list[Question], list[Source]]:
+        return ASKED[:first], [STATUTE]
+
+    monkeypatch.setattr(comparison, "finished", finished)
+    monkeypatch.setattr(comparison, "load_questions", load)
+    monkeypatch.setattr(comparison, "RECORDS", tmp_path)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "key")
+    return sent_to
+
+
+ASKED = [
+    Question(
+        ANSWERABLE.model_copy(update={"id": f"q{n}", "question": f"Pytanie q{n}?"}), [OTHER, TERMS]
+    )
+    for n in range(3)
+]
+
+
+async def test_a_batch_with_a_missing_reply_fails_and_the_paid_ones_are_kept(
+    batches: Batches,
+) -> None:
+    with pytest.raises(BatchError, match="q2"):
+        await run_batch(SONNET, ASKED, [STATUTE])
+    given = await run_batch(SONNET, ASKED, [STATUTE])
+    assert batches == [["q0", "q1", "q2"], ["q2"]]
+    assert [(one.id, one.answer, one.usd) for one in given] == [
+        (name, name, 0.5) for name in ("q0", "q1", "q2")
+    ]
+    assert not records_file(SONNET, "service").exists()  # its table needs the seconds
+
+
+async def test_a_batch_is_marked_like_the_live_answers(batches: Batches) -> None:
+    with pytest.raises(BatchError):
+        await measure_batch(None)
+    first, *_, wrong = await measure_batch(None)
+    assert first == "Claude Sonnet 5.6 in a batch: good 2 of 3, 1.50 USD"
+    assert "q1" in wrong
+    assert len(batches) == 2
+
+
+async def test_a_batch_without_a_key_says_so(
+    batches: Batches, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(comparison, "Settings", lambda: SimpleNamespace(anthropic_api_key=None))
+    with pytest.raises(BatchError, match="ANTHROPIC_API_KEY"):
+        await run_batch(SONNET, ASKED, [STATUTE])
+    assert batches == []

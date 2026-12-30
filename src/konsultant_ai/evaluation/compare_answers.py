@@ -43,7 +43,7 @@ from konsultant_ai.answering.reply import CheckedReply, Citation, NoAnswerError,
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import ROOT, SOURCES
 from konsultant_ai.corpus.sources import Source, load_sources
-from konsultant_ai.evaluation.batch import finished
+from konsultant_ai.evaluation.batch import BatchError, finished
 from konsultant_ai.evaluation.compare import MEASUREMENTS, holds_answer, put_table
 from konsultant_ai.evaluation.compare_search import p95
 from konsultant_ai.evaluation.golden import (
@@ -413,8 +413,10 @@ async def run_batch(
     known = known_records(file)
     requests = {q.item.id: request_id(_identity(model, sources, q)) for q in questions}
     new = {q.item.id: _sent(q, sources) for q in questions if requests[q.item.id] not in known}
-    key = Settings().anthropic_api_key
-    if new and key is not None:
+    if new:
+        key = Settings().anthropic_api_key
+        if key is None:
+            raise BatchError("no ANTHROPIC_API_KEY")
         done = await finished(model, new, Reply, key)
         with file.open("a", encoding="utf-8") as lines:
             for name, one in done.items():
@@ -423,6 +425,8 @@ async def run_batch(
                     checked_s=None, whole_s=0, usd=one.usd, raw=one.raw,
                 )  # fmt: skip
                 lines.write(known[requests[name]].model_dump_json() + "\n")
+        if missing := sorted(new.keys() - done.keys()):  # the others are paid for and kept
+            raise BatchError(f"no reply to {missing}: run it again, and only they are asked")
     return [
         _checked_again(known[requests[q.item.id]], CheckedReply(q.passages, by_id))
         for q in questions

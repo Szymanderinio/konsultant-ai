@@ -3,20 +3,19 @@
     uv run python -m experiments.gate_breaks
 
 The prompt as it is answers the 20 questions 20 times, each broken version and Haiku 3 times. All
-of it is about 640 replies, 7 USD. A finished run is kept in `data/cache/gate/`; the text of the
-prompt is a part of its name, so a changed prompt is measured again.
+of it is about 640 replies, 7 USD. A finished run is kept in `data/cache/gate/`; its name has a hash
+of the model and of everything it was sent, so a change of either is measured again.
 """
 
 import asyncio
-import hashlib
 import re
 from collections.abc import Mapping, Sequence
 
-from konsultant_ai.answering.gateway import HAIKU, SONNET, AnswerModel
+from konsultant_ai.answering.gateway import ANSWERS_WITH, HAIKU, AnswerModel
 from konsultant_ai.answering.prompt import SYSTEM, Message, messages
 from konsultant_ai.corpus.build import ROOT
 from konsultant_ai.corpus.sources import Source
-from konsultant_ai.evaluation.compare_answers import Question, Record
+from konsultant_ai.evaluation.compare_answers import Question, Record, request_id, settings_of
 from konsultant_ai.evaluation.gate import Write, is_passed, load_gate, replies
 from konsultant_ai.retrieval.chunking import Chunk
 
@@ -43,10 +42,10 @@ def _one_too_high(
 
 _third, _after = SYSTEM.index("3. If the passages"), SYSTEM.index("A passage with a `variant`")
 VERSIONS: dict[str, tuple[AnswerModel, Write, int]] = {
-    "as it is": (SONNET, messages, 20),  # 10 set the limit, 10 count the false alarms
-    "without rule 3": (SONNET, _with_prompt(SYSTEM[:_third] + SYSTEM[_after:]), 3),
-    "one sentence": (SONNET, _with_prompt(ONE_SENTENCE), 3),
-    "numbers one too high": (SONNET, _one_too_high, 3),
+    "as it is": (ANSWERS_WITH, messages, 20),  # 10 set the limit, 10 count the false alarms
+    "without rule 3": (ANSWERS_WITH, _with_prompt(SYSTEM[:_third] + SYSTEM[_after:]), 3),
+    "one sentence": (ANSWERS_WITH, _with_prompt(ONE_SENTENCE), 3),
+    "numbers one too high": (ANSWERS_WITH, _one_too_high, 3),
     "Haiku": (HAIKU, messages, 3),
 }
 
@@ -55,10 +54,9 @@ async def _run(
     name: str, number: int, questions: Sequence[Question], sources: Sequence[Source]
 ) -> list[Record]:
     model, write, _ = VERSIONS[name]
-    sent = str(
-        write(questions[0].item.question, questions[0].passages, {s.id: "" for s in sources})
-    )
-    version = hashlib.sha256(sent.encode()).hexdigest()[:8]
+    titles = {source.id: source.title for source in sources}
+    sent = [write(question.item.question, question.passages, titles) for question in questions]
+    version = request_id([settings_of(model), sent])[:8]
     file = RUNS / f"{name.replace(' ', '-')}-{version}-{number}.jsonl"
     if file.exists():
         return [Record.model_validate_json(line) for line in file.read_text("utf-8").splitlines()]

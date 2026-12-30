@@ -10,15 +10,16 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: gate-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   answers:
+    # Another label put on next to `gate` is not a reason to pay again.
     if: >-
       contains(github.event.pull_request.labels.*.name, 'gate')
+      && (github.event.action == 'synchronize' || github.event.label.name == 'gate')
       && github.event.pull_request.head.repo.full_name == github.repository
+    concurrency:
+      group: gate-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

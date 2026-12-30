@@ -1,9 +1,12 @@
 """The draw of the answers to label: which ones a person gets, and that the exam stays unseen."""
 
+import asyncio
+
 import pytest
 
 from konsultant_ai.answering.reply import Citation
-from konsultant_ai.evaluation.compare_answers import Outcome, Question, Record
+from konsultant_ai.evaluation import labels as module
+from konsultant_ai.evaluation.compare_answers import BACKUP, Outcome, Question, Record
 from konsultant_ai.evaluation.golden import GoldenItem
 from konsultant_ai.evaluation.labels import (
     LABELS,
@@ -101,3 +104,19 @@ def test_an_answer_of_the_exam_is_labelled_by_the_owner() -> None:
 
 def test_a_bad_answer_has_a_reason() -> None:
     assert [label.id for label in load_labels(LABELS) if not label.good and not label.why] == []
+
+
+def test_the_answers_are_not_drawn_again_under_the_labels(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def paid() -> None:
+        raise AssertionError("asked the models")
+
+    monkeypatch.setattr(module, "load_questions", paid)
+    before = TO_LABEL.read_bytes()
+    with pytest.raises(SystemExit, match=r"labels\.jsonl"):
+        asyncio.run(module.main())
+    assert TO_LABEL.read_bytes() == before
+
+
+def test_the_shares_are_the_ones_agreed_with_the_owner() -> None:
+    assert sorted(module.SHARES.values()) == [(3, 6), (3, 6), (9, 18)]
+    assert module.SHARES[BACKUP] == (9, 18)

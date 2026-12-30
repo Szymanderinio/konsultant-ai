@@ -1,6 +1,8 @@
 """The gate in CI: the same questions and passages every time, and what makes a reply good."""
 
 from collections.abc import AsyncGenerator, Sequence
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -15,6 +17,7 @@ from konsultant_ai.evaluation.gate import (
     DRAWN,
     GATE,
     MissingPassageError,
+    Row,
     draw,
     hash_of,
     is_passed,
@@ -149,6 +152,52 @@ def test_ci_stops_below_the_limit(wrong: int, code: int, monkeypatch: pytest.Mon
     monkeypatch.setattr(gate, "load_gate", lambda: (questions, sources))
     monkeypatch.setattr(gate, "replies", given)
     assert gate.main([]) == code
+
+
+def test_a_number_from_a_passage_that_is_not_quoted_comes_from_nowhere() -> None:
+    both = Question(question(1).item, [CHUNK, OTHER])
+    assert loose_numbers(both, record("W ciągu 7 dni, franszyza 500 zł.")) == {"500"}
+
+
+def test_the_hash_tells_apart_the_same_text_in_another_place() -> None:
+    """The model reads the title and the variant too."""
+    elsewhere = replace(CHUNK, document="uniqa-auto")
+    variant = replace(CHUNK, variant="Komfort")
+    assert len({hash_of(CHUNK), hash_of(elsewhere), hash_of(variant)}) == 3
+
+
+async def test_a_slow_reply_is_asked_again_and_a_second_slow_one_is_not_good(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Not even where silence is right: nobody said that the terms do not answer."""
+    tries: list[str] = []
+
+    async def slow(_model: object, asked: Question, *_: object, **__: object) -> Record:
+        tries.append(asked.item.id)
+        if asked.item.id != "q001" or tries.count("q001") == 1:
+            raise TimeoutError
+        return record("W ciągu 7 dni.")
+
+    monkeypatch.setattr(gate, "ask_model", slow)
+    questions = [question(1), question(2), question(3, answered=False)]
+    given = await replies(AnswerModel("local/model", 5), questions, [], lambda *_: [])
+    assert [is_passed(q, r) for q, r in zip(questions, given, strict=True)] == [True, False, False]
+    assert sorted(tries) == ["q001", "q001", "q002", "q002", "q003", "q003"]
+
+
+def test_a_new_draw_asks_no_model(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    async def none() -> tuple[list[Question], list[Source]]:
+        return [], []
+
+    def paid(*_: object) -> None:
+        raise AssertionError("the paid gate ran")
+
+    monkeypatch.setattr(gate, "ROOT", tmp_path)
+    monkeypatch.setattr(gate, "GATE", tmp_path / "gate.jsonl")
+    monkeypatch.setattr(gate, "load_questions", none)
+    monkeypatch.setattr(gate, "draw", lambda _: list[Row]())
+    monkeypatch.setattr(gate, "load_gate", paid)
+    assert gate.main(["--draw"]) == 0
 
 
 def test_the_gate_asks_the_model_that_the_service_answers_with(

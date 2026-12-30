@@ -57,8 +57,8 @@ async def finished(
     shape: type[BaseModel],
     key: SecretStr,
 ) -> dict[str, Finished]:
-    """The replies by the ids of `asked`. Half of the replies are not a result: when one is
-    missing, this fails, and the batch stays readable for 29 days under the printed id."""
+    """The replies by the ids of `asked`. A request that failed or expired is not among them, and
+    the caller has to say so: half of the replies are not a result."""
     requests = [
         Request(custom_id=name, params=params(model, sent, shape)) for name, sent in asked.items()
     ]
@@ -81,6 +81,4 @@ async def finished(
                     custom_llm_provider="anthropic",
                 )
                 done[one.custom_id] = Finished(raw, DISCOUNT * sum(paid))
-    if missing := asked.keys() - done.keys():
-        raise BatchError(f"{batch.id}: no reply to {sorted(missing)}")
     return done

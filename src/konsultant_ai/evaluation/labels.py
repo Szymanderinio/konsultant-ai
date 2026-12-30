@@ -116,7 +116,9 @@ def load_labels(path: Path) -> list[Label]:
     return [Label.model_validate_json(line) for line in lines]
 
 
-async def _main() -> None:
+async def main() -> None:
+    if LABELS.exists():  # a label holds only the id of its answer
+        raise SystemExit(f"{LABELS.name} exists: a new draw would give its labels to other answers")
     questions, sources = await load_questions()
     of_backup = [q for number, q in enumerate(questions) if number % EVERY in (0, 1)]
     given = {BACKUP: await run_model(BIELIK, of_backup, sources)}
@@ -129,4 +131,4 @@ async def _main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(_main())
+    asyncio.run(main())
