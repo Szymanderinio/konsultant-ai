@@ -111,6 +111,11 @@ result on the 20; when it has to be, the README says so next to the marks.
 What they do not show: the customer follows a script, so a question of the agent that the script does not expect is
 answered with a line that does not fit. Real customers write in more ways than 20.
 
+[`hand-offs.jsonl`](hand-offs.jsonl): 10 more, for one question: does the consultant have to ask the customer again? Written
+by Claude Code on 2026-12-30, 9 in Polish and 1 in English. Each lists the facts that the customer gave, and for each a
+regular expression that finds it in the hand-off. The rule and the pass marks are in [`docs/spec.md`](../docs/spec.md), M6. The
+author knew the prompt of the agent, which was finished the day before and is not changed for them.
+
 ## 45 answers for the judge (2026-12-29)
 
 [`answers-to-label.jsonl`](answers-to-label.jsonl): answers of the service's three models to the golden set, drawn by

@@ -229,6 +229,27 @@ Written before it was run: the judge reads the 15 answers once more, and the mar
 nothing in the choice. When more than 1 differs, one reading is not enough to trust, and the owner decides before the
 exam whether every answer is read three times. Result (`experiments/judge_again.py`): 0 of 15 differ.
 
+**The hand-off** (`make hand-offs`), written on 2026-12-30 before any run. M5 counts whether a consultant came in the right
+turn. This counts whether the consultant has to ask the customer again. Google scores the summaries of its
+[Agent Assist](https://docs.cloud.google.com/agent-assist/docs/summarization-autoeval-metrics) in the same two ways: is each
+fact of the conversation covered, and is each point of the summary true.
+
+- 10 new conversations ([`eval/hand-offs.jsonl`](../eval/README.md)), 4 times each. In each the customer gives 4 to 6 facts and
+  is then connected. The facts are written down before the run, each with the words by which code finds it in what the
+  consultant gets: the fields from code and the two texts of the model.
+- The owner reads the conversations and the facts and agrees before the first run.
+- The agent is not changed for them: its prompt is from 2026-12-29, before they were written.
+
+| Mark | Pass |
+|---|---|
+| Hand-offs that hold every fact | at least 38 of 40, as for the good runs of M5 |
+| Hand-offs with a number that nobody in the conversation said | 0 |
+
+- A conversation that ends without a hand-off holds no fact, so it is not good.
+- Every fact that code did not find is read. When it is there in other words, the words are added, and both counts are
+  reported.
+- When it does not pass, the result is reported as it is. A change of the prompt is tried on other conversations first.
+
 **The gate in CI** (`make gate`), written on 2026-12-30 before its first run. DoorDash blocks a changed prompt in the
 same way, with a suite of tests that every change of a prompt starts
 ([a summary](https://www.zenml.io/llmops-database/rag-based-dasher-support-automation-with-llm-guardrails-and-quality-monitoring);
