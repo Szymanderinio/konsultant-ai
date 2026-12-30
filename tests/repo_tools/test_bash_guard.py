@@ -316,6 +316,8 @@ def test_asks_before_destroying_uncommitted_work(command: str) -> None:
         'cat ".env',
         "find . -name x -exec git push ;",
         "setsid git push",
+        "printf 'git push\\n' | sh",
+        "bash -c \"$(cat <<'EOF'\ngit push\nEOF\n)\"",
         "git send-pack origin main",
         "curl -X PUT https://api.github.com/repos/o/r/pulls/8/merge",
         "uv run python -c 'from dotenv import dotenv_values; print(dotenv_values())'",

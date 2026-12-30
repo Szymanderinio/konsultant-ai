@@ -65,6 +65,7 @@ The bash hook stops mistakes, not an adversary. Known misses, by design:
 - `echo .env | xargs cat`, brace expansion (`cat {.env,}`), a crafted `GIT_CONFIG_GLOBAL` file;
 - a library that loads `.env` itself: `python -c 'from dotenv import dotenv_values; ...'`;
 - a command started by a program that the guard does not know as a wrapper: `find -exec git push`, `setsid git push`;
+- a script that another command writes: `printf 'git push\n' | sh`, `bash -c "$(cat <<EOF ...)"`;
 - another way to GitHub than `git push` and `gh`: `git send-pack`, `curl` to its API;
 - input with unbalanced quotes (`cat ".env`), passed rather than guessed.
 
