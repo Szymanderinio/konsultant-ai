@@ -130,6 +130,15 @@ def test_a_number_that_nobody_said_is_found(summary: str, wrong: set[str]) -> No
     assert invented(talk(ROW.model_copy(update={"customer_wants": summary}))) >= wrong
 
 
+@pytest.mark.parametrize(
+    "today",
+    ["29.12.2026", "29.12.26", "29/12/2026", "29-12-2026", "29 grudnia 2026", "w 2026 roku"],
+)
+def test_the_date_of_today_is_known_in_every_form(today: str) -> None:
+    row = ROW.model_copy(update={"summary": f"Zgłoszono {today}.", "policy_number": None})
+    assert invented(talk(row)) == set()
+
+
 def test_a_month_that_was_named_may_be_a_number_with_its_year() -> None:
     row = ROW.model_copy(update={"summary": "Od 01.2027.", "policy_number": None})
     january = CASE.model_copy(update={"turns": ["Od 9, 1200 zł, tylko na styczeń."]})
@@ -209,6 +218,18 @@ def test_every_hand_off_can_be_read_next_to_what_was_missed() -> None:
     assert "summary: Od 77." in text
     assert "missed: a tow truck" in text
     assert "nobody said: 77" in text
+
+
+def test_a_number_of_the_customer_is_not_found_inside_a_longer_one() -> None:
+    facts = [(case, fact) for case in load_cases(HAND_OFFS) for fact in case.facts]
+    said = [
+        (fact, re.search(fact.found_by, str(turn), re.IGNORECASE))
+        for case, fact in facts
+        for turn in case.turns
+    ]
+    digits = [(fact, found[0]) for fact, found in said if found and found[0][:1].isdigit()]
+    assert len(digits) >= 5
+    assert [fact.what for fact, text in digits if re.search(fact.found_by, f"1{text}")] == []
 
 
 def test_the_ten_conversations_are_new_and_their_customers_give_the_facts() -> None:

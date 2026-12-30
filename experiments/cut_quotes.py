@@ -77,6 +77,17 @@ def is_cut(quote: str, blocks: list[str]) -> bool:
     return inside or not is_whole(quote, blocks)
 
 
+def to_read(quote: str, blocks: list[str]) -> bool:
+    """No end mark at one side, whatever comes after it: here `goes_on` has the rule of the code, so
+    a person reads the quote. The terms leave out the full stop after some whole items too."""
+    text = " ".join(blocks)
+    return not any(
+        (not left or STOP.search(left) or "|" in left[-WORDS:])
+        and (STOP.search(quote) or "|" in quote[-WORDS:])
+        for left in (text[: at.start()].rstrip() for at in re.finditer(re.escape(quote), text))
+    )
+
+
 def before(now: list[Record], kept: str) -> list[Record]:
     """The last reply to each question that was asked with another prompt."""
     asked = {record.request for record in now}
@@ -86,9 +97,11 @@ def before(now: list[Record], kept: str) -> list[Record]:
 
 async def main() -> None:
     questions, sources = await load_questions()
-    blocks = {
-        source.id: [" ".join(b.text.split()) for b in load_blocks(CONVERTED, source)]
-        for source in sources
+    loaded = {source.id: load_blocks(CONVERTED, source) for source in sources}
+    blocks = {name: [" ".join(b.text.split()) for b in found] for name, found in loaded.items()}
+    ended = {
+        name: [text + ":" * b.is_heading for text, b in zip(blocks[name], found, strict=True)]
+        for name, found in loaded.items()
     }
     records = await run_model(SONNET, questions, sources)
     if "before" in sys.argv:
@@ -104,8 +117,11 @@ async def main() -> None:
     print(f"cut: {len(cut)} of {len(quotes)} quotes, in {len({one[0] for one in cut})} answers")
     print(f"start with a small letter, so in the middle of a list: {small}")
     print(f"words of a quote, median: {median(len(text.split()) for _, _, text in quotes):.0f}")
-    for question, _, text in cut:
-        print(f"  {question}: {text[:WORDS]} ... {text[-WORDS:]}")
+    unsure = [one for one in quotes if one not in cut and to_read(one[2], ended[one[1]])]
+    for title, found in {"cut": cut, "no end mark at a side, to be read": unsure}.items():
+        print(f"{title}: {len(found)}")
+        for question, _, text in found:
+            print(f"  {question}: {text[:WORDS]} ... {text[-WORDS:]}")
 
 
 if __name__ == "__main__":

@@ -111,8 +111,11 @@ from the code that cuts the terms, and so is the text on both sides of each quot
 - **The first count said 0 of 191 and was wrong.** It knew the borders by the same rule as the code, and both took a new block of
   the PDF reader for a new item. An audit found it, and q015 and q030 were cut ("not later than" without "on the next working
   day"). Since then such a sentence is one item (the last row), and all rows are counted with the counter that reads both sides.
-- **Two borders are still inside a sentence:** Generali, pages 12 to 13, and UNIQA, pages 11 to 12. A comma ends the page there,
-  as it ends an item of a list, so code cannot tell them apart. No quote touches them.
+  A second agent counted them with a program of its own and got the same three numbers.
+- **What the rule does not see:** a sentence that a column or a page breaks after a comma ("teściowa, | zięć") or before a capital
+  letter ("Centrum | Alarmowym"), since items and headings look the same. An agent found at least ten such places, and one
+  in Allianz assistance where two exclusions became one item. The counter has the same blind spot there, so it also lists every
+  quote with no end mark at a side: 12 of the 191, read one by one, and all are whole. No quote touches the ten places.
 - **The answers did not get worse:** 134 of 137 good against 133 before; q110 won, none lost. The rule asked for at least 131
   ([`spec.md`](spec.md), M6).
 - **What it cost:** more quotes start in the middle of a list, 83 against 69. Such a quote is a whole item, but it does not

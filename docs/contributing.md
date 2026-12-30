@@ -69,7 +69,7 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
 - Body: what changed and why, a few short points.
 - No AI attribution lines. The `commit-msg` hook refuses them; the `pre-commit` hook refuses secrets,
   `.env` files, raw data, files over 1 MB, Python that ruff refuses, and red unit tests when code,
-  tests or data change (12 s), or red tests of the tools when those or the settings change (45 s).
+  tests or data change (12 s), or red tests of the tools when those, the settings or the numbers of the README change (45 s).
 
 ## Guardrails
 

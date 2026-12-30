@@ -196,7 +196,7 @@ def _items(title: list[Block], pieces: list[Block]) -> tuple[int, ...]:
 
 def _goes_on(left: Block, right: Block) -> bool:
     """The reader of the PDF starts a new block where a sentence crosses a column or a page."""
-    apart = left.is_heading or right.is_heading or "|" in left.text + right.text
+    apart = left.is_heading or "|" in left.text + right.text  # a heading is always the first piece
     return not apart and right.text[:1].islower() and not END_OF_ITEM.search(left.text.rstrip())
 
 

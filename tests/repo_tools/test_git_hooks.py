@@ -281,7 +281,14 @@ def test_code_beside_a_document_needs_green_unit_tests(repo: Path) -> None:
 
 @pytest.mark.parametrize(
     ("staged", "committed"),
-    [("tools/a.sh", False), (".claude/settings.json", False), ("src/a.py", True)],
+    [
+        ("tools/a.sh", False),
+        (".claude/settings.json", False),
+        (".githooks/a", False),
+        ("tests/repo_tools/data.txt", False),
+        ("pyproject.toml", False),
+        ("src/a.py", True),
+    ],
 )
 def test_a_change_of_the_tools_needs_their_own_tests_green(
     repo: Path, staged: str, committed: bool
@@ -292,6 +299,35 @@ def test_a_change_of_the_tools_needs_their_own_tests_green(
     git(repo, "add", staged)
     result = git(repo, "commit", "-m", "feat: x")
     assert (result.returncode == 0) == committed, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("staged", "committed"),
+    [("README.md", False), ("docs/testing.md", False), ("docs/a.md", True)],
+)
+def test_a_number_in_a_document_needs_the_test_that_reads_it(
+    repo: Path, staged: str, committed: bool
+) -> None:
+    with_tests(repo, "tests/repo_tools", "pass")
+    checks = repo / "tests/repo_tools/test_repo_checks.py"
+    checks.write_text("def test_numbers():\n    assert False\n")
+    (repo / staged).parent.mkdir(parents=True, exist_ok=True)
+    (repo / staged).write_text("")
+    git(repo, "add", staged)
+    result = git(repo, "commit", "-m", "docs: x")
+    assert (result.returncode == 0) == committed, result.stderr
+
+
+def test_a_file_that_becomes_a_link_needs_green_unit_tests(repo: Path) -> None:
+    (repo / "src").mkdir()
+    (repo / "src/a.py").write_text("")
+    git(repo, "add", "src/a.py")
+    assert git(repo, "commit", "-m", "feat: a").returncode == 0
+    with_tests(repo, "tests/unit", "assert False")
+    (repo / "src/a.py").unlink()
+    (repo / "src/a.py").symlink_to("b.py")
+    git(repo, "add", "src/a.py")
+    assert git(repo, "commit", "-m", "feat: x").returncode != 0
 
 
 def test_a_worktree_without_the_tools_says_that_nothing_was_tested(repo: Path) -> None:

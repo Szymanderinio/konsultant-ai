@@ -33,7 +33,7 @@ Rules that must always hold are enforced by mechanisms, each tested in `tests/re
   2026-12-21: a `!` negation applies to the rules listed before it).
 - Git hooks (`.githooks/`, installed by `make install`): `pre-commit` refuses `.env` files, raw data,
   files over 1 MB, key-shaped added lines (Anthropic, Langfuse, Hugging Face, AWS, private keys), Python that ruff
-  refuses and, since 2026-12-30, red unit tests, and red tests of the tools when the commit touches them;
+  refuses and, since 2026-12-30, red unit tests, and red tests of the tools when the commit touches them or the documents whose numbers they compare;
   `commit-msg` enforces English conventional subjects and refuses AI attribution lines.
 - An audit clock: `make ci` fails after 20 commits without a new dated report in `docs/audits/`
   (editing an old report does not reset it; a staged new report lets its own commit pass).
@@ -67,6 +67,7 @@ The bash hook stops mistakes, not an adversary. Known misses, by design:
 - a command started by a program that the guard does not know as a wrapper: `find -exec git push`, `setsid git push`;
 - a script that another command writes: `printf 'git push\n' | sh`, `bash -c "$(cat <<EOF ...)"`;
 - another way to GitHub than `git push` and `gh`: `git send-pack`, `curl` to its API;
+- a merge or a revert without a conflict: git runs no `pre-commit` hook for it, so `make ci` is what stops red tests;
 - input with unbalanced quotes (`cat ".env`), passed rather than guessed.
 
 False alarms it keeps on purpose: a heredoc fed to `python3 -` that mentions `.env` (the guard cannot

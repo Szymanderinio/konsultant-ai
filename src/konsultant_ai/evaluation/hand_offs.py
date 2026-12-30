@@ -37,7 +37,8 @@ MONTHS = (  # as in "1 marca 2027" and "w styczniu"; "czerwona", "marka" and "ma
     "listopad", "grud(?:zie|ni)",
 )  # fmt: skip
 TODAY_WRITTEN = re.compile(  # in digits, and as the agent writes it in Polish
-    rf"\b(?:{TODAY.isoformat()}|{TODAY.day}(?:\.{TODAY.month}\b| grudnia\b)(?:[. ]{TODAY.year}\b)?)"
+    rf"\b(?:{TODAY.isoformat()}|{TODAY.day}(?: grudnia"
+    + rf"|[./-]{TODAY.month}(?:[./-](?:20)?{TODAY:%y})?))\b"
 )
 START, END = "<!-- make hand-offs: start -->", "<!-- make hand-offs: end -->"
 
@@ -105,7 +106,7 @@ def missed(case: Case, talk: Talk) -> list[str]:
 
 def invented(talk: Talk) -> set[str]:
     """Numbers of the two texts that nobody said and that are not in the policy that the agent read.
-    Today's date and a month that was named may be written as numbers; 9 may be 9:00.
+    Today's date, its year and a month that was named may be written as numbers; 9 may be 9:00.
     The 12 of today's date is not a number of months."""
     row = talk.hand_off
     if row is None:
@@ -113,7 +114,7 @@ def invented(talk: Talk) -> set[str]:
     words = [str(turn.said) for turn in talk.turns]
     words += [shown(event) for turn in talk.turns for event in turn.events]
     said = " ".join(words)
-    known = _plain(said) | {"0"}
+    known = _plain(said) | {"0", str(TODAY.year)}
     for month, name in enumerate(MONTHS, start=1):
         for found in re.finditer(rf"\b{name}\w*(?P<year>\s+\d{{4}})?", said, re.IGNORECASE):
             next_one = str(TODAY.year + (month < TODAY.month))

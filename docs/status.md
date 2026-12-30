@@ -42,6 +42,8 @@ passes; the row then names the commit.
 - 83 of 191 quotes start in the middle of a list and do not show the sentence before it, such as "We do not pay for damage:"
   ([`measurements.md`](measurements.md), 2026-12-30). A quote of the item with that sentence is not one piece of the terms, so it
   needs a design first. Any new cut means that every answer is asked again, about 5 USD.
+- At least ten sentences of the terms can still be cut where a column or a page breaks them ([`measurements.md`](measurements.md)). None
+  of the 191 quotes is; a change of the rule changes prompts, so it is measured with the next one.
 - An index built before the shape of its points changed breaks every search with a `KeyError`, and `/health/ready` says ready: a customer
   hears "I can't answer now" until `make index` runs. A readiness probe that reads one point is a part of M11,
   before the demo. In the count of numbers "since 3.12 480 zł" reads as 12480; no hand-off had it.

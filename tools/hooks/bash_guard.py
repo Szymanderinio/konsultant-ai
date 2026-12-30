@@ -66,12 +66,15 @@ PAID_RUNPOD = {
 }  # fmt: skip
 # `pr create` pushes the branch too; `pr new` is its other name.
 GH_PUBLISHES = {
-    ("pr", "create"), ("pr", "new"), ("pr", "merge"), ("repo", "create"), ("release", "create"),
+    ("pr", "create"), ("pr", "new"), ("pr", "merge"), ("pr", "update-branch"), ("pr", "revert"),
+    ("repo", "create"), ("repo", "sync"), ("release", "create"), ("release", "upload"),
+    ("gist", "create"),
 }  # fmt: skip
 # Written through the API: a merge, a new pull request, a file, a branch. The text of a pull
 # request (`pulls/8`) and its labels put no code on GitHub.
 GH_CODE = re.compile(
-    r"/(pulls(/[^/]+/merge)?|merges|contents/.+|git/.+)/?$|(merge|enable)PullRequest"
+    r"/(pulls(/[^/]+/(merge|update-branch))?|merges|merge-upstream|contents/.+|git/.+)/?$"
+    + r"|^/?gists$|(merge|enable|create)PullRequest|createCommitOnBranch"
 )
 GH_FIELD = re.compile(r"-[fF]|--(raw-)?field|--input")  # with one of these `gh api` sends a POST
 # Options of these subcommands that take a value: `-m -a` is a message "-a", not the -a flag.
@@ -490,7 +493,7 @@ def gh_publishes(args: list[str]) -> bool:
     words = [a for i, a in enumerate(args) if i not in repo and not a.startswith("-")]
     if words[:1] != ["api"]:
         return tuple(words[:2]) in GH_PUBLISHES
-    method = re.search(r"(?:^| )(?:-X|--method)[ =]?(\w+)", " ".join(args))
+    method = re.search(r"(?:^| )(?:-[a-z]*X|--method)[ =]?(\S+)", " ".join(args))
     writes = method[1].upper() != "GET" if method else any(GH_FIELD.match(a) for a in args)
     return writes and any(GH_CODE.search(a) for a in args)
 

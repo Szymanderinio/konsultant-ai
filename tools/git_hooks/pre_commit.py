@@ -23,12 +23,15 @@ from pathlib import Path
 MAX_BYTES = 1_000_000
 RUFF = Path(".venv/bin/ruff")  # git runs a hook in the root of the repository
 PYTEST = Path(".venv/bin/pytest")
-TESTS = {  # the folder of tests, and the paths that they read
+TESTS = {  # the tests, and the paths that they read
     "tests/unit": (
         "src/", "tests/", "eval/", "experiments/", "tools/", "data/", "pyproject.toml", "uv.lock",
         "docs/measurements.md",
     ),
-    "tests/repo_tools": ("tools/", "tests/repo_tools/", ".claude/", ".githooks/"),
+    "tests/repo_tools": ("tools/", "tests/repo_tools/", ".claude/", ".githooks/", "pyproject.toml"),
+    "tests/repo_tools/test_repo_checks.py": (
+        "README.md", "docs/measurements.md", "docs/testing.md",
+    ),
 }  # fmt: skip
 SECRET_PATH = re.compile(r"(^|/)\.env(\.(?!example$)[^/]+)?$|^data/raw/")
 SECRET_TEXT = {
@@ -110,20 +113,20 @@ def lint_problems(paths: list[str]) -> list[str]:
 
 
 def test_problems(paths: list[str]) -> list[str]:
-    folders = [
-        folder
-        for folder, read in TESTS.items()
-        if Path(folder).is_dir() and any(path.startswith(read) for path in paths)
+    tests = [
+        name
+        for name, read in TESTS.items()
+        if Path(name).exists() and any(path.startswith(read) for path in paths)
     ]
     if not PYTEST.exists():
         print(f"pre-commit: no {PYTEST} here, so the tests were not run", file=sys.stderr)
         return []
-    if not folders:
+    if not tests:
         return []
     # git tells a hook where its index is; a test with a repository of its own would write to ours.
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     result = subprocess.run(
-        [str(PYTEST), "-q", "--no-header", *folders],
+        [str(PYTEST), "-q", "--no-header", *tests],
         capture_output=True, text=True, check=False, env=env,
     )  # fmt: skip
     if result.returncode == 0:
@@ -136,7 +139,7 @@ def main() -> int:
     paths = staged_paths()
     found = path_problems(paths, staged_sizes(paths)) + text_problems(staged_diff())
     found += lint_problems(paths)
-    found = found or test_problems(staged_paths("ACMRD"))
+    found = found or test_problems(staged_paths("ACMRTD"))
     for problem in found:
         print(f"pre-commit: {problem}", file=sys.stderr)
     return 1 if found else 0
