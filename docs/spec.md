@@ -218,6 +218,26 @@ without thinking and with it. Every candidate gets the same rubric and three set
 - When none is fit, the rubric may change, at most three times; every round is reported. After that the owner decides
   about a paid model of another family.
 
+Result of 2026-12-30 (`make judge`; fewer mistakes is better, a higher kappa is better):
+
+| Candidate | kappa | Bad called good | Good called bad | Marks changed by politeness | Changed numbers called good | No mark, of 50 | Seconds a mark | Fit |
+|---|---|---|---|---|---|---|---|---|
+| Qwen 3.5 9B | 0.59 | 3 of 7 | 0 of 8 | 1 of 15 | 0 of 20 | 0 | 6 | no |
+| Gemma 4 12B | 0.59 | 2 of 7 | 1 of 8 | 2 of 15 | 1 of 20 | 0 | 6 | no |
+| Qwen 3.5 9B, thinking | 0.73 | 2 of 7 | 0 of 8 | 2 of 15 | 0 of 20 | 17 | 264 | no |
+| **Gemma 4 12B, thinking** | 0.73 | 1 of 7 | 1 of 8 | 1 of 15 | 0 of 20 | 1 | 26 | yes |
+
+- One candidate is fit, so it is the judge and the rubric stays as it was in the first round.
+- An answer without a mark counts as bad. Qwen with thinking gave none on 11 of the 20 changed numbers, so its 0 of 20
+  says little. The one that Gemma missed is a good answer (a07): it is its one good called bad and its one changed mark.
+- Its mistake is a05: the answer adds an extra premium that is not in the quote. Three of the four candidates call it good.
+- With 7 bad answers, 1 let through can still mean that it lets through up to 58% of them (95% interval). The exam has
+  more of them, and it decides.
+
+Written before it was run: the judge reads the 15 answers once more, and the marks that differ are counted. It changes
+nothing in the choice. When more than 1 differs, one reading is not enough to trust, and the owner decides before the
+exam whether every answer is read three times.
+
 **The gate in CI** (`make gate`), written on 2026-12-30 before its first run. DoorDash blocks a changed prompt in the
 same way, with a suite of tests that every change of a prompt starts
 ([a summary](https://www.zenml.io/llmops-database/rag-based-dasher-support-automation-with-llm-guardrails-and-quality-monitoring);
