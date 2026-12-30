@@ -259,6 +259,33 @@ Result: two calls passed the code on 24 of the 32 instead of 18, and Sonnet pass
 not answer customers, and Sonnet does. So the judge did not read these answers, the 20 questions of the gate were not
 asked, and 11B was not tried ([decision 0023](decisions/0023-no-weak-backup.md)).
 
+**The cut of the terms,** written on 2026-12-30 before the code, agreed with the owner. 43 of the 185 quotes of Sonnet start
+or end inside a sentence or a list item, and 40 of them join a part of one item to another: a passage forgets where its items
+start, and a sentence over 40 words is cut at its commas. A passage will keep where its paragraphs, list items and table
+rows start, and nothing is cut at a comma. Anthropic's
+[citations](https://platform.claude.com/docs/en/build-with-claude/citations) advise the same for lists: blocks of one's own.
+The new cut stays when, with Sonnet and the golden set asked again:
+
+- 0 quotes start or end inside a sentence or an item;
+- at least 131 of 137 replies are good (133 before; the same questions asked three times changed at most 2 marks), and the
+  15 questions that the terms do not answer still get no answer;
+- of 10 runs of the gate at most 1 is refused, and each of its three broken versions is refused once more;
+- `make compare-agent` passes with its limits as they are.
+
+**The second exam of the judge,** written on 2026-12-30 before its answers exist, agreed with the owner. The first one had no bad
+answer of Sonnet. Others plant errors in good answers and count what the judge catches; agreement with people does not show it
+([AUDIT, NeurIPS 2026](https://neurips.cc/virtual/2026/161258), which also finds that 4 of 5 planted errors are no use as a test).
+
+- 60 answers that Sonnet gives after the new cut, each to another question, none of them in the first exam or its tuning set. In 40 of them one
+  error is planted, 10 of each kind: another number, a condition left out, a fact added that the quote does not have, a meaning turned
+  round. 20 stay as they are.
+- Claude Code plants the errors. Two agents that do not know which answers were changed mark all 60 against the quote, and a
+  third reads where they differ from the plan. An answer whose mark is not clear is replaced before the judge runs.
+- The judge, its rubric and its settings stay as they are, and it reads the 60 once. No mark counts as bad, and is
+  reported apart.
+- It passes when it calls at most 2 of the 40 good, and at most 2 of the 20 bad. A judge that fails does not read the
+  answers of Sonnet, and that is the result.
+
 **The words of the answers,** written on 2026-12-30 before the run. The judge reads every answer that
 Sonnet gave to the golden set, next to its quotes (`experiments/words_of_answers.py`). Not run yet: the exam had no bad
 answer of Sonnet in it ([`measurements.md`](measurements.md)), so the judge is first tried on some.
