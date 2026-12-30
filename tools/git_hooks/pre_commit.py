@@ -24,7 +24,9 @@ MAX_BYTES = 1_000_000
 RUFF = Path(".venv/bin/ruff")  # git runs a hook in the root of the repository
 PYTEST = Path(".venv/bin/pytest")
 UNIT = "tests/unit"
-READ_BY_TESTS = ("src/", "tests/", "eval/", "experiments/", "tools/", "pyproject.toml", "uv.lock")
+READ_BY_TESTS = (
+    "src/", "tests/", "eval/", "experiments/", "tools/", "data/", "pyproject.toml", "uv.lock",
+)  # fmt: skip
 SECRET_PATH = re.compile(r"(^|/)\.env(\.(?!example$)[^/]+)?$|^data/raw/")
 SECRET_TEXT = {
     "Anthropic key": re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}"),
@@ -75,8 +77,8 @@ def staged_sizes(paths: list[str]) -> dict[str, int]:
     return sizes
 
 
-def staged_paths() -> list[str]:
-    out = git("diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR")
+def staged_paths(kinds: str = "ACMR") -> list[str]:
+    out = git("diff", "--cached", "--name-only", "--no-renames", "-z", f"--diff-filter={kinds}")
     return [path for path in out.split("\0") if path]
 
 
@@ -125,7 +127,7 @@ def main() -> int:
     paths = staged_paths()
     found = path_problems(paths, staged_sizes(paths)) + text_problems(staged_diff())
     found += lint_problems(paths)
-    found = found or test_problems(paths)
+    found = found or test_problems(staged_paths("ACMRD"))
     for problem in found:
         print(f"pre-commit: {problem}", file=sys.stderr)
     return 1 if found else 0

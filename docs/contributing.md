@@ -32,7 +32,7 @@ curl -N localhost:8000/conversations/<id>/messages -H 'content-type: application
 
 ## Measure
 
-The `compare` commands write their tables to [`measurements.md`](measurements.md), the others only print:
+The `compare` commands and `make hand-offs` write their tables to [`measurements.md`](measurements.md), the others only print:
 
 ```sh
 make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
@@ -68,7 +68,8 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
   `test`, `refactor`, `perf`, `build`, `ci`, `chore`.
 - Body: what changed and why, a few short points.
 - No AI attribution lines. The `commit-msg` hook refuses them; the `pre-commit` hook refuses secrets,
-  `.env` files, raw data, files over 1 MB, Python that ruff refuses and a commit with red unit tests (12 s).
+  `.env` files, raw data, files over 1 MB, Python that ruff refuses, and red unit tests when code,
+  tests or data change (12 s).
 
 ## Guardrails
 

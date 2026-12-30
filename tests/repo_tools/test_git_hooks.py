@@ -234,6 +234,7 @@ def test_a_picture_and_a_link_to_a_file_that_is_no_python_are_committed(repo: Pa
     [
         ("eval/labels.jsonl", "assert False", False),
         ("src/a.py", "assert False", False),
+        ("data/sources.toml", "assert False", False),
         ("docs/a.md", "assert False", True),
         ("eval/labels.jsonl", "assert not [n for n in os.environ if n.startswith('GIT_I')]", True),
     ],
@@ -253,6 +254,23 @@ def test_a_commit_that_the_unit_tests_read_needs_them_green(
 
     assert (result.returncode == 0) == committed, result.stderr
     assert committed or "the unit tests are red" in result.stderr
+
+
+def test_a_commit_that_only_deletes_needs_green_unit_tests_too(repo: Path) -> None:
+    (repo / "src").mkdir()
+    (repo / "src/a.py").write_text("")
+    git(repo, "add", "src/a.py")
+    assert git(repo, "commit", "-m", "feat: a").returncode == 0
+    (repo / ".venv/bin").mkdir(parents=True)
+    (repo / ".venv/bin/pytest").symlink_to(ROOT / ".venv/bin/pytest")
+    (repo / "tests/unit").mkdir(parents=True)
+    (repo / "tests/unit/test_a.py").write_text("def test_a():\n    assert False\n")
+    git(repo, "rm", "-q", "src/a.py")
+
+    refused = git(repo, "commit", "-m", "feat: drop a")
+
+    assert refused.returncode != 0
+    assert "the unit tests are red" in refused.stderr
 
 
 def test_env_file_is_refused_end_to_end(repo: Path) -> None:

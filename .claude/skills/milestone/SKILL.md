@@ -34,7 +34,7 @@ allowed-tools: Read, Glob, Grep, Edit, Write, Bash
    or marked as old where it is quoted (`rg` for it).
 8. All criteria pass: run the `audit` skill with an agent that did not write the code, link its report
    in the milestone's row of `docs/status.md`, and update the Status block of the README (`make ci`
-   fails without both). Then the pull request (`docs/contributing.md`, step 5).
+   fails without both). Then the pull request (`docs/contributing.md`, step 6).
 
 ## Stop
 
