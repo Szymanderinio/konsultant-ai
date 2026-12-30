@@ -1,11 +1,12 @@
-"""The pre-commit hook: no secrets, no big files, no raw data, no Python that ruff refuses.
+"""The pre-commit hook: no secrets, big files, raw data, Python that ruff refuses or red unit tests.
 
-Checks the staged state only (what the commit will contain):
+Checks the staged state (what the commit will contain), and the unit tests on the files on disk:
 - refused paths: `.env` / `.env.*` (but `.env.example`), anything under `data/raw/`;
 - files over 1 MB (documents and vectors live outside git: docs/spec.md, M1);
 - added lines that look like a key: Anthropic, Langfuse, Hugging Face, AWS, private keys;
-- Python files that `ruff check` or `ruff format --check` refuses. The rest of `make ci` takes half
-  a minute and stays a command to run before the commit.
+- Python files that `ruff check` or `ruff format --check` refuses;
+- the unit tests, when the commit touches what they read. The rest of `make ci` stays a command to
+  run before the commit.
 Paths are read NUL-separated and unquoted (spaces, Polish letters), and the diff is read as text, so
 a key in a file git calls binary is still found.
 Stdlib only: `python3 -I tools/git_hooks/pre_commit.py`.
@@ -13,6 +14,7 @@ Stdlib only: `python3 -I tools/git_hooks/pre_commit.py`.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -20,6 +22,9 @@ from pathlib import Path
 
 MAX_BYTES = 1_000_000
 RUFF = Path(".venv/bin/ruff")  # git runs a hook in the root of the repository
+PYTEST = Path(".venv/bin/pytest")
+UNIT = "tests/unit"
+READ_BY_TESTS = ("src/", "tests/", "eval/", "experiments/", "tools/", "pyproject.toml", "uv.lock")
 SECRET_PATH = re.compile(r"(^|/)\.env(\.(?!example$)[^/]+)?$|^data/raw/")
 SECRET_TEXT = {
     "Anthropic key": re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}"),
@@ -99,10 +104,28 @@ def lint_problems(paths: list[str]) -> list[str]:
     return found
 
 
+def test_problems(paths: list[str]) -> list[str]:
+    if not (PYTEST.exists() and Path(UNIT).is_dir()):
+        return []
+    if not any(path.startswith(READ_BY_TESTS) for path in paths):
+        return []
+    # git tells a hook where its index is; a test with a repository of its own would write to ours.
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    result = subprocess.run(
+        [str(PYTEST), "-q", "--no-header", UNIT],
+        capture_output=True, text=True, check=False, env=env,
+    )  # fmt: skip
+    if result.returncode == 0:
+        return []
+    said = "\n".join((result.stdout + result.stderr).strip().splitlines()[-15:])
+    return [f"the unit tests are red. {said}"]
+
+
 def main() -> int:
     paths = staged_paths()
     found = path_problems(paths, staged_sizes(paths)) + text_problems(staged_diff())
     found += lint_problems(paths)
+    found = found or test_problems(paths)
     for problem in found:
         print(f"pre-commit: {problem}", file=sys.stderr)
     return 1 if found else 0

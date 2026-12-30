@@ -229,6 +229,32 @@ def test_a_picture_and_a_link_to_a_file_that_is_no_python_are_committed(repo: Pa
     assert ok.returncode == 0, ok.stderr
 
 
+@pytest.mark.parametrize(
+    ("staged", "check", "committed"),
+    [
+        ("eval/labels.jsonl", "assert False", False),
+        ("src/a.py", "assert False", False),
+        ("docs/a.md", "assert False", True),
+        ("eval/labels.jsonl", "assert not [n for n in os.environ if n.startswith('GIT_I')]", True),
+    ],
+)
+def test_a_commit_that_the_unit_tests_read_needs_them_green(
+    repo: Path, staged: str, check: str, committed: bool
+) -> None:
+    (repo / ".venv/bin").mkdir(parents=True)
+    (repo / ".venv/bin/pytest").symlink_to(ROOT / ".venv/bin/pytest")
+    (repo / "tests/unit").mkdir(parents=True)
+    (repo / "tests/unit/test_a.py").write_text(f"import os\n\n\ndef test_a():\n    {check}\n")
+    (repo / staged).parent.mkdir(parents=True, exist_ok=True)
+    (repo / staged).write_text("")
+    git(repo, "add", staged)
+
+    result = git(repo, "commit", "-m", "feat: x")
+
+    assert (result.returncode == 0) == committed, result.stderr
+    assert committed or "the unit tests are red" in result.stderr
+
+
 def test_env_file_is_refused_end_to_end(repo: Path) -> None:
     (repo / ".env").write_text("X=1\n")
     git(repo, "add", "-f", ".env")
