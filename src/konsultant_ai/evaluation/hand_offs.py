@@ -19,6 +19,7 @@ from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from konsultant_ai.agent.policies import load_policies
 from konsultant_ai.corpus.build import ROOT
 from konsultant_ai.evaluation.compare import MEASUREMENTS, put_table
 from konsultant_ai.evaluation.compare_agent import Talk, measure, shown
@@ -29,7 +30,11 @@ HAND_OFFS = ROOT / "eval" / "hand-offs.jsonl"
 ROWS = ROOT / "data" / "cache" / "hand-offs.txt"
 RUNS = 4
 FULL = 0.95  # 38 of 40
-MONTHS = {"stycz": 1, "grud": 12}  # that the ten conversations name
+MONTHS = (  # as in "1 marca 2027" and "w styczniu"; "czerwona", "marka" and "mają" are not months
+    "stycz", "lut(?:y|ego|ym)", "mar(?:zec|ca|cu)", "kwie(?:cie|tni)", r"maj[au]?\b",
+    "czerw(?:iec|c[au])", "lip(?:iec|c[au])", "sierp", "wrze(?:sie|śni)", "październik",
+    "listopad", "grud(?:zie|ni)",
+)  # fmt: skip
 START, END = "<!-- make hand-offs: start -->", "<!-- make hand-offs: end -->"
 
 
@@ -83,18 +88,23 @@ def missed(case: Case, talk: Talk) -> list[str]:
 
 
 def invented(talk: Talk) -> set[str]:
-    """Numbers of the two texts that nobody said. Today's date and a month that was named may be
-    written as numbers; 9 may be 9:00."""
-    if talk.hand_off is None:
+    """Numbers of the two texts that nobody said and that are not in the policy that the agent read.
+    Today's date and a month that was named may be written as numbers; 9 may be 9:00."""
+    row = talk.hand_off
+    if row is None:
         return set()
     words = [str(turn.said) for turn in talk.turns]
     words += [shown(event) for turn in talk.turns for event in turn.events]
     said = " ".join([*words, TODAY.isoformat()])
     known = _plain(said) | {"0"}
-    for name, month in MONTHS.items():
-        if name in said.lower():
-            known |= {str(month), str(TODAY.year + (month < TODAY.month))}
-    return _plain(f"{talk.hand_off.customer_wants}\n{talk.hand_off.summary}") - known
+    for month, name in enumerate(MONTHS, start=1):
+        for found in re.finditer(rf"\b{name}\w*(?P<year>\s+\d{{4}})?", said, re.IGNORECASE):
+            next_one = str(TODAY.year + (month < TODAY.month))
+            known |= {str(month)} if found["year"] else {str(month), next_one}
+    for policy in load_policies():
+        if policy.number == row.policy_number:
+            known |= _plain(f"{policy.car} {policy.valid_from} {policy.valid_to}")
+    return _plain(f"{row.customer_wants}\n{row.summary}") - known
 
 
 def _plain(text: str) -> set[str]:

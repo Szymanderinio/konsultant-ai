@@ -83,10 +83,36 @@ def test_a_number_that_nobody_said_is_found(summary: str, wrong: set[str]) -> No
 
 
 def test_a_month_that_was_named_may_be_a_number_with_its_year() -> None:
-    row = ROW.model_copy(update={"summary": "Od 01.2027."})
+    row = ROW.model_copy(update={"summary": "Od 01.2027.", "policy_number": None})
     january = CASE.model_copy(update={"turns": ["Od 9, 1200 zł, tylko na styczeń."]})
     assert invented(talk(row, january)) == set()
     assert invented(talk(row)) == {"1", "2027"}
+
+
+@pytest.mark.parametrize(
+    ("said", "summary", "wrong"),
+    [
+        ("Ważna od 1 marca 2025 do 28 lutego 2028.", "01.03.2025, 28.02.2028", set[str]()),
+        ("Ważna od 1 marca 2025 do 28 lutego 2028.", "01.04.2025, 27.02.2028", {"4", "27"}),
+        ("Do 9 sierpnia 2028.", "Do 09.08.2027.", {"2027"}),
+        ("Czerwona mazda, mają nagranie.", "Szkoda z 06.05.", {"6", "5"}),
+    ],
+)
+def test_a_date_in_words_may_be_written_in_numbers(
+    said: str, summary: str, wrong: set[str]
+) -> None:
+    row = ROW.model_copy(update={"summary": summary, "policy_number": None})
+    assert invented(talk(row, CASE, Said(said))) == wrong
+
+
+def test_the_policy_that_was_read_is_a_source_too() -> None:
+    """The agent does not have to tell the customer until when a policy is valid."""
+    row = ROW.model_copy(update={"summary": "Volkswagen Passat 2020, ważna do 31.08.2027."})
+    assert invented(talk(row)) == set()
+    assert invented(talk(row.model_copy(update={"policy_number": None}))) == {
+        "2020", "31", "8", "2027",
+    }  # fmt: skip
+    assert invented(talk(row.model_copy(update={"summary": "Ważna do 30.08.2027."}))) == {"30"}
 
 
 def test_the_marks_are_those_of_the_spec() -> None:
