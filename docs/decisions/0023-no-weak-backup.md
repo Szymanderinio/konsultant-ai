@@ -29,7 +29,7 @@ capable" model.
 | Claude Sonnet 5.6 | 107 of 108 | 0 of 3 |
 | Bielik 7B, on a laptop | 13 of 22 | 7 of 9 |
 
-The quotes: `make compare-answers`. The labels: the 15 of `eval/labels.jsonl` that are not the exam, by
+The quotes: `make compare-answers`, 2026-12-29, before the cut of the terms was changed. The labels: the 15 of `eval/labels.jsonl` that are not the exam, by
 `experiments/labels_by_model.py`. The first words of Bielik come after 16.9 s (median).
 
 **Why it failed.** The 7 bad answers, read one by one: in 5 the words are in a sentence that it read and did not name, and in

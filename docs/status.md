@@ -30,7 +30,7 @@ passes; the row then names the commit.
 - The answers are not always short, as the spec wants: `make compare-answers` counts those with a sentence over 30
   words. A change of the prompt is measured first, with a rule for the count and for the good replies.
 - The owner has read 10 of the 137 questions with their quotes (2026-12-28, `eval/README.md`), the sample agreed
-  before publication; no person has read the others. M6 needs 30 human labels in any case.
+  before publication; no person has read the others.
 - "Ile mam dni na zgłoszenie stłuczki z AC?" gets "I can't find it" with the right passage among the five (s13, 4 of 4
   runs on 2026-12-29, 2 of 4 on 2026-12-30). Questions of this kind need a larger golden set, which no milestone has yet; the prompt is not changed for one of the 20.
 - M6, answers that the terms do not hold: the golden set has 15 such questions and Sonnet answered none of them.
@@ -48,4 +48,7 @@ passes; the row then names the commit.
   they cannot see the retrieved passages, which never leave it); whether masking covers the model, the trace, Postgres
   or all three, when `check_policy` and `open_claim` need the policy number; a pass mark, a file and an author for the
   40 attacks and 40 ordinary questions; the Hugging Face token for the two gated models; whether spaCy's larger model is
-  compared (decision 0013 says so, the spec does not).
+  compared (decision 0013 says so, the spec does not). Found in the audit that closed M6: what the customer gets when something is
+  detected (a block, a mask, a warning, a consultant) and when a guard fails or is slow; whether `/answers` is guarded like
+  `/conversations`; whether `guardrails` is above or below `agent`; a test set for the masking; how many attacks are inside
+  passages; and that `make compare-agent` and `make hand-offs` pass again, because masking may hide the policy number.

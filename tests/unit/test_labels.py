@@ -101,7 +101,7 @@ def test_the_labels_say_which_answers_of_the_exam_the_owner_read() -> None:
     }
     assert Counter(label.by for label in labels if parts[label.id] == "exam") == {
         "the owner, who saw the marks of ten Claude agents": 8,
-        "Claude, approved by the owner": 22,
+        "most of ten Claude agents, approved by the owner": 22,
     }
 
 

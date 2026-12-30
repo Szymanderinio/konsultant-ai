@@ -28,7 +28,7 @@ How others do it, read on 2026-12-30:
    missed it, 4 that the terms do not answer. The passages are fixed by their hash, so a red gate points at the prompt,
    the model or the check of the reply, never at the search. A changed chunk stops the gate until a new draw.
 2. **Marks by code.** A reply is good when it is good for `make compare-answers` and every number in it is in its quotes
-   or in the question. The judge is not in the gate: it is not calibrated yet and needs a laptop with Ollama.
+   or in the question. The judge is not in the gate: it has not been tried on mistakes of Sonnet and needs a laptop with Ollama.
 3. **Limit: 19 of 20,** the lowest of 10 runs of the prompt as it is.
 4. **By the label `gate`** on a pull request, because a run costs about 0.25 USD. A fork gets no key, so the job is
    skipped there.

@@ -183,7 +183,8 @@ printed for reading, not scored.
 ### M6 Evaluation
 
 - An LLM judge with a rubric, from a different model family than the generator, calibrated against
-  30 human labels; agreement reported.
+  30 labels; agreement reported. They were to be a person's: the owner read 8 and took the mark of most of ten Claude agents
+  for 22 (2026-12-30).
 - Metrics: hallucination on unanswerable questions, hand-off quality, cost and latency per conversation. Whether the words
   of an answer say what its quote says was a part of M6 and is in M9 now (the owner, 2026-12-30): the judge needs a second exam first.
 - A CI regression gate on 10–20 examples, run by label; large runs through the Batch API.
@@ -202,7 +203,7 @@ owner, after the first 15 labels and before the exam). Length, tone and language
 
 | Mark, on the 30 | Pass |
 |---|---|
-| Cohen's kappa with the owner | at least 0.61 ([Chrome](https://developer.chrome.com/docs/ai/evals/expert-judge)) |
+| Cohen's kappa with the labels | at least 0.61 ([Chrome](https://developer.chrome.com/docs/ai/evals/expert-judge)) |
 | Bad answers that the judge calls good | at most 1 |
 
 **The choice of the judge,** written on 2026-12-30 before any candidate read an answer. Candidates run on the laptop in
@@ -284,10 +285,16 @@ GPU, and M6 closes without it (the owner, 2026-12-30). The first one had no bad 
   error is planted, 10 of each kind: another number, a condition left out, a fact added that the quote does not have, a meaning turned
   round. 20 stay as they are.
 - Claude Code plants the errors. Two agents that do not know which answers were changed mark all 60 against the quote, and a
-  third reads where they differ from the plan. An answer whose mark is not clear is replaced before the judge runs.
+  third reads where they differ from the plan. Where the mark is not clear, another error is planted in the same answer before the judge runs.
+- 67 answers of Sonnet are left outside the first 45, so the draw (a fixed seed) takes the 60 from them, and an answer that was bad
+  before its change falls out. When fewer than 60 are clear, the exam has as many as there are, with the same shares below.
+- It runs in Ollama with the same tag as on the laptop, and first gives the 15 marks once more. At most 1 of the 15 may differ;
+  otherwise the exam runs on the laptop, where 60 marks take about half an hour. The card is for the answers of Sonnet after it.
+- To write first: the file with the 60 answers next to the first exam, a second `make judge` command for it, and a copy of the marks of
+  the laptop, which are not in git.
 - The judge, its rubric and its settings stay as they are, and it reads the 60 once. No mark counts as bad, and is
   reported apart.
-- It passes when it calls at most 2 of the 40 good, and at most 2 of the 20 bad. A judge that fails does not read the
+- It passes when it calls at most 2 of the 40 good (5%), and at most 2 of the 20 bad (10%). A judge that fails does not read the
   answers of Sonnet, and that is the result.
 
 **The words of the answers,** written on 2026-12-30 before the run. The judge reads every answer that

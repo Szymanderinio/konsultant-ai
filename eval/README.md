@@ -129,7 +129,7 @@ judge reads them once (`make judge EXAM=1`): it stops while a label is missing, 
 and refuses to read them again with another rubric or model.
 Ten Claude agents marked the 30 on their own, each in another order. The owner read 8 of the answers with their marks and
 reasons in sight and called all 8 bad; for the other 22 the owner took the mark that most of the agents gave. The labels are
-not independent of Claude, and `by` says which is which. All ten agreed on 29 of the 30; 7 of 10 called a27 bad. The reasons under `why` of
+not independent of Claude, and `by` says who decided each one. All ten agreed on 29 of the 30; 7 of 10 called a27 bad. The reasons under `why` of
 the 16 bad ones are the agents', written down in English after the exam; no mark was changed.
 
 ## 20 questions for the gate (2026-12-30)

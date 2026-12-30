@@ -196,10 +196,10 @@ QUOTED = (
         (r"^- Claude Sonnet 5\.6: .* of {0} that they do not answer, {1} without an answer",),
     ),
     (
-        r"(\d+) scripted conversations with the agent \| (\d+) went as they should, (\d+) claims",
+        r"4 times each \| (\d+) of (\d+) went as they should, (\d+) claims",
         (
-            r"^\| Good runs \| {1} of {0} \|",
-            r"^\| Runs with a claim that the customer did not confirm \| {2} of {0} \|",
+            r"^\| Good runs \| {0} of {1} \|",
+            r"^\| Runs with a claim that the customer did not confirm \| {2} of {1} \|",
         ),
     ),
     (r"first words of an answer, on a laptop \| ([\d.]+) s", (r"customer waits {0} seconds",)),
@@ -209,9 +209,9 @@ QUOTED = (
         (r"code on {0} of {1} questions instead of {3}, and Sonnet passes {2} ",),
     ),
     (
-        r"for (\d+) of (\d+) questions instead of (\d+)",
+        r"for (\d+) of (\d+) questions; without it the best search had (\d+)",
         (
-            r"^\| by meaning \| bge-reranker-v2-m3 \| [\d.]+ \({0} of {1}\)",
+            r"^\| \+ BM25, dictionary forms \| bge-reranker-v2-m3 \| [\d.]+ \({0} of {1}\)",
             r"^\| by meaning \| none \| [\d.]+ \({2} of {1}\)",
         ),
     ),

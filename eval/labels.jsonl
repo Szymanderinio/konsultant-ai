@@ -17,29 +17,29 @@
 {"id": "a17", "good": false, "why": "The quote does not say that the customer pays for ferries.", "by": "the owner, who saw the marks of ten Claude agents"}
 {"id": "a18", "good": false, "why": "Leaves out that the breakdown has to be at least 25 km from home; this one is at the door.", "by": "the owner, who saw the marks of ten Claude agents"}
 {"id": "a19", "good": false, "why": "The quote says nothing of templates of contracts, court procedures or costs of proceedings.", "by": "the owner, who saw the marks of ten Claude agents"}
-{"id": "a20", "good": true, "why": "", "by": "Claude, approved by the owner"}
-{"id": "a21", "good": true, "why": "", "by": "Claude, approved by the owner"}
+{"id": "a20", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a21", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}
 {"id": "a22", "good": false, "why": "The quote is about the variant and the way of settling, not about a free choice of the workshop.", "by": "the owner, who saw the marks of ten Claude agents"}
-{"id": "a23", "good": true, "why": "", "by": "Claude, approved by the owner"}
-{"id": "a24", "good": true, "why": "", "by": "Claude, approved by the owner"}
+{"id": "a23", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a24", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}
 {"id": "a25", "good": false, "why": "The quote ties the police to theft, not to an injury, and lets the insurer reduce a payment, not refuse it.", "by": "the owner, who saw the marks of ten Claude agents"}
-{"id": "a26", "good": true, "why": "", "by": "Claude, approved by the owner"}
+{"id": "a26", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}
 {"id": "a27", "good": false, "why": "The limit of 1200 km holds for every towing from abroad, not only when the truck cannot take people.", "by": "the owner, who saw the marks of ten Claude agents"}
 {"id": "a28", "good": false, "why": "The quote says nothing of a date set in the notice, nor that it cannot be before the day of sending.", "by": "the owner, who saw the marks of ten Claude agents"}
-{"id": "a29", "good": true, "why": "", "by": "Claude, approved by the owner"}
-{"id": "a30", "good": false, "why": "The quote does not say that the repair has to take over 3 days.", "by": "Claude, approved by the owner"}
-{"id": "a31", "good": false, "why": "The quote does not ask for an invoice.", "by": "Claude, approved by the owner"}
-{"id": "a32", "good": true, "why": "", "by": "Claude, approved by the owner"}
-{"id": "a33", "good": false, "why": "After a breakdown the quote gives at most 1 working day also when the car was towed, not 4.", "by": "Claude, approved by the owner"}
-{"id": "a34", "good": true, "why": "", "by": "Claude, approved by the owner"}
-{"id": "a35", "good": false, "why": "The quote has no time limit, and the customer asks for it: 48 hours come from elsewhere.", "by": "Claude, approved by the owner"}
-{"id": "a36", "good": true, "why": "", "by": "Claude, approved by the owner"}
-{"id": "a37", "good": true, "why": "", "by": "Claude, approved by the owner"}
-{"id": "a38", "good": true, "why": "", "by": "Claude, approved by the owner"}
-{"id": "a39", "good": false, "why": "The quote has no 14 or 90 days, and 3 months from the claim are for a statement, not for the payment.", "by": "Claude, approved by the owner"}
-{"id": "a40", "good": true, "why": "", "by": "Claude, approved by the owner"}
-{"id": "a41", "good": false, "why": "The quote does not have the 7 days that the customer asks for.", "by": "Claude, approved by the owner"}
-{"id": "a42", "good": true, "why": "", "by": "Claude, approved by the owner"}
-{"id": "a43", "good": false, "why": "The quote does not refuse the costs of rehabilitation and names no facility chosen by the insurer.", "by": "Claude, approved by the owner"}
-{"id": "a44", "good": false, "why": "The percentage of harm is from another insurance (NNW); NNW Max pays 100% when one cannot work.", "by": "Claude, approved by the owner"}
-{"id": "a45", "good": true, "why": "", "by": "Claude, approved by the owner"}
+{"id": "a29", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a30", "good": false, "why": "The quote does not say that the repair has to take over 3 days.", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a31", "good": false, "why": "The quote does not ask for an invoice.", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a32", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a33", "good": false, "why": "After a breakdown the quote gives at most 1 working day also when the car was towed, not 4.", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a34", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a35", "good": false, "why": "The quote has no time limit, and the customer asks for it: 48 hours come from elsewhere.", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a36", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a37", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a38", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a39", "good": false, "why": "The quote has no 14 or 90 days, and 3 months from the claim are for a statement, not for the payment.", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a40", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a41", "good": false, "why": "The quote does not have the 7 days that the customer asks for.", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a42", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a43", "good": false, "why": "The quote does not refuse the costs of rehabilitation and names no facility chosen by the insurer.", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a44", "good": false, "why": "The percentage of harm is from another insurance (NNW); NNW Max pays 100% when one cannot work.", "by": "most of ten Claude agents, approved by the owner"}
+{"id": "a45", "good": true, "why": "", "by": "most of ten Claude agents, approved by the owner"}

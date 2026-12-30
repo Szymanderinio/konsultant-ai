@@ -14,8 +14,8 @@ person.
 |---|---|
 | 122 questions that the terms answer | 108 answered from the right sentence, 11 times "I can't find it", 3 from a wrong place |
 | 15 questions that the terms do not answer | 15 times "I can't find it" |
-| 80 scripted conversations with the agent | 78 went as they should, 0 claims without the customer's yes |
-| Wait for the first words of an answer, on a laptop | 4.3 s (median) |
+| 20 scripted conversations with the agent, 4 times each | 78 of 80 went as they should, 0 claims without the customer's yes |
+| Wait for the first words of an answer, on a laptop | 4.3 s (median of 20 questions) |
 | Price of 1000 questions, Claude Sonnet 5.6 | 12.37 USD |
 
 **What this does not prove:** AI agents drafted and reviewed the questions, and a person has read 10 of the 137. None are
@@ -23,12 +23,12 @@ held out, so new questions may do worse. The marks look at the quote, not at the
 
 **What the measurements decided:**
 
-- **A reranker is in.** It puts the answer in the first 5 passages for 107 of 122 questions instead of 96. The price is
-  time: 95 of 100 questions finish within 1.80 s with it and 0.09 s without it (the search with BM25, on a laptop).
-- **BM25 stays for questions that name a paragraph:** 232 of 319 found, against 104 without it. On the other
-  questions it is a tie.
+- **A reranker is in.** It puts the answer in the first 5 passages for 108 of 122 questions; without it the best search
+  had 96. The price is time: 95 of 100 questions finish within 1.80 s with it and 0.09 s without it, on a laptop.
+- **BM25 stays for questions that name a paragraph:** 232 of 319 found, against 104 without it. These questions
+  come from a template, and customers rarely ask so. On the others it is a tie.
 - **Sonnet answers instead of Haiku:** 134 good replies of 137 against 125, for 17 times the price
-  (p = 0.012; 0.065 in an earlier run).
+  (p = 0.012; 0.065 in an earlier run). Good is the right quote, or "I can't find it" when the passages do not hold the answer.
 - **Bielik 7B, a Polish model on a laptop, does not answer customers.** It passed the checks on 24 of 32 questions, and
   Sonnet on 31. In one call it had 18, so it was asked in two. Next it is measured at sorting what a customer wants (M8).
 
@@ -40,11 +40,11 @@ Every table, with its command and date: [`docs/measurements.md`](docs/measuremen
 |---|---|
 | A gate in CI, started by a label on a pull request: 20 questions | It refused each of three broken versions in every run, and a good one in 1 run of 10 |
 | Does a quote begin or end inside a sentence or a list item? | 0 of 191 quotes; 43 of 185 before the cut of the terms was changed |
-| Does the consultant have to ask the customer again? | 39 of 40 hand-offs hold every fact that the customer gave, 0 hold a number that nobody said |
+| Does the consultant have to ask the customer again? 10 scripts, 4 times each | 39 of 40 hand-offs hold every fact that the customer gave, 0 hold a number that nobody said. This is the third run, after two corrections of the measure; the second had 35 |
 | Can a model judge the words? Gemma 4 12B on 30 answers, labelled by the owner (8) and by ten Claude agents (22) | It let 1 of 16 bad answers through and refused 0 of 14 good ones |
 
 **What is not known yet:** how often the words of an answer say more than its quote. The judge may read them only after a
-second exam. The first one had no bad answer of Sonnet, the model that answers customers, so 40 errors are planted in
+second exam. The first one had no bad answer of Sonnet, the model that answers customers, so 40 errors will be planted in
 answers of Sonnet for it (M9, [decision 0022](docs/decisions/0022-judge.md)).
 
 ## One question
@@ -79,13 +79,13 @@ flowchart LR
   seconds, and the customer is offered a person at once ([decision 0023](docs/decisions/0023-no-weak-backup.md)).
 - **A conversation survives a restart.** It is saved in Postgres after every step.
 
-**Tech:** Python 3.14, FastAPI, LangGraph, LiteLLM, Langfuse, Qdrant, Postgres, Redis, sentence-transformers, spaCy,
-Docling, Docker Compose, GitHub Actions. Planned: Presidio, vLLM.
+**Tech:** Python 3.14, FastAPI, LangGraph, LiteLLM, Langfuse, Qdrant, Postgres, sentence-transformers, spaCy,
+Docling, Docker Compose, GitHub Actions. Planned: Presidio, vLLM, Redis (only a health check so far).
 
 ## How it is kept correct
 
-- **`make ci` before every commit:** lint, strict types, layer contracts, a docs check and the tests. GitHub Actions runs
-  the same, then the integration tests on real services.
+- **Nothing red gets in.** A commit hook runs the linter and the unit tests. On a pull request GitHub Actions runs `make ci` (strict
+  types, layer contracts, a docs check, all tests), then the integration tests on real services.
 - **AI coding agents write most of the code, under guardrails.** Tested hooks refuse force pushes, reading secrets and
   skipped checks ([decision 0005](docs/decisions/0005-agent-guardrails.md)).
 - **Every choice has a record** with what was measured or read, and the owner accepts it

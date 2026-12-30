@@ -110,9 +110,9 @@ unknown driver the phone number of an insurer. The count over all
 - It does not know Bielik either, and after a reply it asked Ollama about it with two blocking requests: an Ollama
   that was silent for 8 seconds stopped the whole service for 16 seconds (2026-12-28). Bielik is registered too, so no such
   request is sent (`tests/unit/test_gateway.py`).
-- Bielik on a laptop is a backup in name: 19 of 28 good, first words after 17 s; 18 of 28 in a run an hour before. M9 measures a larger one on a GPU.
-- While Claude hangs, a customer waits until the deadline of 15 s and then for Bielik (17 s on a laptop), until three
-  questions have failed.
+- Until decision 0023 Bielik on a laptop was a backup in name: 19 of 28 good, first words after 17 s; 18 of 28 in a run an hour before. M9 measures a larger one on a GPU.
+- While Claude hangs, a customer waits until the deadline of 15 s, until three questions have failed. Then a consultant is
+  offered at once (decision 0023; before it, Bielik answered after 17 s more).
 - A reply that is stopped halfway has no price in its trace: a disputed sentence, a number that does not exist, a
   customer who left. The provider counts the tokens in the last piece of the stream.
 - A sentence ends where a paragraph, a list item or a table row of the document does, and never at a comma inside one
@@ -123,4 +123,4 @@ unknown driver the phone number of an insurer. The count over all
   earlier page.
 - "I can't find it" is not free of harm: it is also the reply to 11 questions that the terms do answer.
 - The breaker is in the memory of one process. Several processes would each learn it for themselves.
-- The marks look at the quote. Whether the words of the answer say what the quote says is measured in M6.
+- The marks look at the quote. Whether the words of the answer say what the quote says is measured in M9, by the judge of M6.

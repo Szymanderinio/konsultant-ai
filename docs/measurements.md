@@ -192,7 +192,7 @@ conversations of 2026-12-29 were read: the agent's own words say nothing about c
 137 questions in a customer's words go through the search and then to each model. For 108 of them the passages found
 hold the answer; there a reply is good when it rests on the right quote. For the other 29 a reply is good when the
 assistant says that it does not find an answer: 15 ask for something the terms do not say, and for 14 the search missed
-the passage. The marks look at the quote; whether the words of the answer say the same is measured in M6.
+the passage. The marks look at the quote; whether the words of the answer say the same is measured in M9, by the judge of M6.
 
 More is better in "good" and "right quote", less in the other columns. The seconds are of the model alone, without the
 search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth question.
