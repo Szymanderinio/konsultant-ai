@@ -96,15 +96,31 @@ the customer gave, and no number that nobody said ([`spec.md`](spec.md), M6)? Mo
 
 | Mark | Result | Passes | Passed |
 |---|---|---|---|
-| Hand-offs that hold every fact | 35 of 40 | at least 38 | **no** |
+| Hand-offs that hold every fact | 39 of 40 | at least 38 | yes |
 | Hand-offs with a number that nobody said | 0 of 40 | 0 | yes |
 
-- facts found: 191 of 196
+- facts found: 193 of 194
 - conversations without a hand-off: 0
-- missed: h09 call before 14 (4), h04 the car cannot be driven (1)
-- USD for a conversation: 0.0266 on average
+- missed: h04 the car cannot be driven (1)
+- not said, because the hand-off came earlier: h09 call before 14 (2)
+- USD for a conversation: 0.0256 on average
 
 <!-- make hand-offs: end -->
+
+The table is the third run, and it decides. The measure was corrected after each of the first two, by rules in
+[`spec.md`](spec.md) written before the next one; the agent was the same in all three:
+
+| Run, 40 hand-offs each | Hold every fact: as counted then | with the last measure | A number nobody said: as counted then | with the last measure |
+|---|---|---|---|---|
+| 1 | 39 | 40 | 7 | 0 |
+| 2 | 35, not passed | 40 | 0 | 0 |
+| 3 | 39 | 40 | 0 | 0 |
+
+- **What the measure got wrong:** in the first run it knew the names of two months only and took numbers of the policy that the
+  agent had read for made up; in the first and the second it asked for a fact that the customer had not said yet, because the agent had handed over earlier; and in the
+  last two it did not know other words for a car that cannot be driven.
+- **What this does not show:** 10 conversations written by Claude Code, 9 of them in Polish. 40 of 40 still allows up to 9%
+  (95% interval), and the runs of one conversation are alike.
 
 ## Agent (M5)
 
