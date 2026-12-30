@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (2026-12-30): the owner read answers of Bielik next to their quotes while labelling and chose the consultant.
+Accepted (2026-12-30): the owner read answers of Bielik next to their quotes while labelling and chose the consultant. The
+owner then asked why Bielik fails and whether it was only badly prepared, and after the result below confirmed the choice.
 
 ## Context
 
@@ -18,7 +19,8 @@ capable" model.
 1. The service has one answering model. When it fails, the customer is offered a consultant, as at any other failure.
 2. The loop that asks the next model, and the breaker in front of each, stay (decision 0019). A backup is one more item in
    the list in `open_answerer`.
-3. Bielik 11B on a GPU is measured in M9. It becomes the backup only when it passes a mark that is written before the run.
+3. Bielik does not answer customers. It is tried where a model picks from a closed list: sorting what a customer wants
+   (M8), and its relative Bielik Guard for harmful text (M7). Neither is measured yet.
 
 ## Evidence
 
@@ -29,6 +31,22 @@ capable" model.
 
 The quotes: `make compare-answers`. The labels: the 15 of `eval/labels.jsonl` that are not the exam, by
 `experiments/labels_by_model.py`. The first words of Bielik come after 16.9 s (median).
+
+**Why it failed.** The 7 bad answers, read one by one: in 5 the words are in a sentence that it read and did not name, and in
+2 it misread the text. So it was asked in two calls: one names the sentences, the next one sees only those and writes, as
+[Command R](https://huggingface.co/CohereForAI/c4ai-command-r-35b) does. `experiments/bielik_steps.py`, 32 golden questions that are
+neither in the judge's exam nor in the gate, more is better:
+
+| Way | Passes the code | Right quote, where the passages hold the answer |
+|---|---|---|
+| Bielik 7B, one call | 18 of 32 | 16 of 26 |
+| Bielik 7B, two calls | 24 of 32 | 22 of 26 |
+| Claude Haiku 5.5, one call | 30 of 32 | 25 of 26 |
+| Claude Sonnet 5.6, one call | 31 of 32 | 26 of 26 |
+
+Two calls named the right sentence more often: 22 times instead of 16. Two kinds of mistakes stay. About a theft in Ukraine it named
+only the end of the sentence, "unless the policy says otherwise", and wrote that the theft may be covered, while the terms
+exclude it; the code passed that answer. And on 2 questions it wrote an answer that the passages do not hold.
 
 ## Consequences
 
@@ -42,4 +60,6 @@ The quotes: `make compare-answers`. The labels: the 15 of `eval/labels.jsonl` th
 - **Sonnet at another vendor** (Amazon Bedrock, Google Cloud): the best for a customer, and the first thing to add for real
   traffic. It needs another account and its own check of the structured output.
 - **Haiku 5.5:** the same vendor, so it fails together with Sonnet when the whole API is down.
+- **Bielik 11B, or 7B in two calls and tuned further:** not tried. 24 of 32 is far from the 19 of 20 that the gate asks of the
+  main model, and a consultant is a safe answer to an outage.
 - **Bielik with a judge in front of the customer:** the judge needs 26 s an answer on the same laptop (decision 0022).

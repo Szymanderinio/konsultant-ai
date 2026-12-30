@@ -29,6 +29,8 @@ held out, so new questions may do worse. The marks look at the quote; M6 checks 
   questions it is a tie.
 - **Sonnet answers instead of Haiku:** 133 good replies of 137 against 126, for 17 times the price. The difference may
   still be chance (p = 0.065).
+- **Bielik 7B, a Polish model on a laptop, does not answer customers.** It passed the checks on 24 of 32 questions, and
+  Sonnet on 31. In one call it had 18, so it was asked in two. Next it is measured at sorting what a customer wants (M8).
 
 Every table, with its command and date: [`docs/measurements.md`](docs/measurements.md).
 
@@ -61,7 +63,7 @@ flowchart LR
 - **Code decides what the agent may do.** The model picks a tool. A claim is opened only after a yes to the data that the
   customer sees, and once for a policy and a day ([decision 0020](docs/decisions/0020-agent.md)).
 - **A failure has a plan.** Every step has a deadline. A model that fails three times in a row is left alone for 30
-  seconds, and a local Polish model answers questions about the terms instead of it.
+  seconds, and the customer is offered a person at once ([decision 0023](docs/decisions/0023-no-weak-backup.md)).
 - **A conversation survives a restart.** It is saved in Postgres after every step.
 
 **Tech:** Python 3.14, FastAPI, LangGraph, LiteLLM, Langfuse, Qdrant, Postgres, Redis, sentence-transformers, spaCy,

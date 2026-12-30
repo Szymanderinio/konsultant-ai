@@ -169,7 +169,8 @@ search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth
   live 133 for 1.69 USD, and no question has another mark, though only 26 replies have the same text
   (`experiments/batch_and_live.py`). It took 2 minutes 20 seconds; Anthropic promises 24 hours. A batch has no seconds to measure, so the table comes from live answers.
 - **Bielik 7B does not answer customers.** It was the backup until 2026-12-30. The right quote on 13 of 22 questions, and
-  words that go beyond the quote in 7 of its 9 labelled answers, are worse than "I can't answer now" (decision 0023).
+  words that go beyond the quote in 7 of its 9 labelled answers, are worse than "I can't answer now". Asked in two calls it
+  passed the code on 24 of 32 questions instead of 18, and Sonnet passes 31 (`experiments/bielik_steps.py`, decision 0023).
 
 ## Hybrid search and reranking (M3)
 

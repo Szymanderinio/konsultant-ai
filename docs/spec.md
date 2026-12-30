@@ -255,6 +255,10 @@ works in such steps: first the relevant documents, then what it will cite, then 
   the answer to an outage, and the results are reported with the reasons.
 - The seconds until the first words are reported and decide nothing: they belong to the laptop, and M9 measures a GPU.
 
+Result: two calls passed the code on 24 of the 32 instead of 18, and Sonnet passes 31. The owner stopped here on 2026-12-30: Bielik does
+not answer customers, and Sonnet does. So the judge did not read these answers, the 20 questions of the gate were not
+asked, and 11B was not tried ([decision 0023](decisions/0023-no-weak-backup.md)).
+
 **The hand-off** (`make hand-offs`), written on 2026-12-30 before any run. M5 counts whether a consultant came in the right
 turn. This counts whether the consultant has to ask the customer again. Google scores the summaries of its
 [Agent Assist](https://docs.cloud.google.com/agent-assist/docs/summarization-autoeval-metrics) in the same two ways: is each
@@ -319,7 +323,7 @@ on another quote. A red gate prints the replies that were not good: read them be
 - Speech: Whisper on audio downsampled to 8 kHz; word error rate, digits separately; numbers with a
   checksum (PESEL, policy) are validated and confirmed back.
 - Intent routing: a small classifier against an LLM on accuracy, latency and cost. The small ones are `Remek/basal-3.0-mini`,
-  made for such decisions, and Bielik 7B, which was too weak to answer customers (the owner, 2026-12-30): picking one label
+  made for such decisions, and Bielik 7B, which was too weak to answer customers (decision 0023): picking one label
   from a closed list is an easier task, not measured yet. Intercom [moved the same kind of decision](https://fin.ai/research/?p=325),
   when to hand a talk over to a person, from an LLM to a small model.
 - Events: a Kafka-compatible broker; commit after processing; a killed consumer redelivers and the
@@ -327,7 +331,6 @@ on another quote. A red gate prints the replies that were not good: read them be
 
 ### M9 GPU session
 
-- Whether Bielik 11B may answer customers when Claude fails (decision 0023). The pass mark is written before the run.
 - vLLM serves `speakleash/Bielik-11B-v3.0-Instruct` (Apache-2.0; gated, auto-approved) in bf16, FP8 and
   NVFP4; quality on the golden set,
   time to first token and p95 at 1, 8 and 32 concurrent requests; memory per variant.

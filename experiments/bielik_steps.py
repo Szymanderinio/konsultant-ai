@@ -1,17 +1,16 @@
 """Bielik in two calls: one names the sentences, the next one sees only those and writes (M6).
 
     uv run --group embeddings --group lemmas python -m experiments.bielik_steps
-    uv run --group embeddings --group lemmas python -m experiments.bielik_steps --judge
 
 The rule was written before the first run: docs/spec.md, M6, "Bielik prepared better". Printed for
 32 golden questions that are neither in the exam of the judge nor in the gate: how many pass the
-code, and the seconds, in one call as the service asked it and in two. With `--judge` Gemma reads
-the kept answers next to their quotes, and a question passes only when both agree. Free, needs
-`make index` and Ollama. Every reply is kept in `data/cache/answers/`.
+code, and the seconds, in one call as the service asked it and in two, and the models of Claude on
+the same questions. Needs `make index` and Ollama; the answers of Claude are those that
+`make compare-answers` keeps, and a missing one is paid for. Every reply is kept in
+`data/cache/answers/`.
 """
 
 import asyncio
-import sys
 from collections.abc import Sequence
 from contextlib import aclosing
 from html import escape
@@ -25,6 +24,7 @@ from konsultant_ai.answering.prompt import Message, messages
 from konsultant_ai.answering.reply import Citation, NoAnswerError, Reply, cited
 from konsultant_ai.corpus.sources import Source
 from konsultant_ai.evaluation.compare_answers import (
+    CLAUDE,
     EVERY,
     Question,
     Record,
@@ -38,7 +38,6 @@ from konsultant_ai.evaluation.compare_answers import (
     settings_of,
 )
 from konsultant_ai.evaluation.gate import is_passed, load_rows
-from konsultant_ai.evaluation.judge import CANDIDATES, JUDGE, MARKS, NO_MARK, Case, marks
 from konsultant_ai.evaluation.labels import TO_LABEL, load_to_label
 
 DEADLINE_S = 120
@@ -166,22 +165,7 @@ def line(name: str, questions: Sequence[Question], records: Sequence[Record]) ->
     )
 
 
-async def judged(name: str, questions: Sequence[Question], records: Sequence[Record]) -> str:
-    """A question without an answer needs no judge: code has seen whether that is right."""
-    said = [(q, r) for q, r in zip(questions, records, strict=True) if r.outcome == "answered"]
-    cases = [Case(q.item.id, q.item.question, r.citations, r.answer, good=True) for q, r in said]
-    given = await marks(CANDIDATES[JUDGE], cases, MARKS / "bielik-steps.jsonl")
-    bad = {mark.id for mark in given if not mark.good}
-    passed = [is_passed(q, r) for q, r in zip(questions, records, strict=True)]
-    both = sum(ok and r.id not in bad for ok, r in zip(passed, records, strict=True))
-    none = sum(mark.why.startswith(NO_MARK) for mark in given)
-    return (
-        f"{name}: {both} of {len(records)} pass the code and the judge; the judge calls "
-        f"{len(bad)} of {len(said)} answers bad ({none} without a mark): {' '.join(sorted(bad))}"
-    )
-
-
-async def main(judge: bool) -> None:
+async def main() -> None:
     questions, sources = await load_questions()
     chosen = tuning(questions)
 
@@ -191,14 +175,12 @@ async def main(judge: bool) -> None:
     def sent(question: Question) -> object:
         return [*settings_of(BIELIK), CHOOSE, WRITE, asked(question, sources)]
 
-    before = await run_model(BIELIK, chosen, sources)
-    print(line("one call", chosen, before), flush=True)
+    print(line("one call", chosen, await run_model(BIELIK, chosen, sources)), flush=True)
     given = await answers("two calls", chosen, kept(records_file(BIELIK, "two-calls"), sent, ask))
-    print(line("two calls", chosen, given), flush=True)
-    if judge:
-        print(await judged("one call", chosen, before), flush=True)
-        print(await judged("two calls", chosen, given))
+    print(line("two calls", chosen, given))
+    for name, model in CLAUDE.items():
+        print(line(name, chosen, await run_model(model, chosen, sources)))
 
 
 if __name__ == "__main__":
-    asyncio.run(main("--judge" in sys.argv))
+    asyncio.run(main())

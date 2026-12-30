@@ -205,6 +205,10 @@ QUOTED = (
     (r"first words of an answer, on a laptop \| ([\d.]+) s", (r"customer waits {0} seconds",)),
     (r"Claude Sonnet 5\.6 \| ([\d.]+) USD", (r"^\| Claude Sonnet 5\.6 \|.* {0} \|$",)),
     (
+        r"checks on (\d+) of (\d+) questions, and\s+Sonnet on (\d+)\. In one call it had (\d+)",
+        (r"code on {0} of {1} questions instead of {3}, and Sonnet passes {2} ",),
+    ),
+    (
         r"for (\d+) of (\d+) questions instead of (\d+)",
         (
             r"^\| by meaning \| bge-reranker-v2-m3 \| [\d.]+ \({0} of {1}\)",
