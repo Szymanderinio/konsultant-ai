@@ -45,6 +45,10 @@ decides whether it is used, and it has not been read yet.
 - With 7 bad answers, 1 let through can still mean that it lets through up to 58% of them (95% interval). The exam has
   more of them, and it decides.
 - Asked again, it gave the same 15 marks (`experiments/judge_again.py`).
+- Other words of the rubric about what an answer leaves out were tried once, by a rule written before
+  ([`spec.md`](spec.md), M6): kappa 1.00, 0 of 7 bad called good, 0 of 8 good called bad, but 2 of 15 marks changed by politeness
+  (one of them is a missing mark), 1 of 20 changed numbers called good, 2 without a mark, 32 s a mark. More than 1 mark changed, so
+  the table above and its rubric stay.
 
 ## The gate in CI (M6)
 

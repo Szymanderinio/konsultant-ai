@@ -37,8 +37,8 @@ passes; the row then names the commit.
   0 of 15 still allows up to 22% (95% interval); 60 more questions without a slip would bring that down to 5%.
   4 conversations of 20 end with a consultant, so the 80 of 80 good hand-offs of M5 rest on 4 that ask for one.
 - M6, the words of the rubric: [`spec.md`](spec.md) calls an answer bad when it leaves out *something* that changes what the
-  customer gets or has to do; the rubric names only a *condition* and adds that completeness does not count. By the rule
-  the rubric stays, because a candidate is fit. The owner decides before the exam (audit of 2026-12-30).
+  customer gets or has to do; the rubric names only a *condition*. Words that say the same as the spec were tried and not kept,
+  because politeness then moved one mark too many ([`measurements.md`](measurements.md)). An omitted limit is what this judge may miss.
 - To settle before M7, found by an agent that planned it from the documents: where the guardrails sit (above `answering`
   they cannot see the retrieved passages, which never leave it); whether masking covers the model, the trace, Postgres
   or all three, when `check_policy` and `open_claim` need the policy number; a pass mark, a file and an author for the

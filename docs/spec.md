@@ -232,6 +232,9 @@ changes what the customer gets or has to do. The rubric now says the same as the
 reads the three sets again. The new words stay when it is still fit by the table above; otherwise the old ones come
 back and the exam is read with them. One try, no third wording.
 
+Result: not fit, so the old words are back. Kappa rose from 0.73 to 1.00, but politeness changed 2 marks, one more than
+allowed ([`measurements.md`](measurements.md)).
+
 Written before it was run: the judge reads the 15 answers once more, and the marks that differ are counted. It changes
 nothing in the choice. When more than 1 differs, one reading is not enough to trust, and the owner decides before the
 exam whether every answer is read three times. Result (`experiments/judge_again.py`): 0 of 15 differ.
