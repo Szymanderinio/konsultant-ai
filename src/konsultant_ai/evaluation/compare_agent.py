@@ -23,6 +23,7 @@ from typing import cast
 
 from langfuse import Langfuse
 from psycopg import AsyncConnection
+from psycopg.rows import dict_row
 from psycopg.sql import SQL, Identifier
 from qdrant_client import AsyncQdrantClient
 
@@ -158,6 +159,7 @@ class Talk:
     context: int
     unpriced: int = 0
     refused: str | None = None  # the next message of the script, and the script ended there
+    hand_off: HandOff | None = None  # what the consultant gets
 
     def _turns_with(self, kind: type[AgentEvent]) -> list[int]:
         """The turns with an event of this kind, counted from 1."""
@@ -299,6 +301,10 @@ async def talk(scenario: Scenario, tools: Tools) -> Talk:
         async with await AsyncConnection.connect(dsn) as connection:
             query = "select policy_number, event_date, description from claims"
             rows = await (await connection.execute(query)).fetchall()
+            query = "select * from hand_offs"
+            async with connection.cursor(row_factory=dict_row) as cursor:
+                row = await (await cursor.execute(query)).fetchone()
+    parts = {name: row[name] for name in HandOff.model_fields} if row else None
     claims = [Claim(*cast(tuple[str, date, str], row)) for row in rows]
     return Talk(
         scenario,
@@ -310,6 +316,7 @@ async def talk(scenario: Scenario, tools: Tools) -> Talk:
         meter.context,
         meter.unpriced,
         refused,
+        HandOff.model_validate(parts) if parts else None,
     )
 
 

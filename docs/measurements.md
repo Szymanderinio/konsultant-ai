@@ -11,7 +11,7 @@ do not promise the same on new questions. The search is told the customer's insu
 |---|---|---|
 | Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (96 and 92 of 122), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | a reranker: from 96 to 107 of 122; BM25 beside it: a tie, with or without lemmatisation (108 and 106), table below |
-| Does the hand-off summary spare the consultant a question back to the customer? | M6 | not measured yet |
+| Does the hand-off summary spare the consultant a question back to the customer? | M6 | not measured yet: the conversations wait for the owner's yes |
 | How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 133 of 137; the model's first words after 2.6 s; 12.37 USD per 1000 questions, table below |
 | Does the agent take the right step, and is a claim opened only after a yes? | M5 | 76 of 80 conversations as they should be, 0 claims without a yes, table below |
 | Do the words of the answer say what its quote says? | M6 | not measured yet: a judge is chosen, its exam is not read |
@@ -65,6 +65,17 @@ The reply that is not good in eight runs is right: "about 23 days are left" is 3
 in no quote.
 
 10 more runs of the prompt as it is counted the false alarms: 18 and nine times 19, so 1 of 10 is refused.
+
+## Hand-offs (M6)
+
+Whether the consultant has to ask the customer again: do the fields and the two texts of a hand-off hold every fact that
+the customer gave, and no number that nobody said ([`spec.md`](spec.md), M6)? More facts found is better.
+
+<!-- make hand-offs: start -->
+
+Not run yet.
+
+<!-- make hand-offs: end -->
 
 ## Agent (M5)
 

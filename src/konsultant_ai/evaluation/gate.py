@@ -93,7 +93,7 @@ def with_passages(
     return [Question(by_id[row.id], [by_hash[one] for one in row.passages]) for row in rows]
 
 
-def _numbers(text: str) -> set[str]:
+def numbers(text: str) -> set[str]:
     joined = re.sub(r"(?<=\d)[\s.\u00a0](?=\d{3}\b)", "", text)  # "1 000 000" is one number
     return set(re.findall(r"\d+(?:,\d+)?", joined))
 
@@ -101,7 +101,7 @@ def _numbers(text: str) -> set[str]:
 def loose_numbers(question: Question, record: Record) -> set[str]:
     """Numbers of the answer that neither its quotes nor the question have."""
     shown = " ".join([question.item.question, *(citation.text for citation in record.citations)])
-    return _numbers(record.answer) - _numbers(shown)
+    return numbers(record.answer) - numbers(shown)
 
 
 def is_passed(question: Question, record: Record) -> bool:

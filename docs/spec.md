@@ -246,6 +246,8 @@ fact of the conversation covered, and is each point of the summary true.
 | Hand-offs with a number that nobody in the conversation said | 0 |
 
 - A conversation that ends without a hand-off holds no fact, so it is not good.
+- Said by somebody: in a message of the customer or of the agent, or in today's date. A month that was named may be
+  written as a number, with its year. Numbers in the two texts are compared, whatever they are written like (9 and 9:00).
 - Every fact that code did not find is read. When it is there in other words, the words are added, and both counts are
   reported.
 - When it does not pass, the result is reported as it is. A change of the prompt is tried on other conversations first.

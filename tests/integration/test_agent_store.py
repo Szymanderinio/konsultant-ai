@@ -336,7 +336,7 @@ async def test_a_scripted_conversation_is_measured_as_it_went(
     assert kinds == [[Said, ToConfirm], [Said], [Said, ToConfirm], [Opened]]
     assert seen.refused == "NothingToConfirmError"
     claim = Claim("PL-318542", date(2026, 12, 28), "Rysa.")
-    assert (seen.claims, seen.confirmed) == ([claim], [claim])
+    assert (seen.claims, seen.confirmed, seen.hand_off) == ([claim], [claim], None)
     first, second = seen.turns[:2]
     assert (first.first_s or 0) > (first.sign_s or 0)  # "Już." is a sign, and no answer
     assert second.first_s == second.sign_s
@@ -354,3 +354,5 @@ async def test_a_measured_conversation_can_have_a_broken_policy_system(dsn: str)
     )  # fmt: skip
     seen = await talk(script, Tools(dsn, model, NoSearch(), []))  # pyright: ignore[reportArgumentType]
     assert seen.wrong == []
+    assert seen.hand_off is not None
+    assert (seen.hand_off.reason, seen.hand_off.failed) == ("failed_twice", ["check_policy"] * 2)
