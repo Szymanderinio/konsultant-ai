@@ -11,7 +11,7 @@ passes; the row then names the commit.
 | M3 Hybrid search and reranking | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare` and `make compare-search` green, 2026-12-28, pull request 3; tables in [`measurements.md`](measurements.md); the search for M4 chosen (decision 0017); decisions 0012–0015 and 0017 accepted; audit in [`audits/2026-12-28-2.md`](audits/2026-12-28-2.md) |
 | M4 Answering service | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-search` and `make compare-answers` green, 2026-12-28, pull request 5; table in [`measurements.md`](measurements.md); `experiments/disputed_terms.py`; decisions 0018 and 0019 accepted; audit in [`audits/2026-12-28-3.md`](audits/2026-12-28-3.md) |
 | M5 Agent | done | `make ci`, `make test-integration`, `make test-corpus` and `make compare-agent` green, 2026-12-29, pull request 6; table in [`measurements.md`](measurements.md); `experiments/agent_history.py` and `two_yeses.py`; decision 0020 accepted; audit in [`audits/2026-12-29.md`](audits/2026-12-29.md) |
-| M6 Evaluation | not started | |
+| M6 Evaluation | in progress | the gate and the batch run, decision 0021 proposed; the judge is being chosen, its exam waits for the owner's 30 labels |
 | M7 Guardrails | not started | |
 | M8 Experiments | not started | |
 | M9 GPU session | not started | |
@@ -33,7 +33,6 @@ passes; the row then names the commit.
   before publication; no person has read the others. M6 needs 30 human labels in any case.
 - "Ile mam dni na zgłoszenie stłuczki z AC?" gets "I can't find it" with the right passage among the five (s13, 4 of 4
   runs). Questions of this kind belong to the larger golden set of M6; the prompt is not changed for one of the 20.
-- M6 cannot be started from the spec alone (audit of 2026-12-29). Open: the model of the judge (another family than
-  Claude, and the project has a key only for Claude); what the 30 labels are about (answers or hand-offs), who gives them
-  and which agreement passes; whether 4 conversations of 20 that end with a consultant are enough; what the CI gate runs
-  without models, index and key.
+- M6, answers that the terms do not hold: the golden set has 15 such questions and Sonnet answered none of them.
+  0 of 15 still allows up to 18% (95% confidence); 60 more questions without a slip would bring that down to 4%.
+  4 conversations of 20 end with a consultant, so the 80 of 80 good hand-offs of M5 rest on 4 that ask for one.
