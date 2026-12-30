@@ -85,9 +85,9 @@ def test_a_fact_counts_only_when_the_customer_had_the_time_to_say_it() -> None:
 
 
 def test_the_agent_talks_with_the_customer_of_the_case() -> None:
-    case = LATE.model_copy(update={"insurer": "PZU", "language": "en", "policies_down": True})
+    case = LATE.model_copy(update={"insurer": "UNIQA", "language": "en", "policies_down": True})
     one = scenario(case)
-    assert (one.insurer, one.language, one.policies_down) == ("PZU", "en", True)
+    assert (one.insurer, one.language, one.policies_down) == ("UNIQA", "en", True)
     assert (one.turns, one.hand_off_turn) == (case.turns, 2)
 
 
