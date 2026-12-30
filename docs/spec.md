@@ -315,7 +315,10 @@ on another quote. A red gate prints the replies that were not good: read them be
 
 - Speech: Whisper on audio downsampled to 8 kHz; word error rate, digits separately; numbers with a
   checksum (PESEL, policy) are validated and confirmed back.
-- Intent routing: a small classifier against an LLM on accuracy, latency and cost.
+- Intent routing: a small classifier against an LLM on accuracy, latency and cost. The small ones are `Remek/basal-3.0-mini`,
+  made for such decisions, and Bielik 7B, which was too weak to answer customers (the owner, 2026-12-30): picking one label
+  from a closed list is an easier task, not measured yet. Intercom [moved the same kind of decision](https://fin.ai/research/?p=325),
+  when to hand a talk over to a person, from an LLM to a small model.
 - Events: a Kafka-compatible broker; commit after processing; a killed consumer redelivers and the
   effect does not repeat (deduplication with `SET NX` and a TTL).
 
