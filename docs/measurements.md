@@ -115,7 +115,7 @@ from the code that cuts the terms, and so is the text on both sides of each quot
 - **What the rule does not see:** a sentence that a column or a page breaks after a comma ("teściowa, | zięć") or before a capital
   letter ("Centrum | Alarmowym"), since items and headings look the same. An agent found at least ten such places, and one
   in Allianz assistance where two exclusions became one item. The counter has the same blind spot there, so it also lists every
-  quote with no end mark at a side: 12 of the 191, read one by one, and all are whole. No quote touches the ten places.
+  quote with no end mark at a side: 12 of the 191. Claude Code, which wrote the counter, read them one by one: all are whole. No quote touches the ten places.
 - **The answers did not get worse:** 134 of 137 good against 133 before; q110 won, none lost. The rule asked for at least 131
   ([`spec.md`](spec.md), M6).
 - **What it cost:** more quotes start in the middle of a list, 83 against 69. Such a quote is a whole item, but it does not
