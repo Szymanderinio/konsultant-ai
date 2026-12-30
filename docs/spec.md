@@ -119,8 +119,9 @@ Search code for M4 to use and a comparison of its variants; the service does not
   answer, so the customer or a test can check it.
 - Without a quote from the retrieved text there is no answer: the assistant says that it does not find one in the
   terms and asks whether to connect the customer with a consultant. It never turns silence of the terms into "not covered".
-- LiteLLM (version pinned with hashes) calls Claude and a local Bielik through Ollama. Our own loop changes the
-  model while the customer has seen nothing, and leaves a failing one alone for a while (decision 0019). Langfuse
+- LiteLLM (version pinned with hashes) calls the model. Our own loop can ask a second model while the customer has seen
+  nothing, and leaves a failing one alone for a while (decision 0019). There is no second one today: when Claude fails, the
+  customer is offered a consultant (decision 0023). Langfuse
   keeps a trace of every answer.
 - Output: `make compare-answers`: good answers, time to the first words, p95, cost per question.
 
@@ -156,7 +157,8 @@ Search code for M4 to use and a comparison of its variants; the service does not
   summary; nothing is cut from the history.
 
 Text about cover should reach the customer only from `answering/`, with its quote. The prompt asks for it, and no code
-checks the agent's own words: they are read in `data/cache/agent.txt`, and the judge of M6 will score them.
+checks the agent's own words: they are read in `data/cache/agent.txt`. The judge of M6 cannot score them, because it
+compares an answer with its quotes.
 
 `make compare-agent`: the 20 conversations of `eval/scenarios.jsonl`, 4 runs each, with the real model and search. The
 table goes to `docs/measurements.md`; the script ends with 1 when a mark is missed. The scenarios and the marks are committed before
@@ -181,10 +183,206 @@ printed for reading, not scored.
 ### M6 Evaluation
 
 - An LLM judge with a rubric, from a different model family than the generator, calibrated against
-  30 human labels; agreement reported.
-- Metrics: hallucination on unanswerable questions, whether the words of an answer say what its quote says, hand-off
-  quality, cost and latency per conversation.
+  30 labels; agreement reported. They were to be a person's: the owner read 8 and took the mark of most of ten Claude agents
+  for 22 (2026-12-30).
+- Metrics: hallucination on unanswerable questions, hand-off quality, cost and latency per conversation. Whether the words
+  of an answer say what its quote says was a part of M6 and is in M9 now (the owner, 2026-12-30): the judge needs a second exam first.
 - A CI regression gate on 10–20 examples, run by label; large runs through the Batch API.
+
+**The judge** reads a question, its answer, and the quotes with the variant above them, and says good or bad, with a reason. Bad: the
+answer changes a number, a date, a condition or who has to act, or it adds or leaves out something that changes what the
+customer gets or has to do, even when the other passages say so. A small addition that changes neither is not bad (the
+owner, after the first 15 labels and before the exam). Length, tone and language do not count. Agreed with the owner on
+2026-12-29, before any label:
+
+- The owner decides the labels of 45 answers that the service's models gave to the golden set: 27 of Bielik 7B, 9 of Haiku, 9 of Sonnet,
+  drawn with a fixed seed, one answer to a question. Bielik has the most because it errs the most. The page on which they are labelled does not name the model, and the judge is not told it.
+- 15 (9, 3, 3) are for the rubric and for choosing the judge. The other 30 are the exam: the judge reads them once, after
+  the rubric, the model and its settings are committed.
+- The judge is of another family than Claude and Bielik, which wrote the answers.
+
+| Mark, on the 30 | Pass |
+|---|---|
+| Cohen's kappa with the labels | at least 0.61 ([Chrome](https://developer.chrome.com/docs/ai/evals/expert-judge)) |
+| Bad answers that the judge calls good | at most 1 |
+
+**The choice of the judge,** written on 2026-12-30 before any candidate read an answer. Candidates run on the laptop in
+Ollama, have the Apache 2.0 licence ([Qwen](https://huggingface.co/Qwen/Qwen3.5-9B),
+[Gemma](https://huggingface.co/google/gemma-4-12B-it)) and are of another family: Qwen 3.5 9B (6.6 GB) and Gemma 4 12B (8.0 GB), each
+without thinking and with it. Every candidate gets the same rubric and three sets (`make judge`):
+
+| Set | What it shows | Fit |
+|---|---|---|
+| The 15 labelled answers | agrees with the owner | kappa at least 0.61, at most 1 bad called good |
+| The same 15 with a polite sentence before and after | length and tone do not count | at most 1 mark changes |
+| 20 reference answers with one number changed, drawn with a fixed seed, none from the 45 | reads the numbers | at most 1 called good |
+
+- Of the fit ones the judge is the one with the fewest bad answers called good on the three sets, then with the higher
+  kappa, then the faster one.
+- An answer without a mark counts as bad. This was added after the two candidates without thinking had run, which gave a
+  mark every time, and before the first mark of the other two.
+- When none is fit, the rubric may change, at most three times; every round is reported. After that the owner decides
+  about a paid model of another family.
+
+Result: one candidate is fit, Gemma 4 12B with thinking, so the rubric stays as it was in the first round
+([`measurements.md`](measurements.md)).
+
+**The words about what is left out,** written on 2026-12-30 before they were run, with the owner's yes. The rubric named only a
+*condition* that an answer leaves out and added that completeness does not count; the definition above says *something* that
+changes what the customer gets or has to do. The rubric now says the same as the definition. Gemma 4 12B with thinking
+reads the three sets again. The new words stay when it is still fit by the table above; otherwise the old ones come
+back and the exam is read with them. One try, no third wording.
+
+Result: not fit, so the old words are back. Kappa rose from 0.73 to 1.00, but politeness changed 2 marks, one more than
+allowed ([`measurements.md`](measurements.md)).
+
+Written before it was run: the judge reads the 15 answers once more, and the marks that differ are counted. It changes
+nothing in the choice. When more than 1 differs, one reading is not enough to trust, and the owner decides before the
+exam whether every answer is read three times. Result (`experiments/judge_again.py`): 0 of 15 differ.
+
+**Bielik prepared better,** written on 2026-12-30 before any run, at the owner's request. Decision 0023 took Bielik 7B out as
+the backup by its score alone. Read one by one, the 7 of its 9 tuning answers that are bad fall into two groups: in 5 the
+words are in a sentence that it read and did not name, and in 2 it misread the text. So the first try is two calls: one
+names the sentences, and the next one sees only those and writes. [Command R](https://huggingface.co/CohereForAI/c4ai-command-r-35b)
+works in such steps: first the relevant documents, then what it will cite, then the answer.
+
+- It is tuned on 32 golden questions that are neither in the exam nor in the gate, and every try is reported.
+- A question passes when code finds the right quote, or no answer where the passages hold none, no number from nowhere, and
+  the judge calls the words good. The judge counts here only when it has passed its exam.
+- A more complicated way replaces a simpler one only when it passes at least 3 questions more.
+- Then the best way answers the 20 questions of the gate, once. Bielik is the backup again when at least 19 pass the code, the
+  limit of the main model, and the judge calls at most 1 of its answers bad.
+- When 7B does not pass, 11B gets the same preparation and one reading of the 20. When neither passes, a consultant stays
+  the answer to an outage, and the results are reported with the reasons.
+- The seconds until the first words are reported and decide nothing: they belong to the laptop, and M9 measures a GPU.
+
+Result: two calls passed the code on 24 of the 32 instead of 18, and Sonnet passes 31. The owner stopped here on 2026-12-30: Bielik does
+not answer customers, and Sonnet does. So the judge did not read these answers, the 20 questions of the gate were not
+asked, and 11B was not tried ([decision 0023](decisions/0023-no-weak-backup.md)).
+
+**The cut of the terms,** written on 2026-12-30 before the code, agreed with the owner. 43 of the 185 quotes of Sonnet start
+or end inside a sentence or a list item, and 40 of them join a part of one item to another: a passage forgets where its items
+start, and a sentence over 40 words is cut at its commas. A passage will keep where its paragraphs, list items and table
+rows start, and nothing is cut at a comma. Anthropic's
+[citations](https://platform.claude.com/docs/en/build-with-claude/citations) advise the same for lists: blocks of one's own.
+The new cut stays when, with Sonnet and the golden set asked again:
+
+- 0 quotes start or end inside a sentence or an item;
+- at least 131 of 137 replies are good (133 before; the same questions asked three times changed at most 2 marks), and the
+  15 questions that the terms do not answer still get no answer;
+- of 10 runs of the gate at most 1 is refused, and each of its three broken versions is refused once more;
+- `make compare-agent` passes with its limits as they are.
+
+Result: the new cut stays. 0 of 191 quotes are cut, 134 of 137 replies are good and none of the 15 questions got an answer, 1 of 10
+runs of the gate was refused and so was each broken version, and 78 of 80 conversations of the agent went as they should
+([`measurements.md`](measurements.md)).
+
+**Lines that go on,** written on 2026-12-30 before the code. The audit of M6 found that the PDF reader starts a new block where a
+sentence crosses a column or a page, and the new cut takes each block for an item. Two of the 191 quotes are cut there (q015 and
+q030: "not later than" without "on the next working day"), and the count said 0, because it knew the borders by the same rule.
+A block goes on from the one before when that one ends without a mark and without "lub", "albo", "oraz" or "i", the next
+starts with a small letter, and neither is a heading or a row of a table. The short forms get "ul.", "rozdz.", "ppkt.",
+"Urz." and "T.U.", and "S.A." and "r." end no sentence before a dash or a bracket. The count looks at the text on both sides of a quote.
+The fix stays when the four points above still hold. Only the prompts that change are asked again: the other replies are the same
+question to the same model. In the gate each changed question is asked 10 times.
+
+Result: the fix stays. 0 of 191 quotes are cut, 134 of 137 replies are good and the 15 questions still get no answer. The 8 changed
+questions of the gate got 80 good replies of 80, and the three broken versions were refused. 79 of 80 conversations
+of the agent went as they should. All of it cost about 3.70 USD.
+
+**The second exam of the judge,** written on 2026-12-30 before its answers exist, agreed with the owner. It runs in M9, on the rented
+GPU, and M6 closes without it (the owner, 2026-12-30). The first one had no bad answer of Sonnet. Others plant errors in good answers and count what the judge catches; agreement with people does not show it
+([AUDIT, NeurIPS 2026](https://neurips.cc/virtual/2026/161258), which also finds that 4 of 5 planted errors are no use as a test).
+
+- 60 answers that Sonnet gives after the new cut, each to another question, none of them in the first exam or its tuning set. In 40 of them one
+  error is planted, 10 of each kind: another number, a condition left out, a fact added that the quote does not have, a meaning turned
+  round. 20 stay as they are.
+- Claude Code plants the errors. Two agents that do not know which answers were changed mark all 60 against the quote, and a
+  third reads where they differ from the plan. Where the mark is not clear, another error is planted in the same answer before the judge runs.
+- 67 answers of Sonnet are left outside the first 45, so the draw (a fixed seed) takes the 60 from them, and an answer that was bad
+  before its change falls out. When fewer than 60 are clear, the exam has as many as there are, with the same shares below.
+- It runs in Ollama with the same tag as on the laptop, and first gives the 15 marks once more. At most 1 of the 15 may differ;
+  otherwise the exam runs on the laptop, where 60 marks take about half an hour. The card is for the answers of Sonnet after it.
+- To write first: the file with the 60 answers next to the first exam, a second `make judge` command for it, and a copy of the marks of
+  the laptop, which are not in git.
+- The judge, its rubric and its settings stay as they are, and it reads the 60 once. No mark counts as bad, and is
+  reported apart.
+- It passes when it calls at most 2 of the 40 good (5%), and at most 2 of the 20 bad (10%). A judge that fails does not read the
+  answers of Sonnet, and that is the result.
+
+**The words of the answers,** written on 2026-12-30 before the run. The judge reads every answer that
+Sonnet gave to the golden set, next to its quotes (`experiments/words_of_answers.py`). Not run yet: the exam had no bad
+answer of Sonnet in it ([`measurements.md`](measurements.md)), so the judge is first tried on some.
+
+- Reported: how many the judge calls bad, apart for those whose quote code calls right, and how many got no mark. There is no
+  pass mark: this is the first count, and it changes nothing by itself.
+- Every answer called bad is read against the terms, and both counts are reported: called bad, and bad after reading.
+- The judge let 1 of 16 bad answers through in its exam, so the count is a lower limit, and the text says so.
+
+**The hand-off** (`make hand-offs`), written on 2026-12-30 before any run. M5 counts whether a consultant came in the right
+turn. This counts whether the consultant has to ask the customer again. Google scores the summaries of its
+[Agent Assist](https://docs.cloud.google.com/agent-assist/docs/summarization-autoeval-metrics) in the same two ways: is each
+fact of the conversation covered, and is each point of the summary true.
+
+- 10 new conversations ([`eval/hand-offs.jsonl`](../eval/README.md)), 4 times each. In each the customer gives 4 to 6 facts and
+  is then connected. The facts are written down before the run, each with the words by which code finds it in what the
+  consultant gets: the fields from code and the two texts of the model.
+- The owner reads the conversations and the facts and agrees before the first run.
+- The agent is not changed for them: its prompt is from 2026-12-29, before they were written.
+
+| Mark | Pass |
+|---|---|
+| Hand-offs that hold every fact | at least 38 of 40, as for the good runs of M5 |
+| Hand-offs with a number that nobody in the conversation said | 0 |
+
+- A conversation that ends without a hand-off holds no fact, so it is not good.
+- Said by somebody: in a message of the customer or of the agent, in today's date, or in the policy that the agent read. A
+  month that was named may be written as a number, with its year. Numbers in the two texts are compared, whatever they are written like (9 and 9:00).
+- Every fact that code did not find is read. When it is there in other words, the words are added, and both counts are
+  reported.
+- When it does not pass, the result is reported as it is. A change of the prompt is tried on other conversations first.
+
+The second run did not pass, 35 of 40, and the 5 facts were read. Four times the agent handed over after the second message, by
+its rule about two turns without an answer, so the customer never said the fact of the third one. Once the fact was there in
+other words ("nie jedzie"). Written on 2026-12-30, before a third run:
+
+- A fact counts only when the customer had sent the message with it. The table names the facts that were not said.
+- The first two runs are marked again as they are; the marks before and after are both reported.
+- The third run decides, with the same pass marks. The agent is not changed, and there is no fourth.
+
+The audit of M6 found on 2026-12-30 that the marks can pass a bad agent: one that hands over after the first message holds
+every fact said by then, "12 months" passed for "2 months", and the 29 and 12 of today's date were known as any number. Three
+corrections, written after the third run and counted on its kept hand-offs, so they are guards for later changes and no proof:
+
+- a third mark: at most 4 of 40 hand-offs come before the customer has said everything;
+- a number in the pattern of a fact starts at the start of a number;
+- today's date is known as a date only.
+
+**The gate in CI** (`make gate`), written on 2026-12-30 before its first run. DoorDash blocks a changed prompt in the
+same way, with a suite of tests that every change of a prompt starts
+([a summary](https://www.zenml.io/llmops-database/rag-based-dasher-support-automation-with-llm-guardrails-and-quality-monitoring);
+the original did not open).
+
+- 20 questions of the golden set, drawn with a fixed seed: 14 whose passages hold the answer, 2 where the search missed
+  it, 4 that the terms do not answer. The passages are fixed by their hash, so the gate checks the prompt, the model and
+  the check of the reply. The search has `make compare-search`. The judge is not in it: it needs a laptop with Ollama.
+- A reply is good when `make compare-answers` calls it good, and every number in it is in its quotes or in the question.
+- A reply that is too slow is asked for once more; a second slow one is not good (added after the runs below, on
+  2026-12-30: until then one slow reply ended the gate without a result).
+- The limit is the lowest count of good replies in 10 runs of the prompt as it is.
+- The gate must refuse each of three broken versions in 3 runs of 3: the prompt without its rule 3 (say nothing when the
+  passages do not answer), the prompt cut to one sentence, and the sentences numbered one too high. A version that gets
+  through is reported here.
+- Haiku instead of Sonnet runs 3 times too, only to be reported: on the whole golden set it has 126 good replies and
+  Sonnet 133, and 20 questions may be too few to see that.
+
+Result: each of the three broken versions was refused in 3 runs of 3 ([`measurements.md`](measurements.md)). The limit is
+19. The rule about numbers stays as it was written before the runs.
+
+The limit comes from the same 10 runs, so they cannot say how often the gate refuses a prompt that is fine. Written before
+they were run: 10 new runs of the unchanged prompt count that, and when more than 1 is refused, the limit goes down to 18.
+Result: 18 and nine times 19, so 1 of 10 is refused and 19 stays. In that run the reply to q135 was right, but it rested
+on another quote. A red gate prints the replies that were not good: read them before the prompt is blamed.
 
 ### M7 Guardrails
 
@@ -200,7 +398,10 @@ printed for reading, not scored.
 
 - Speech: Whisper on audio downsampled to 8 kHz; word error rate, digits separately; numbers with a
   checksum (PESEL, policy) are validated and confirmed back.
-- Intent routing: a small classifier against an LLM on accuracy, latency and cost.
+- Intent routing: a small classifier against an LLM on accuracy, latency and cost. The small ones are `Remek/basal-3.0-mini`,
+  made for such decisions, and Bielik 7B, which was too weak to answer customers (decision 0023): picking one label
+  from a closed list is an easier task, not measured yet. Intercom [moved the same kind of decision](https://fin.ai/research/?p=325),
+  when to hand a talk over to a person, from an LLM to a small model.
 - Events: a Kafka-compatible broker; commit after processing; a killed consumer redelivers and the
   effect does not repeat (deduplication with `SET NX` and a TTL).
 
@@ -212,6 +413,40 @@ printed for reading, not scored.
 - TEI serves bge-m3 and the reranker: batch size against latency.
 - The reranker with 20 and with 50 chunks: p95, and whether the first 5 are the same as on the laptop
   (decision 0017).
+- The judge of M6: the same 15 marks as on the laptop first (`experiments/judge_again.py`), then its second exam, and only when it
+  passes, the answers of Sonnet (`experiments/words_of_answers.py`). The rules are in M6 above, and decision 0022 waits for them.
+
+### M11 Monitoring
+
+Built after M7, whose masking it needs, and before the demo (M10). What others do, read on 2026-12-30:
+
+- [Intercom](https://honeycomb.io/resources/case-studies/how-honeycomb-helped-intercom-observe-and-operate-fin-ai), an AI
+  agent for customer service: the time until the customer sees the first words, and the cost of an interaction on the
+  same traces. The alert watches the share of interactions faster than a baseline, because a plain threshold was noisy.
+- [Google SRE](https://sre.google/sre-book/monitoring-distributed-systems/): latency, traffic, errors, saturation; failed
+  requests have a latency of their own. With [little traffic](https://sre.google/workbook/alerting-on-slos/) one failure
+  is enough for an alert on a share.
+- [OpenTelemetry](https://opentelemetry.io/blog/2026/genai-observability/): words of customers are not recorded unless
+  somebody turns that on.
+
+Measured on 2026-12-30: FastAPI 0.168.5 records a trace and `http.server.request.duration` by itself, and the spans of
+Langfuse hang under its request. For a streamed answer that duration ends with the last word, so the time to the first
+words needs a metric of its own.
+
+- One trace from the request to the last word: search, models, tools. Log lines are JSON with the id of the trace; a test
+  finds the log line and the trace of the same failed answer.
+- Metrics: seconds to the first words, USD per conversation, and the shares of conversations that were answered, had no
+  answer, went to a consultant or failed.
+- No words of a customer leave the service unmasked: a test with a PESEL and a plate number reads what is exported.
+- The judge of M6 reads a sample of the traces, and its marks are saved next to them.
+- Two objectives with thresholds taken from a measurement, one for the time to the first words and one for failures, each
+  with an alert. A script asks questions regularly, so that one failure is not half of the traffic.
+- A drill, in a table: Qdrant stopped, the main model cut off, the main model slow. For each: whether the alert came, after
+  how many minutes, and where the cause is visible.
+- p95 of an answer with the telemetry and without it.
+- A decision record: Langfuse alone, or a second place for metrics and logs next to it. Candidates:
+  [`grafana/otel-lgtm`](https://github.com/grafana/docker-otel-lgtm) (made for development and tests) and
+  [SigNoz](https://github.com/SigNoz/signoz), compared by the memory they take on the laptop.
 
 ### M10 Demo
 

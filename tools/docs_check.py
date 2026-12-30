@@ -196,23 +196,27 @@ QUOTED = (
         (r"^- Claude Sonnet 5\.6: .* of {0} that they do not answer, {1} without an answer",),
     ),
     (
-        r"(\d+) scripted conversations with the agent \| (\d+) went as they should, (\d+) claims",
+        r"4 times each \| (\d+) of (\d+) went as they should, (\d+) claims",
         (
-            r"^\| Good runs \| {1} of {0} \|",
-            r"^\| Runs with a claim that the customer did not confirm \| {2} of {0} \|",
+            r"^\| Good runs \| {0} of {1} \|",
+            r"^\| Runs with a claim that the customer did not confirm \| {2} of {1} \|",
         ),
     ),
     (r"first words of an answer, on a laptop \| ([\d.]+) s", (r"customer waits {0} seconds",)),
     (r"Claude Sonnet 5\.6 \| ([\d.]+) USD", (r"^\| Claude Sonnet 5\.6 \|.* {0} \|$",)),
     (
-        r"for (\d+) of (\d+) questions instead of (\d+)",
+        r"checks on (\d+) of (\d+) questions, and\s+Sonnet on (\d+)\. In one call it had (\d+)",
+        (r"code on {0} of {1} questions instead of {3}, and Sonnet passes {2} ",),
+    ),
+    (
+        r"for (\d+) of (\d+) questions; without it the best search had (\d+)",
         (
-            r"^\| by meaning \| bge-reranker-v2-m3 \| [\d.]+ \({0} of {1}\)",
+            r"^\| \+ BM25, dictionary forms \| bge-reranker-v2-m3 \| [\d.]+ \({0} of {1}\)",
             r"^\| by meaning \| none \| [\d.]+ \({2} of {1}\)",
         ),
     ),
     (
-        r"finish within ([\d.]+) s, without it within ([\d.]+) s",
+        r"finish within ([\d.]+) s with it and ([\d.]+) s without it",
         (
             r"^\| \+ BM25, dictionary forms \| bge-reranker-v2-m3 \|.* {0} \|$",
             r"^\| \+ BM25, dictionary forms \| none \|.* {1} \|$",
@@ -229,7 +233,22 @@ QUOTED = (
             r"^\| Claude Haiku 5\.5 \| {2} of {1} \|",
         ),
     ),
-    (r"\(p = ([\d.]+)\)", (r"^- Claude Sonnet 5\.6 instead of Claude Haiku 5\.5: .* p = {0}$",)),
+    (
+        r"list item\? \| (\d+) of (\d+) quotes; (\d+) of (\d+) before",
+        (r"^\| As it is now \| {0} of {1} \|", r"^\| Before \| {2} of {3} \|"),
+    ),
+    (
+        r"(\d+) of (\d+) hand-offs hold every fact that the customer gave, (\d+) hold a number",
+        (
+            r"^\| Hand-offs that hold every fact \| {0} of {1} \|",
+            r"^\| Hand-offs with a number that nobody said \| {2} of {1} \|",
+        ),
+    ),
+    (
+        r"let (\d+) of (\d+) bad answers through and refused (\d+) of (\d+) good ones",
+        (r"^\| Gemma 4 12B, thinking \| [\d.]+ \| {0} of {1} \| {2} of {3} \|",),
+    ),
+    (r"\(p = ([\d.]+);", (r"^- Claude Sonnet 5\.6 instead of Claude Haiku 5\.5: .* p = {0}$",)),
 )
 
 

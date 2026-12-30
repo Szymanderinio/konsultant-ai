@@ -16,7 +16,7 @@ from konsultant_ai.retrieval.index import build, by_meaning, by_words, search
 
 pytestmark = pytest.mark.integration
 
-TOWING = Chunk("pzu-auto", "Holujemy do 150 km.", "SUPER", ((0, 7), (9, 8)), 9)
+TOWING = Chunk("pzu-auto", "Holujemy do 150 km.", "SUPER", ((0, 7), (9, 8)), 9, (12,))
 THEFT = Chunk("pzu-auto", "Kradzież zgłoś policji.")
 CAR = Chunk("pzu-auto", "Auto zastępcze na 5 dni.")
 UNIQA = Chunk("uniqa-assistance", "Holujemy do 500 km.", "WARIANT VIP EXTRA")

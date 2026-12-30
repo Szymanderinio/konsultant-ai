@@ -110,3 +110,33 @@ result on the 20; when it has to be, the README says so next to the marks.
 
 What they do not show: the customer follows a script, so a question of the agent that the script does not expect is
 answered with a line that does not fit. Real customers write in more ways than 20.
+
+[`hand-offs.jsonl`](hand-offs.jsonl): 10 more, for one question: does the consultant have to ask the customer again? Written
+by Claude Code on 2026-12-30, 9 in Polish and 1 in English. Each lists the facts that the customer gave, and for each a
+regular expression that finds it in the hand-off, and the message in which it is said when that is not the first. The rule and the pass marks are in [`docs/spec.md`](../docs/spec.md), M6. The
+author knew the prompt of the agent, which was finished the day before and is not changed for them.
+
+## 45 answers for the judge (2026-12-29)
+
+[`answers-to-label.jsonl`](answers-to-label.jsonl): answers of the service's three models to the golden set, drawn by
+`uv run python -m konsultant_ai.evaluation.labels` with a fixed seed, one to a question: 27 of Bielik 7B, 9 of Haiku, 9 of
+Sonnet. Each is marked as good or bad against its own quotes, without the name of the model, in
+[`labels.jsonl`](labels.jsonl); the rule for "bad" and
+the pass marks of the judge are in [`docs/spec.md`](../docs/spec.md), M6, committed before the draw. The first 15
+(`tuning`) are for the rubric and the choice of the judge: Claude marked 14 of them and the owner approved the marks
+after reading the reasons; the owner decided the one in doubt. The other 30 (`exam`) are the exam: the
+judge reads them once (`make judge EXAM=1`): it stops while a label is missing, keeps its marks in `judge-exam.jsonl`
+and refuses to read them again with another rubric or model.
+Ten Claude agents marked the 30 on their own, each in another order. The owner read 8 of the answers with their marks and
+reasons in sight and called all 8 bad; for the other 22 the owner took the mark that most of the agents gave. The labels are
+not independent of Claude, and `by` says who decided each one. All ten agreed on 29 of the 30; 7 of 10 called a27 bad. The reasons under `why` of
+the 16 bad ones are the agents', written down in English after the exam; no mark was changed.
+
+## 20 questions for the gate (2026-12-30)
+
+[`gate.jsonl`](gate.jsonl): ids of 20 items of the golden set with the hashes of the five passages that the search found
+for each, drawn with a fixed seed (`make gate DRAW=1`): 14 whose passages hold the answer, 2 where the search missed it
+(q005, q016), 4 that the terms do not answer. `make gate` asks the model about them and fails below the limit of
+[`docs/spec.md`](../docs/spec.md), M6. A changed chunker changes the hashes, and the gate then asks for a new draw. That needs `make index`
+first, and the limit is measured again (`experiments/gate_breaks.py`): 19 belongs to these 20. All 20
+are in Polish: the draw took none of the 15 English questions, and it was not repeated until it did.

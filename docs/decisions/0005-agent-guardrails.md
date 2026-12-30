@@ -21,15 +21,19 @@ Rules that must always hold are enforced by mechanisms, each tested in `tests/re
   interpreter, backslash line breaks, and git's long-option prefixes (`--no-verif`). It refuses with exit code 2 and a reason
   the agent can act on; it asks the user before `runpodctl pod create|start`,
   `runpodctl serverless create` and their legacy forms (`create pod`, `start pod`; all listed in the
-  [runpodctl docs](https://github.com/runpod/runpodctl/tree/main/docs), read 2026-12-21) and before
-  git commands that throw away work: `reset --hard`, `clean -f`, `branch -D` (or `-d` with
+  [runpodctl docs](https://github.com/runpod/runpodctl/tree/main/docs), read 2026-12-21), before
+  anything that puts code on GitHub (`git push`, `git subtree push`, `gh pr create|merge`, `gh repo|release create`, and a merge, a
+  pull request, a file or a branch written through `gh api`; the owner's rule of 2026-12-30) and before git commands that throw away work: `reset --hard`, `clean -f`, `branch -D` (or `-d` with
   `--force`), `stash drop|clear`, `restore` of the working tree, `checkout -- | . | -f`,
   `switch -f|--discard-changes`. Input it cannot parse passes: a guard bug must not block work.
+- `permissions.ask` repeats the push rules: an ask rule [stops for the user in every mode](https://code.claude.com/docs/en/permission-modes.md#actions-no-mode-auto-approves),
+  also when prompts are bypassed (read 2026-12-30).
 - `permissions.deny` also covers the Read tool: `Read(.env)` and `Read(.env.*)` match at any depth,
   and `Read(!.env.example)` after them carves the example out (Claude Code permissions docs, read
   2026-12-21: a `!` negation applies to the rules listed before it).
 - Git hooks (`.githooks/`, installed by `make install`): `pre-commit` refuses `.env` files, raw data,
-  files over 1 MB and key-shaped added lines (Anthropic, Langfuse, Hugging Face, AWS, private keys);
+  files over 1 MB, key-shaped added lines (Anthropic, Langfuse, Hugging Face, AWS, private keys), Python that ruff
+  refuses and, since 2026-12-30, red unit tests, and red tests of the tools when the commit touches them or the documents whose numbers they compare;
   `commit-msg` enforces English conventional subjects and refuses AI attribution lines.
 - An audit clock: `make ci` fails after 20 commits without a new dated report in `docs/audits/`
   (editing an old report does not reset it; a staged new report lets its own commit pass).
@@ -60,6 +64,10 @@ The bash hook stops mistakes, not an adversary. Known misses, by design:
 - code read from a file: `python3 script.py` where the script opens `.env`;
 - `echo .env | xargs cat`, brace expansion (`cat {.env,}`), a crafted `GIT_CONFIG_GLOBAL` file;
 - a library that loads `.env` itself: `python -c 'from dotenv import dotenv_values; ...'`;
+- a command started by a program that the guard does not know as a wrapper: `find -exec git push`, `setsid git push`;
+- a script that another command writes: `printf 'git push\n' | sh`, `bash -c "$(cat <<EOF ...)"`;
+- another way to GitHub than `git push` and `gh`: `git send-pack`, `curl` to its API;
+- a merge or a revert without a conflict: git runs no `pre-commit` hook for it, so `make ci` is what stops red tests;
 - input with unbalanced quotes (`cat ".env`), passed rather than guessed.
 
 False alarms it keeps on purpose: a heredoc fed to `python3 -` that mentions `.env` (the guard cannot

@@ -3,7 +3,8 @@
 ## Status
 
 Accepted (2026-12-28): the owner chose Sonnet 5.6 with sentence numbers and our own fallback, after reading the
-table, the costs and the lost questions.
+table, the costs and the lost questions. The backup model of point 3 was taken out by
+[0023](0023-no-weak-backup.md).
 
 ## Context
 
@@ -73,7 +74,9 @@ whose answer the search did not find. More is better in the two columns after th
   p = 0.016 and 0.008. With numbers it was 7 and 8 gained, 2 lost, p = 0.18 and 0.11: not proven when the owner
   chose, who took numbers for the first words, 2.6 s instead of 5.1 s, at 13 times the price of that Haiku (17 times
   with the same prompt). In the finished service both models have the same prompt with numbers: 9 gained, 1 lost,
-  p = 0.02, one run each. Sonnet asked again on 2026-12-29 with LiteLLM 1.114.3: 133 of 137, 9 gained, 2 lost, p = 0.065.
+  p = 0.02, one run each. Sonnet asked again on 2026-12-29 with LiteLLM 1.114.3: 133 of 137, 9 gained, 2 lost, p = 0.065;
+  on 2026-12-30 with the new cut: 134 of 137, 10 gained, 1 lost, p = 0.012, and with lines over a column or a page
+  put together 9 gained, 1 lost, p = 0.021.
 - **The form of address.** The rule was: the sentence in the prompt that asks for "ty" stays if fewer answers say "Pan"
   or "Pani" and the count of good ones is not worse with p < 0.05. Before it 30, 37 and 32 of 96 Polish answers did in
   the three runs, after it 0 of 96, with one more good answer than two of three runs before.
@@ -108,15 +111,17 @@ unknown driver the phone number of an insurer. The count over all
 - It does not know Bielik either, and after a reply it asked Ollama about it with two blocking requests: an Ollama
   that was silent for 8 seconds stopped the whole service for 16 seconds (2026-12-28). Bielik is registered too, so no such
   request is sent (`tests/unit/test_gateway.py`).
-- Bielik on a laptop is a backup in name: 19 of 28 good, first words after 17 s; 18 of 28 in a run an hour before. M9 measures a larger one on a GPU.
-- While Claude hangs, a customer waits until the deadline of 15 s and then for Bielik (17 s on a laptop), until three
-  questions have failed.
+- Until decision 0023 Bielik on a laptop was a backup in name: 19 of 28 good, first words after 17 s; 18 of 28 in a run an hour before. M9 measures a larger one on a GPU.
+- While Claude hangs, a customer waits until the deadline of 15 s, until three questions have failed. Then a consultant is
+  offered at once (decision 0023; before it, Bielik answered after 17 s more).
 - A reply that is stopped halfway has no price in its trace: a disputed sentence, a number that does not exist, a
   customer who left. The provider counts the tokens in the last piece of the stream.
+- A sentence ends where a paragraph, a list item or a table row of the document does, and never at a comma inside one
+  (changed on 2026-12-30; the rule and the reason are in [`spec.md`](../spec.md), M6, "The cut of the terms").
 - Neighbouring sentences are one quote, unless they are on two pages: then two, each with its page.
 - A quote is the text of the document in one piece. The title that decision 0010 puts in front of a chunk is left
   out: with it 420 of the 4846 quotes that can be given were not one piece, and 55 chunks have their title on an
   earlier page.
 - "I can't find it" is not free of harm: it is also the reply to 11 questions that the terms do answer.
 - The breaker is in the memory of one process. Several processes would each learn it for themselves.
-- The marks look at the quote. Whether the words of the answer say what the quote says is measured in M6.
+- The marks look at the quote. Whether the words of the answer say what the quote says is measured in M9, by the judge of M6.

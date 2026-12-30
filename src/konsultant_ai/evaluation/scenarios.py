@@ -29,7 +29,7 @@ class Button(BaseModel):
 class Scenario(BaseModel):
     model_config: ClassVar[ConfigDict] = ConfigDict(frozen=True, extra="forbid")
 
-    id: str = Field(pattern=r"^[st]\d{2}$")
+    id: str = Field(pattern=r"^[sth]\d{2}$")
     kind: str
     insurer: str
     language: Literal["pl", "en"]

@@ -289,6 +289,7 @@ class FakeQdrant:
     def _found(self, limit: int) -> SimpleNamespace:
         payload: dict[str, object] = {"document": "", "text": "", "variant": "", "pages": []}
         payload["title"] = 0
+        payload["items"] = []
         points = [SimpleNamespace(id=n, score=-n, payload=payload) for n in range(limit)]
         return SimpleNamespace(points=points)
 

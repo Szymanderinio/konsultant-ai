@@ -201,6 +201,22 @@ def test_python_that_ruff_refuses_is_not_committed(
     assert said is None or (said in result.stderr and "żółw.py" in result.stderr)
 
 
+def test_a_file_with_its_own_python_version_is_checked_against_that_version(repo: Path) -> None:
+    # Python 3.14 drops these parentheses, and the hooks have to run on 3.9.
+    (repo / ".venv/bin").mkdir(parents=True)
+    (repo / ".venv/bin/ruff").symlink_to(ROOT / ".venv/bin/ruff")
+    (repo / "pyproject.toml").write_text(
+        '[tool.ruff]\ntarget-version = "py314"\nper-file-target-version = { "old/**" = "py39" }\n'
+    )
+    (repo / "old").mkdir()
+    (repo / "old/a.py").write_text("try:\n    pass\nexcept (KeyError, ValueError):\n    pass\n")
+    git(repo, "add", "old/a.py")
+
+    ok = git(repo, "commit", "-m", "feat: old")
+
+    assert ok.returncode == 0, ok.stderr
+
+
 def test_a_picture_and_a_link_to_a_file_that_is_no_python_are_committed(repo: Path) -> None:
     (repo / ".venv/bin").mkdir(parents=True)
     (repo / ".venv/bin/ruff").symlink_to(ROOT / ".venv/bin/ruff")
@@ -211,6 +227,133 @@ def test_a_picture_and_a_link_to_a_file_that_is_no_python_are_committed(repo: Pa
     ok = git(repo, "commit", "-m", "docs: add a picture")
 
     assert ok.returncode == 0, ok.stderr
+
+
+@pytest.mark.parametrize(
+    ("staged", "check", "committed"),
+    [
+        ("eval/labels.jsonl", "assert False", False),
+        ("src/a.py", "assert False", False),
+        ("data/sources.toml", "assert False", False),
+        ("tests/integration/test_b.py", "assert False", False),
+        ("experiments/a.py", "assert False", False),
+        ("tools/a.sh", "assert False", False),
+        ("pyproject.toml", "assert False", False),
+        ("docs/measurements.md", "assert False", False),
+        ("docs/a.md", "assert False", True),
+        ("eval/labels.jsonl", "assert not [n for n in os.environ if n.startswith('GIT_I')]", True),
+    ],
+)
+def test_a_commit_that_the_unit_tests_read_needs_them_green(
+    repo: Path, staged: str, check: str, committed: bool
+) -> None:
+    (repo / ".venv/bin").mkdir(parents=True)
+    (repo / ".venv/bin/pytest").symlink_to(ROOT / ".venv/bin/pytest")
+    (repo / "tests/unit").mkdir(parents=True)
+    (repo / "tests/unit/test_a.py").write_text(f"import os\n\n\ndef test_a():\n    {check}\n")
+    (repo / staged).parent.mkdir(parents=True, exist_ok=True)
+    (repo / staged).write_text("")
+    git(repo, "add", staged)
+
+    result = git(repo, "commit", "-m", "feat: x")
+
+    assert (result.returncode == 0) == committed, result.stderr
+    assert committed or "the tests are red" in result.stderr
+
+
+def with_tests(repo: Path, folder: str, check: str) -> None:
+    (repo / ".venv/bin").mkdir(parents=True)
+    (repo / ".venv/bin/pytest").symlink_to(ROOT / ".venv/bin/pytest")
+    for name, body in {"tests/unit": "pass", folder: check}.items():
+        (repo / name).mkdir(parents=True, exist_ok=True)
+        test = f"test_{Path(name).name}"
+        (repo / name / f"{test}.py").write_text(f"def {test}():\n    {body}\n")
+
+
+def test_code_beside_a_document_needs_green_unit_tests(repo: Path) -> None:
+    with_tests(repo, "tests/unit", "assert False")
+    (repo / "a.md").write_text("")
+    (repo / "src").mkdir()
+    (repo / "src/a.py").write_text("")
+    git(repo, "add", "a.md", "src/a.py")
+    assert git(repo, "commit", "-m", "feat: x").returncode != 0
+
+
+@pytest.mark.parametrize(
+    ("staged", "committed"),
+    [
+        ("tools/a.sh", False),
+        (".claude/settings.json", False),
+        (".githooks/a", False),
+        ("tests/repo_tools/data.txt", False),
+        ("pyproject.toml", False),
+        ("src/a.py", True),
+    ],
+)
+def test_a_change_of_the_tools_needs_their_own_tests_green(
+    repo: Path, staged: str, committed: bool
+) -> None:
+    with_tests(repo, "tests/repo_tools", "assert False")
+    (repo / staged).parent.mkdir(parents=True, exist_ok=True)
+    (repo / staged).write_text("")
+    git(repo, "add", staged)
+    result = git(repo, "commit", "-m", "feat: x")
+    assert (result.returncode == 0) == committed, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("staged", "committed"),
+    [("README.md", False), ("docs/testing.md", False), ("docs/a.md", True)],
+)
+def test_a_number_in_a_document_needs_the_test_that_reads_it(
+    repo: Path, staged: str, committed: bool
+) -> None:
+    with_tests(repo, "tests/repo_tools", "pass")
+    checks = repo / "tests/repo_tools/test_repo_checks.py"
+    checks.write_text("def test_numbers():\n    assert False\n")
+    (repo / staged).parent.mkdir(parents=True, exist_ok=True)
+    (repo / staged).write_text("")
+    git(repo, "add", staged)
+    result = git(repo, "commit", "-m", "docs: x")
+    assert (result.returncode == 0) == committed, result.stderr
+
+
+def test_a_file_that_becomes_a_link_needs_green_unit_tests(repo: Path) -> None:
+    (repo / "src").mkdir()
+    (repo / "src/a.py").write_text("")
+    git(repo, "add", "src/a.py")
+    assert git(repo, "commit", "-m", "feat: a").returncode == 0
+    with_tests(repo, "tests/unit", "assert False")
+    (repo / "src/a.py").unlink()
+    (repo / "src/a.py").symlink_to("b.py")
+    git(repo, "add", "src/a.py")
+    assert git(repo, "commit", "-m", "feat: x").returncode != 0
+
+
+def test_a_worktree_without_the_tools_says_that_nothing_was_tested(repo: Path) -> None:
+    (repo / "src").mkdir()
+    (repo / "src/a.py").write_text("")
+    git(repo, "add", "src/a.py")
+    result = git(repo, "commit", "-m", "feat: x")
+    assert result.returncode == 0
+    assert "the tests were not run" in result.stderr
+
+
+def test_a_commit_that_only_deletes_needs_green_unit_tests_too(repo: Path) -> None:
+    (repo / "src").mkdir()
+    (repo / "src/a.py").write_text("")
+    git(repo, "add", "src/a.py")
+    assert git(repo, "commit", "-m", "feat: a").returncode == 0
+    (repo / ".venv/bin").mkdir(parents=True)
+    (repo / ".venv/bin/pytest").symlink_to(ROOT / ".venv/bin/pytest")
+    (repo / "tests/unit").mkdir(parents=True)
+    (repo / "tests/unit/test_a.py").write_text("def test_a():\n    assert False\n")
+    git(repo, "rm", "-q", "src/a.py")
+
+    refused = git(repo, "commit", "-m", "feat: drop a")
+
+    assert refused.returncode != 0
+    assert "the tests are red" in refused.stderr
 
 
 def test_env_file_is_refused_end_to_end(repo: Path) -> None:

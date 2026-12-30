@@ -39,6 +39,7 @@ async def build(
                 "variant": chunk.variant,
                 "pages": chunk.pages,
                 "title": chunk.title,
+                "items": chunk.items,
                 WORDS: " ".join(chunk_words),
             },
         )
@@ -146,4 +147,5 @@ def chunk_of(payload: dict[str, object]) -> Chunk:
     document, text, variant = (cast(str, payload[key]) for key in (DOCUMENT, "text", "variant"))
     pages = cast(list[tuple[int, int]], payload["pages"])
     places = tuple((start, page) for start, page in pages)
-    return Chunk(document, text, variant, places, cast(int, payload["title"]))
+    items = tuple(cast(list[int], payload["items"]))
+    return Chunk(document, text, variant, places, cast(int, payload["title"]), items)

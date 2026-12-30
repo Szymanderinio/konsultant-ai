@@ -11,12 +11,17 @@ from itertools import pairwise
 
 from konsultant_ai.retrieval.chunking import Chunk
 
-LONGEST = 40  # words; a list in the terms can go on for 250 words with commas only
-SHORTEST = 4
-_SHORT_FORMS = r"(?<!\b[Aa]rt)(?<!\bust)(?<!\bpkt)(?<!\bpoz)(?<!\bDz)(?<!\bnp)"
+SHORTEST = 4  # words
+_SHORT_FORMS = "".join(
+    rf"(?<!\b{form})"
+    for form in ("[Aa]rt", "ust", "pkt", "ppkt", "poz", "rozdz", "Dz", "Urz", "np", "ul", r"T\.U")
+)
+# "UNIQA TU S.A. - nie później niż", "ustawa z 2003 r. (Dz. U. poz. 1152)"
+_GOES_ON = r"(?!(?:(?<=\bS\.A\.)|(?<=\br\.))\s+[(\u2013-])"
 _ITEM = r"(?:\d+[a-z]?[.)]|[a-z]\)|[\u2013-])\s"  # "1. ", "2a) ", "b) ", "- "
-_END = re.compile(rf"{_SHORT_FORMS}\.\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ„(§]|{_ITEM})|;\s+|[:,]\s+(?={_ITEM})")
-_COMMA = re.compile(r",\s+")
+_END = re.compile(
+    rf"{_SHORT_FORMS}\.{_GOES_ON}\s+(?=[A-ZĄĆĘŁŃÓŚŹŻ„(§]|{_ITEM})" + rf"|;\s+|[:,]\s+(?={_ITEM})"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,35 +37,25 @@ class Sentence:
 
 def numbered(passages: Sequence[Chunk]) -> dict[int, Sentence]:
     """The numbers go on from one passage to the next."""
-    places = [Sentence(passage, *span) for passage in passages for span in spans(passage.text)]
+    places = [
+        Sentence(passage, *span)
+        for passage in passages
+        for span in spans(passage.text, passage.items)
+    ]
     return dict(enumerate(places, start=1))
 
 
-def spans(text: str) -> list[tuple[int, int]]:
-    """Where each sentence starts and ends. Together they are the whole text."""
-    parts: list[tuple[int, int]] = []
-    for start, stop in _joined(text, _cuts(text, _END, 0, len(text)), 0):
-        if len(text[start:stop].split()) > LONGEST:
-            parts += _joined(text, _cuts(text, _COMMA, start, stop), LONGEST)
-        else:
-            parts.append((start, stop))
-    return parts
+def spans(text: str, items: Sequence[int] = ()) -> list[tuple[int, int]]:
+    """Where each sentence starts and ends. Together they are the whole text.
 
-
-def _cuts(text: str, end: re.Pattern[str], start: int, stop: int) -> list[tuple[int, int]]:
-    ends = [found.end() for found in end.finditer(text, start, stop)]
-    return [(a, b) for a, b in pairwise([start, *ends, stop]) if a < b]
-
-
-def _joined(text: str, parts: list[tuple[int, int]], room: int) -> list[tuple[int, int]]:
-    """Neighbours together while they fit in `room` words; a very short part never stays alone."""
+    A sentence ends where an item of the passage does, and never at a comma inside one: a customer
+    would read a part of a condition, or two conditions as one. A very short part goes with its
+    neighbour.
+    """
+    cuts = sorted({0, *items, *(end.end() for end in _END.finditer(text)), len(text)})
     joined: list[tuple[int, int]] = []
-    for part in parts:
-        if joined:
-            start, stop = joined[-1]
-            short = len(text[start:stop].split()) < SHORTEST
-            if short or len(text[start : part[1]].split()) <= room:
-                joined[-1] = (start, part[1])
-                continue
-        joined.append(part)
+    for start, stop in pairwise(cuts):
+        if joined and len(text[slice(*joined[-1])].split()) < SHORTEST:
+            start, _ = joined.pop()
+        joined.append((start, stop))
     return joined

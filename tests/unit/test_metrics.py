@@ -5,9 +5,20 @@ from typing import cast
 
 import pytest
 from scipy.stats import binomtest  # pyright: ignore[reportMissingTypeStubs, reportUnknownVariableType] - scipy ships no types
-from sklearn.metrics import label_ranking_average_precision_score, ndcg_score, recall_score  # pyright: ignore[reportMissingTypeStubs, reportUnknownVariableType] - scikit-learn ships no types
+from sklearn.metrics import (  # pyright: ignore[reportMissingTypeStubs] - scikit-learn ships no types
+    cohen_kappa_score,  # pyright: ignore[reportUnknownVariableType]
+    label_ranking_average_precision_score,  # pyright: ignore[reportUnknownVariableType]
+    ndcg_score,  # pyright: ignore[reportUnknownVariableType]
+    recall_score,  # pyright: ignore[reportUnknownVariableType]
+)
 
-from konsultant_ai.evaluation.metrics import ndcg_at_k, recall_at_k, reciprocal_rank, sign_test
+from konsultant_ai.evaluation.metrics import (
+    cohen_kappa,
+    ndcg_at_k,
+    recall_at_k,
+    reciprocal_rank,
+    sign_test,
+)
 
 FOUND = ["f12", "f31", "f07", "f02", "f19", "f60"]
 
@@ -122,3 +133,27 @@ def test_the_sign_test_agrees_with_scipy() -> None:
         for b in range(1, 16):
             expected = cast(float, binomtest(a, a + b, 0.5).pvalue)
             assert sign_test(a, b) == pytest.approx(expected)
+
+
+# Cohen's kappa: agreement beyond chance
+
+
+def test_kappa_by_hand() -> None:
+    # 8 of 10 the same. Chance: 0.6 * 0.6 + 0.4 * 0.4 = 0.52, so (0.8 - 0.52) / 0.48.
+    ours = [True] * 6 + [False] * 4
+    theirs = [True] * 5 + [False, True] + [False] * 3
+    assert cohen_kappa(ours, theirs) == pytest.approx(0.28 / 0.48)
+
+
+def test_a_judge_that_always_says_good_gets_nothing_for_its_27_of_30() -> None:
+    assert cohen_kappa([True] * 27 + [False] * 3, [True] * 30) == 0.0
+    assert cohen_kappa([True] * 30, [True] * 30) == 0.0
+
+
+def test_kappa_agrees_with_scikit_learn() -> None:
+    chance = random.Random(8)  # noqa: S311 - test data, not a secret
+    for _ in range(50):
+        ours = [chance.random() < 0.6 for _ in range(30)]
+        theirs = [one if chance.random() < 0.7 else not one for one in ours]
+        expected = cohen_kappa_score(ours, theirs)
+        assert cohen_kappa(ours, theirs) == pytest.approx(expected)

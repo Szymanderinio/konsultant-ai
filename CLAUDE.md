@@ -38,9 +38,9 @@ Where things are, one place each:
    a threshold, a layout) gets a record in `docs/decisions/` from `0000-template.md`, status
    `Proposed` until the user accepts it. Code may build on a `Proposed` record; a record that must be
    accepted first says so in its Status.
-   A new dependency, dev ones too, is researched before it is proposed or installed: GitHub stars, monthly PyPI
-   downloads, last release, license, wheels for our Python, what it pulls into CI, and two alternatives. The user
-   sees these numbers before saying yes. Not widely used: not added.
+   A new dependency (dev ones too) or model is researched before it is proposed, and the user sees the result before
+   a yes. Dependency: GitHub stars, monthly PyPI downloads, last release, license, wheels for our Python, what it pulls
+   into CI, two alternatives; not widely used: not added. Model: the list in the template, under Context.
 9. **Commits:** one finished step each, `make ci` green, explicit paths (`git add <path>`), English
    conventional subject, no AI attribution. One branch per milestone (`feat/m3-hybrid-reranking`), merged through a
    pull request: CI green, the owner's yes, squash, branch deleted. Git hooks check the message and
@@ -81,7 +81,7 @@ Imports go down only; import-linter checks the layers (`docs/architecture.md`).
 
 - `make install` (uv sync + git hooks) · `make up` / `make down` (Qdrant, Redis, Postgres)
 - `make ci`: lint (ruff, format, basedpyright, import-linter), docs check, audit clock, tests
-- `make corpus` · `make lemma-model` · `make index` (what the service searches) · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers) · `make compare-answers` (answering models; costs about 2 USD) · `make tables` (Postgres, for the agent) · `make compare-agent` (the 20 conversations; about 1.25 USD)
+- `make corpus` · `make lemma-model` · `make index` (what the service searches) · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers) · `make compare-answers` (answering models; costs about 2 USD, `BATCH=1` half) · `make gate` (after a change of the answering prompt or `ANSWERS_WITH`, not for the agent; about 0.25 USD) · `make judge` (needs Ollama; free) · `make tables` (Postgres, for the agent) · `make compare-agent` (the 20 conversations; about 1.25 USD) · `make hand-offs` (what a consultant gets; about 1 USD)
 - `make test` (no services) · `make test-integration` (starts the services) · `make dev` (API :8000)
 
 ## Skills

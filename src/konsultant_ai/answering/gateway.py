@@ -16,11 +16,12 @@ from konsultant_ai.answering.reply import Reply
 class AnswerModel:
     name: str  # as LiteLLM writes it: provider/model
     first_words_s: float  # the deadline: longer than the slowest answer measured (decision 0019)
-    effort: Literal["low", "medium"] | None = None
+    effort: Literal["none", "low", "medium"] | None = None  # "none": a local model does not think
     thinking: bool = True  # False turns off what Haiku does by itself; Sonnet 5.6 refuses that
     api_base: str | None = None
     context: int | None = None  # tokens; Ollama cuts a longer prompt without a word
     max_tokens: int = 16_000  # the thinking counts too
+    temperature: float | None = None  # Claude refuses it
 
 
 HAIKU = AnswerModel("anthropic/claude-haiku-5-5", 15, "low")
@@ -32,24 +33,30 @@ BIELIK = AnswerModel(
     context=16_384,
     max_tokens=600,  # it can write numbers of sentences without an end
 )
+ANSWERS_WITH = SONNET  # the service, the gate in CI and the batch: a new model meets the gate
+
+
+def register_local(name: str) -> None:
+    """Without this LiteLLM asks Ollama about the model after a reply, on the event loop: every
+    customer would wait for that answer."""
+    free = {
+        "litellm_provider": "ollama_chat",
+        "mode": "chat",
+        "input_cost_per_token": 0.0,
+        "output_cost_per_token": 0.0,
+        "cache_read_input_token_cost": 0.0,
+        "cache_creation_input_token_cost": 0.0,
+    }
+    litellm.register_model({name: free})
 
 
 # What LiteLLM 1.114.3 does not know about our models.
+register_local(BIELIK.name)
 litellm.register_model(
     {
         # Without this it asks for the reply through a tool, which does not promise that the
         # sentences come first, and it counts the call as free.
         "claude-sonnet-5-6": dict(cast(dict[str, object], litellm.model_cost["claude-sonnet-5-5"])),
-        # Without this it asks Ollama about the model after a reply, on the event loop: every
-        # customer would wait for that answer.
-        BIELIK.name: {
-            "litellm_provider": "ollama_chat",
-            "mode": "chat",
-            "input_cost_per_token": 0.0,
-            "output_cost_per_token": 0.0,
-            "cache_read_input_token_cost": 0.0,
-            "cache_creation_input_token_cost": 0.0,
-        },
     }
 )
 
@@ -81,6 +88,7 @@ async def reply_pieces(
         reasoning_effort=model.effort,
         **({} if model.thinking else {"thinking": {"type": "disabled"}}),
         max_tokens=model.max_tokens,
+        temperature=model.temperature,
         api_base=model.api_base,
         num_ctx=model.context,
         api_key=key.get_secret_value() if key else None,

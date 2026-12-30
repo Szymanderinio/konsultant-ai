@@ -158,7 +158,8 @@ favours Sonnet, and three runs of 24 prove nothing yet.
 ## Consequences
 
 - One place writes about cover, with its quote. That the agent adds nothing about cover in its own words is asked for in
-  its prompt and checked by no code; the words are read after a run, and the judge of M6 scores them.
+  its prompt and checked by no code; the words are read after a run. The judge of M6 cannot score them: it compares an answer
+  with its quotes.
 - The agent does not see the passages, so a follow-up such as "and what does point 3 mean?" needs a new search.
 - Every question waits for the pick of the tool before the M4 call starts.
 - The row lock holds one database connection for the whole turn, model calls included. The pool size limits how many

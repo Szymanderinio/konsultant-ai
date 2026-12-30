@@ -13,7 +13,8 @@ Reads one hook payload (JSON on stdin), splits the command into simple commands 
   all in the runpodctl docs/ folder, github.com/runpod/runpodctl, read 2026-12-21) and before git
   commands that throw away work: `reset --hard`, `clean -f`, `branch -D`, `stash drop|clear`,
   `restore` of the working tree, `checkout -- | . | -f | <rev> <path> | --ours|--theirs`,
-  `switch -f|--discard-changes`.
+  `switch -f|--discard-changes`, and before anything that puts code on GitHub: `git push`,
+  `gh pr create|merge`, a merge through `gh api`.
 
 It resolves what a command really runs: a path (`/usr/bin/git`), wrappers with their options
 (`env -i`, `nice -n 5`, `timeout 60`, `uv run`), `sh -c` / `bash -lc` / `eval` bodies, `$(...)` and
@@ -57,12 +58,25 @@ DECLARE = {"export", "declare", "typeset", "local", "readonly"}
 NAMES_ONLY = {"ls", "test", "[", "[[", "touch", "stat", "file", "rm", "chmod", "echo", "printf"}
 PATTERN_FIRST = {"grep", "egrep", "fgrep", "rg", "sed", "awk"}
 GIT_NAMES_ONLY = {"check-ignore", "status", "ls-files", "rm", "log"}
-KNOWN = {"git", "runpodctl", "eval", "cat"} | WRAPPERS | SHELLS | PATTERN_FIRST | DECLARE
+KNOWN = {"git", "gh", "runpodctl", "eval", "cat"} | WRAPPERS | SHELLS | PATTERN_FIRST | DECLARE
 # The runpodctl docs/ folder lists both the current and the legacy (`create pod`) forms.
 PAID_RUNPOD = {
     ("pod", "create"), ("pod", "start"), ("serverless", "create"),
     ("create", "pod"), ("create", "pods"), ("start", "pod"),
 }  # fmt: skip
+# `pr create` pushes the branch too; `pr new` is its other name.
+GH_PUBLISHES = {
+    ("pr", "create"), ("pr", "new"), ("pr", "merge"), ("pr", "update-branch"), ("pr", "revert"),
+    ("repo", "create"), ("repo", "sync"), ("release", "create"), ("release", "upload"),
+    ("gist", "create"),
+}  # fmt: skip
+# Written through the API: a merge, a new pull request, a file, a branch. The text of a pull
+# request (`pulls/8`) and its labels put no code on GitHub.
+GH_CODE = re.compile(
+    r"/(pulls(/[^/]+/(merge|update-branch))?|merges|merge-upstream|contents/.+|git/.+)/?$"
+    + r"|^/?gists$|(merge|enable|create)PullRequest|createCommitOnBranch"
+)
+GH_FIELD = re.compile(r"-[fF]|--(raw-)?field|--input")  # with one of these `gh api` sends a POST
 # Options of these subcommands that take a value: `-m -a` is a message "-a", not the -a flag.
 VALUE_OPTIONS: dict[str, tuple[set[str], set[str]]] = {
     "commit": (set("mFcCt"), {"--message", "--file", "--author", "--date", "--template",
@@ -77,6 +91,7 @@ VALUE_OPTIONS: dict[str, tuple[set[str], set[str]]] = {
 MAX_DEPTH = 5
 
 SECRET_REASON = "reads or writes a secrets file; read .env.example for the variable names"  # noqa: S105
+PUSH_REASON = "puts code on GitHub: only the owner confirms a push"
 HOOKS_REASON = "skips or moves the git hooks; fix what the hook reports instead"
 
 
@@ -460,12 +475,27 @@ def needs_approval(argv: list[str]) -> str | None:
     pairs = {tuple(args[i : i + 2]) for i in range(len(args))}
     if argv[0] == "runpodctl" and pairs & PAID_RUNPOD:
         return "starts paid GPU time: confirm the cost estimate with the user first"
+    if argv[0] == "gh" and gh_publishes(args):
+        return PUSH_REASON
     git = git_subcommand(argv)
     if git is None:
         return None
+    if git[0] == "push" or (git[0] == "subtree" and "push" in git[1]):
+        return PUSH_REASON
     if destroys_work(git[0], git[1]):
         return "destroys uncommitted or unmerged work: confirm with the user first"
     return None
+
+
+def gh_publishes(args: list[str]) -> bool:
+    """`gh -R o/r pr merge 8` and `gh pr -R o/r merge 8` are the same command."""
+    repo = {i + shift for i, a in enumerate(args) if a in {"-R", "--repo"} for shift in (0, 1)}
+    words = [a for i, a in enumerate(args) if i not in repo and not a.startswith("-")]
+    if words[:1] != ["api"]:
+        return tuple(words[:2]) in GH_PUBLISHES
+    method = re.search(r"(?:^| )(?:-[a-z]*X|--method)[ =]?(\S+)", " ".join(args))
+    writes = method[1].upper() != "GET" if method else any(GH_FIELD.match(a) for a in args)
+    return writes and any(GH_CODE.search(a) for a in args)
 
 
 def destroys_work(sub: str, args: list[str]) -> bool:
@@ -505,7 +535,7 @@ def shell_code(argv: list[str]) -> str | None:
         arg = argv[i]
         if SHELL_CODE_FLAG.fullmatch(arg):
             return argv[i + 1] if i + 1 < len(argv) else ""
-        if arg in {"-o", "+o"}:
+        if re.fullmatch(r"[-+][A-Za-z]*o", arg):  # also joined: `bash -euo pipefail -c`
             i += 1
         elif arg == "--" or not arg.startswith(("-", "+")):
             return None

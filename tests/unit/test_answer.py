@@ -269,7 +269,14 @@ async def test_the_trace_keeps_the_quote_the_price_and_what_was_found() -> None:
     steps = traces.steps()
     assert list(steps) == ["search", "reply", "answer"]
     assert output(steps["search"]) == [
-        {"document": "oc", "text": PASSAGE.text, "variant": "", "pages": [[0, 3]], "title": 0}
+        {
+            "document": "oc",
+            "text": PASSAGE.text,
+            "variant": "",
+            "pages": [[0, 3]],
+            "title": 0,
+            "items": [],
+        }
     ]
     reply = steps["reply"]
     assert reply["langfuse.observation.model.name"] == "test/model"

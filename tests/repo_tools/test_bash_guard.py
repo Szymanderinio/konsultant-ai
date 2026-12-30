@@ -170,7 +170,6 @@ def test_refuses(command: str) -> None:
     [
         "git add src/konsultant_ai/config.py tests/unit/test_health_api.py",
         "git commit -m 'feat(health): readiness'",
-        "git push origin feat/health",
         "git log --oneline -5 -- .env.example",
         "cat .env.example",
         "cp .env.example .env",
@@ -198,7 +197,10 @@ def test_refuses(command: str) -> None:
         "git check-ignore -q .env",
         "git rm --cached .env",
         "echo '$(git push -f)'",
-        "git push --follow-tags origin feat/x",
+        "gh pr checks 8",
+        "gh pr view 8 --json commits",
+        "gh api repos/o/r/pulls/8",
+        "git log origin/main..HEAD --grep push",
         "git config --get core.hooksPath",
         "git log --oneline 2>&1",
         "/usr/bin/git status",
@@ -209,7 +211,6 @@ def test_refuses(command: str) -> None:
         "git commit -mand",
         "git commit -m feat -m -a",
         "git commit -m 'fix: x' -- tools/hooks/bash_guard.py",
-        "git push -o ci.skip origin feat/x",
         # Ordinary commands the second review found refused.
         "[[ -f .env ]] || cp .env.example .env",
         "git config core.hooksPath",
@@ -313,12 +314,103 @@ def test_asks_before_destroying_uncommitted_work(command: str) -> None:
         "cat {.env,}",
         "GIT_CONFIG_GLOBAL=/tmp/g git commit -m x",
         'cat ".env',
+        "find . -name x -exec git push ;",
+        "setsid git push",
+        "printf 'git push\\n' | sh",
+        "bash -c \"$(cat <<'EOF'\ngit push\nEOF\n)\"",
+        "git send-pack origin main",
+        "curl -X PUT https://api.github.com/repos/o/r/pulls/8/merge",
         "uv run python -c 'from dotenv import dotenv_values; print(dotenv_values())'",
     ],
 )
 def test_known_misses_listed_in_decision_0005(command: str) -> None:
     """Not a wish: the list in the decision record must match what the guard really does."""
     assert decide(command) == (0, "")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push",
+        "git push -u origin feat/x",
+        "git push --follow-tags origin feat/x",
+        "git push -o ci.skip origin feat/x",
+        "git -C ../konsultant-ai push origin feat/x",
+        "make ci && git push",
+        "bash -c 'git push origin feat/x'",
+        "timeout 60 git push",
+        "gh pr create --draft",
+        "gh pr merge 8 --squash --delete-branch",
+        "GH_TOKEN=x gh pr merge 8",
+        "gh api -X PUT repos/o/r/pulls/8/merge",
+        "gh api -X PUT repos/o/r/pulls/123/merge",
+        'gh api -X PUT "repos/o/r/pulls/$PR/merge"',
+        "gh api -X POST repos/o/r/merges",
+        "gh api repos/o/r/pulls -f title=x -f head=feat/x -f base=main",
+        "gh api --method PUT repos/o/r/contents/README.md -f content=x",
+        "gh api --input ref.json repos/o/r/git/refs",
+        "gh api -XPATCH repos/o/r/git/refs/heads/main -f sha=x",
+        "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
+        "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { x } }'",
+        "gh api graphql -f query='mutation { createPullRequest(input: {}) { x } }'",
+        "gh api graphql -f query='mutation { createCommitOnBranch(input: {}) { x } }'",
+        "gh api -iX PUT repos/o/r/pulls/8/merge",
+        'gh api -X "$M" repos/o/r/pulls/8/merge',
+        "gh api -X PUT repos/o/r/pulls/8/update-branch",
+        "gh api -X POST repos/o/r/merge-upstream -f branch=main",
+        "gh api gists --input gist.json",
+        "gh pr update-branch 8",
+        "gh pr revert 8",
+        "gh repo sync o/r",
+        "gh gist create a.txt",
+        "gh release create v1 --generate-notes",
+        "gh release upload v1 a.txt",
+        "gh -R o/r pr merge 8",
+        "gh pr -R o/r merge 8",
+        "gh pr --repo=o/r merge 8",
+        "gh pr new --fill",
+        "gh repo create x --public --source . --push",
+        "env -u GITHUB_TOKEN gh pr create",
+        "sudo -u x gh pr merge 8",
+        "xargs -I {} gh pr merge {}",
+        "bash -euo pipefail -c 'git push'",
+        "git subtree push --prefix docs origin pages",
+    ],
+)
+def test_only_the_owner_confirms_what_goes_to_github(command: str) -> None:
+    code, out = decide(command)
+    assert code == 0
+    decision = cast(dict[str, dict[str, str]], json.loads(out))["hookSpecificOutput"]
+    assert decision["permissionDecision"] == "ask"
+    assert "only the owner confirms" in decision["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh pr view 8",
+        "gh pr -R o/r checks 8",
+        "gh api repos/o/r/pulls/8",
+        "gh api repos/o/r/pulls",
+        "gh api -X GET repos/o/r/pulls -f state=open",
+        "gh api -X get repos/o/r/pulls -f state=open",
+        "gh api -iX GET repos/o/r/pulls",
+        "gh gist view 1",
+        "gh release view v1",
+        "gh api graphql -f query='query { repository { pullRequest(number: 8) { title } } }'",
+        "gh api repos/o/r/contents/README.md",
+        "gh api -X PATCH repos/o/r/pulls/8 -F body=@body.md",
+        "gh api -X POST repos/o/r/issues/8/labels -f 'labels[]=gate'",
+        "git subtree split --prefix docs",
+    ],
+)
+def test_reading_github_and_the_text_of_a_pull_request_pass(command: str) -> None:
+    assert decide(command) == (0, "")
+
+
+@pytest.mark.parametrize("code", ["git add -A", "git push --force"])
+def test_a_shell_with_joined_options_is_read_too(code: str) -> None:
+    assert decide(f"bash -euo pipefail -c '{code}'")[0] == 2
 
 
 def test_a_refusal_wins_over_an_ask() -> None:

@@ -204,14 +204,14 @@ async def test_the_local_model_is_told_how_long_a_prompt_and_a_reply_may_be() ->
         "done": True, "done_reason": "stop", "prompt_eval_count": 1000, "eval_count": 100,
     }  # fmt: skip
     provider = Provider([json.dumps(line).encode() + b"\n" for line in [*lines, end]])
-    async with running(provider, BIELIK) as local:
+    async with running(provider, replace(BIELIK, temperature=0)) as local:
         asked = GatewayModel(local).reply(SENT, Call())
         assert "".join([piece async for piece in asked]) == "".join(WORDS)
 
     # A question about the model after its reply would block the event loop, this test included.
     assert [head.split()[1] for head in provider.heads] == ["/api/chat"]
     options = cast(dict[str, object], provider.body["options"])
-    assert (options["num_ctx"], options["num_predict"]) == (16_384, 600)
+    assert (options["num_ctx"], options["num_predict"], options["temperature"]) == (16_384, 600, 0)
     assert list(cast(dict[str, dict[str, object]], provider.body["format"])["properties"]) == [
         "sentences",
         "answer",

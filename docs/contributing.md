@@ -25,20 +25,24 @@ curl -N localhost:8000/conversations/<id>/messages -H 'content-type: application
   -d '{"text": "Zgłoś szkodę: wczoraj ktoś porysował mi drzwi. Polisa PL-318542."}'
 ```
 
-The backup model is optional and runs in [Ollama](https://ollama.com):
+`make compare-answers` also asks a local model, in [Ollama](https://ollama.com):
 `ollama pull SpeakLeash/bielik-minitron-7B-v3.0-instruct:Q4_K_M` (4.5 GB).
 
 ![Readiness: HTTP 200 with every service up, 503 naming Redis after it is stopped](readme/health.svg)
 
 ## Measure
 
-The commands write their tables to [`measurements.md`](measurements.md):
+The `compare` commands and `make hand-offs` write their tables to [`measurements.md`](measurements.md), the others only print:
 
 ```sh
 make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
 make compare-search     # score 4 searches, each without a reranker and with two (25 minutes on an M3 Pro)
 make compare-answers    # the answering models on 137 questions; about 2 USD
+make compare-answers BATCH=1  # only the chosen model, through the Batch API, without the seconds; about 0.85 USD
+make gate               # after a change of the answering prompt or model: 20 questions, about 0.25 USD, only printed
+make judge              # the candidates for the judge on labelled answers, 4 hours on a laptop, free; EXAM=1: the chosen one on the exam
 make compare-agent      # the agent on 20 scripted conversations, 4 times each; about 1.25 USD
+make hand-offs          # what a consultant gets, on 10 other conversations, 4 times each; about 1 USD
 make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
                         # Polish spaCy model, 27 MB, GPL-3.0 (see the README)
 ```
@@ -49,10 +53,13 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
 2. Record any choice someone could make differently in [`decisions/`](decisions/README.md).
 3. Write the test that fails, then the code, then the missing cases ([`testing.md`](testing.md)).
 4. `make ci` green; commit with explicit paths.
-5. A milestone goes to `main` through a pull request: `git push -u origin <branch>`,
-   `gh pr create`, CI green, the owner's yes, `gh pr merge --squash --delete-branch`. CI runs on pull
+5. At the end of a milestone: the `audit` skill, then `wrapup`; after a change of the answering prompt or model also the
+   label `gate` on the pull request.
+6. A milestone goes to `main` through a pull request: `git push -u origin <branch>`,
+   `gh pr create`, CI green, `gh pr merge --squash --delete-branch`. The owner confirms each of the three:
+   the guard stops an agent there, and the agent first says what goes out and which checks passed. CI runs on pull
    requests and on pushes to `main`; pushing a branch alone runs nothing.
-6. Update [`status.md`](status.md) when a milestone criterion passes; add a lesson when something
+7. Update [`status.md`](status.md) when a milestone criterion passes; add a lesson when something
    went wrong ([`lessons.md`](lessons.md)).
 
 ## Commits
@@ -61,15 +68,16 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
   `test`, `refactor`, `perf`, `build`, `ci`, `chore`.
 - Body: what changed and why, a few short points.
 - No AI attribution lines. The `commit-msg` hook refuses them; the `pre-commit` hook refuses secrets,
-  `.env` files, raw data, files over 1 MB and Python that ruff refuses.
+  `.env` files, raw data, files over 1 MB, Python that ruff refuses, and red unit tests when code,
+  tests or data change (12 s), or red tests of the tools when those, the settings or the numbers of the README change (45 s).
 
 ## Guardrails
 
 | Layer | Where | What it stops |
 |---|---|---|
-| Claude Code deny rules | `.claude/settings.json` | the plain forms: `git add -A`, `push -f`, reading `.env` |
-| Bash hook | `tools/hooks/bash_guard.py` | the disguised forms (`git -C x add -A`, `bash -c "cat .env"`); asks before paid GPU time and before git commands that throw work away |
-| Git hooks | `.githooks/`, `tools/git_hooks/` | secrets, big files and Python that ruff refuses; bad commit messages |
+| Claude Code deny rules | `.claude/settings.json` | the plain forms: `git add -A`, `push -f`, reading `.env`; asks before a push |
+| Bash hook | `tools/hooks/bash_guard.py` | the disguised forms (`git -C x add -A`, `bash -c "cat .env"`); asks before a push, a pull request and a merge, before paid GPU time and before git commands that throw work away |
+| Git hooks | `.githooks/`, `tools/git_hooks/` | secrets, big files, Python that ruff refuses, red tests; bad commit messages |
 | Lint | `pyproject.toml` | blocking calls in async code (ruff `ASYNC`), layer breaks (import-linter), type holes (basedpyright, warnings fail) |
 | Audit clock | `tools/audit_due.py` | more than 20 commits without a quality audit |
 | Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md` or README, a README number that `measurements.md` does not have, incomplete decision records, test counts that differ from pytest, a done milestone without an audit, a README status behind `status.md` |
