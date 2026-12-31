@@ -60,8 +60,8 @@ REGRESSION, HAIKU_NAME, BASAL_NAME, BIELIK_NAME = (
 ORDER = (REGRESSION, HAIKU_NAME, BASAL_NAME, BIELIK_NAME)  # the simpler one first
 ONLY = {"regression": REGRESSION, "haiku": HAIKU_NAME, "basal": BASAL_NAME, "bielik": BIELIK_NAME}
 
-# basal-serve --model Remek/basal-3.0-mini-MLX-8bit --mode mlx --mlx-forward metal --port 8010
-BASAL = "http://127.0.0.1:8010"
+# basal-serve --model Remek/basal-3.0-mini-MLX-8bit --mode mlx --mlx-forward metal --port 8017
+BASAL = "http://127.0.0.1:8017"
 BASAL_MODEL = ("Remek/basal-3.0-mini-MLX-8bit", "ef298c0b", "basal-engine 3.0.7")
 TIMED = 100  # messages asked one at a time; the rest of the paid ones go together
 AT_ONCE = 16
