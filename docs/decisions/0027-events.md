@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-12-31), written before the experiment ran.
+Accepted (2026-12-31). The decision and the pass mark were written before the experiment ran; the evidence was added after it.
 
 ## Context
 
@@ -38,6 +38,22 @@ first step, killed after its second step, and not killed but with the fifth mess
 
 Passes when the chosen way gives exactly one task to each of the ten customers in all three cases, and its fifth customer was really delivered twice
 in all three. The other ways are the check of the counter: it has to show at least one lost and at least one doubled task among them.
+
+## Evidence
+
+One run of `experiments/events_twice.py` on 2026-12-31, 19 seconds, on the laptop of the owner. Tasks of the fifth customer; one is right. In brackets: how many times its message was
+delivered.
+
+| How the consumer saves | killed after its first step | killed after its second step | sent twice |
+|---|---|---|---|
+| the place, then the task | 0 (1) | 1 (1) | 2 (2) |
+| the task, then the place | 2 (2) | 1 (1) | 2 (2) |
+| a mark in Redis, then the task | 0 (2) | 1 (2) | 1 (2) |
+| the task, then a mark in Redis | 2 (2) | 1 (2) | 1 (2) |
+| **the mark and the task in one transaction** | 1 (2) | 1 (2) | 1 (2) |
+
+The chosen way passes, and the counter sees both a lost task and a doubled one in the others. The other nine customers got one task each
+in the chosen way.
 
 ## Alternatives
 
