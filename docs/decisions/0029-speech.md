@@ -33,10 +33,12 @@ the numbers and none of the ten values.
 
 **What is counted.**
 
-- Numbers that are whole: all digits and letters right, in order, and no digit or letter that touches them. Spaces, marks and the names of letters ("PEEL",
+- Numbers that are whole: all digits and letters right, in order, with no other digit or letter next to them. Spaces, marks and the names of letters ("PEEL",
   "zet") do not matter; a number written in words is not whole, because nothing in the service reads it. This one decides.
-- Wrong digits, of all digits: replaced, lost and added. A whole number has none, whatever other digits the sentence got.
-- Wrong words (WER), without the number and without words that have a digit, because "82" and "eighty two" are the same thing to a customer.
+- Wrong digits, of all digits: replaced, lost and added. A whole number has none. With a wrong one, other digits
+  of the transcript count too: "the 2nd instalment" is one mistake more.
+- Wrong words (WER), without a whole number and without words that have a digit, because "82" and "eighty two" are the same thing to a customer. A
+  number written in words, or its letters heard wrong, stays in the text and raises it.
 - Seconds for one sentence, on the laptop of the owner.
 
 **Which model:** the one with more whole numbers in the phone version without the hint, and turbo on a tie, because it is faster.

@@ -40,6 +40,10 @@ def test_a_number_is_whole_however_it_is_written(number: str, transcript: str) -
         ("41251703845", "PESEL to 412517038455", 1),
         ("41251703845", "PESEL to 4125170384", 1),
         ("41251703845", "PESEL to 412 517 038 45 6", 1),
+        ("41251703845", "PESEL to 412, 517, 038, 45, 6", 1),
+        ("52310962712", "PESEL to 5 52310962712", 1),
+        ("52310962712", "PESEL to 5, 52310962712", 1),
+        ("PL860319", "opłacić 2. ratę, polisa PL-860318", 2),  # the other digits count then
         ("41251703845", "PESEL to czterdzieści jeden", 11),
     ],
 )

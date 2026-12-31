@@ -405,6 +405,9 @@ def test_the_regression_learns_from_the_200_and_is_warm_before_the_clock_starts(
     assert asked.calls[0] == asked.calls[1]
     _ = measure(REGRESSION, messages(), asked.tuning[1:])
     assert len(asked.calls) == 602  # other examples: nothing is taken from before
+    monkeypatch.setitem(compare_sorting.LEARNS, "cv", 4)
+    _ = measure(REGRESSION, messages(), asked.tuning)
+    assert len(asked.calls) == 903  # other settings too
 
 
 def committed(_: Sequence[str]) -> list[str]:

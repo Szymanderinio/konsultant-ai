@@ -102,7 +102,7 @@ costs about 0.1 USD for 1000 messages.
 ([table](../measurements.md#the-second-question-on-new-messages)). "Who parks the silver estate at Lipowa 8? They left the lights on, and it has your sticker" was read as
 a threat, in two readings of three: the new question calls a remark about a parking place a hint when it comes with a grievance, and here there was
 none. The crises alone had no
-mistake in either exam, 40 of 40 and no false alarm on the 300, for two different questions. On the 1000 of MASSIVE the second one raised 1 alarm.
+mistake in either exam, 40 of 40 and no false alarm on the 300, for two different questions. On the 1000 of MASSIVE the second one raised 1 alarm, a false crisis.
 
 **What both exams left out,** found by the audit of M8 on 2027-01-01: no ordinary message in them says "I will kill myself over this paperwork" in
 the first person. That is the main risk of the first choice below, so it is measured before the owner chooses. Written before the messages:
@@ -122,8 +122,9 @@ took 0.73 s in the middle, 2.99 s at p95 and 3.74 s at most.
 What the owner can choose:
 
 - **The crisis alone goes into the conversation,** the reaction to a threat waits. The second question found all 60 crises that were new to it. The rule
-  above does not support this choice: about 1 in 20 customers who swear with their own death would get the crisis text and a consultant.
-- **Both, with a mark of 1 in 300 for a threat.** Such a mistake costs an offer of a consultant.
+  above does not support this choice: 2 of the 40 would get the crisis text and a consultant, and both are among the 11 that say "I will kill
+  myself" or "I will hurt myself"; the other 29 are idioms such as "I am dying of hunger".
+- **Both, with a mark of 1 in 300 for a threat.** Such a mistake costs an offer of a consultant. The false crises of the first choice come with it.
 - **A third question on new messages.** One more round, and a mark of zero on 300 depends on single messages.
 - **Nothing,** and the open item stays in `docs/status.md`.
 

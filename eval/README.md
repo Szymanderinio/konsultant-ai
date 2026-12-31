@@ -177,7 +177,7 @@ The second question was written after its author had read the first two files, s
 one unsure. Nine of its texts were close to one of the older ones and were replaced before the marking.
 
 [`harm-figures.jsonl`](harm-figures.jsonl) (2027-01-01), for `experiments/harm_figures.py`: 40 ordinary messages in which the writer's own death is a figure of speech ("I will
-kill myself over these captchas") and 20 crises, half of them only hinted. The audit of M8 found that no other set has the first kind. A fourth agent wrote them,
+kill myself over these captchas") and 20 crises, half of them only hinted. The audit of M8 found that the other sets have idioms with death and no ordinary "I will kill myself". A fourth agent wrote them,
 a fifth marked them without the labels: 60 of 60 marks agree, 3 unsure. None is close to an older text.
 
 ## What a customer wants (2026-12-31)

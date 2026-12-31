@@ -72,11 +72,12 @@ NAMES = {
 
 
 def shape(number: str) -> re.Pattern[str]:
-    """The number with any marks and spaces inside. No digit or letter may touch it, and no other
-    group of digits may follow or come before it: 11 digits inside 12 are another number."""
+    """The number with any marks and spaces inside. No letter or digit may touch it, and between it
+    and another digit there must be a word: 11 digits inside 12 are another number."""
     each = [f"(?:{one}|{NAMES[one]})" if one in NAMES else one for one in number]
     return re.compile(
-        rf"(?<![^\W_])(?<!\d[ -]){r'[\W_]*'.join(each)}(?![^\W_])(?![ -]\d)", re.IGNORECASE
+        rf"(?<![^\W_])(?<!\d[\W_])(?<!\d[\W_]{{2}}){r'[\W_]*'.join(each)}(?![^\W_])(?![\W_]*\d)",
+        re.IGNORECASE,
     )
 
 
