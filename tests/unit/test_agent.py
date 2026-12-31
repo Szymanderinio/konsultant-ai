@@ -12,6 +12,7 @@ import pytest
 from langchain_core.runnables import RunnableConfig
 from langfuse import Langfuse
 from langgraph.checkpoint.memory import InMemorySaver
+from pydantic import SecretStr
 
 from konsultant_ai.agent import agent as agent_module
 from konsultant_ai.agent import steps
@@ -31,8 +32,10 @@ from konsultant_ai.agent.steps import Steps
 from konsultant_ai.agent.store import Claim, open_pool, open_saver
 from konsultant_ai.agent.tools import Sent
 from konsultant_ai.answering.answer import Answerer, Done, Event, Failed, NoAnswer, Text
-from konsultant_ai.answering.gateway import Step
+from konsultant_ai.answering.gateway import Call, Step
+from konsultant_ai.answering.guard import Guard, Watch
 from konsultant_ai.guardrails import personal
+from konsultant_ai.guardrails.attacks import Where
 from tests.fakes import (
     ANSWER,
     CLAIM,
@@ -65,6 +68,7 @@ class Talk:
     records: Memory = field(default_factory=Memory)
     tokens: int = 100
     saver: InMemorySaver = field(default_factory=InMemorySaver)
+    guard: Watch | None = None
     id: uuid.UUID | None = None
     model: Scripted = field(init=False)
     answered: Answered = field(init=False)
@@ -75,7 +79,7 @@ class Talk:
 
     def agent(self, traces: Langfuse = NO_TRACES) -> Agent:
         graph = build(Steps(self.model, self.answered, self.records), self.saver)
-        return Agent(graph, self.records, traces, {"PZU"}, lambda: TODAY)
+        return Agent(graph, self.records, traces, {"PZU"}, lambda: TODAY, self.guard)
 
     async def says(self, said: str | bool) -> list[AgentEvent]:
         agent = self.agent()
@@ -928,3 +932,44 @@ async def test_a_masking_that_fails_twice_connects_a_consultant(
     assert await talk.says(PERSONAL) == [Offered("failed")]
     assert await talk.says(PERSONAL) == [HandedOff("failed_twice", "failed")]
     assert talk.hand_off.failed == ["masking", "masking"]
+
+
+@dataclass
+class Watched:
+    seen: list[tuple[str, uuid.UUID | None]] = field(
+        default_factory=list[tuple[str, uuid.UUID | None]]
+    )
+
+    def watch(self, said: str, conversation: uuid.UUID | None = None) -> None:
+        self.seen.append((said, conversation))
+
+
+async def test_the_filter_reads_each_message_once_and_without_personal_data() -> None:
+    guard = Watched()
+    talk = Talk([opens(), says("Co zmienić?")], guard=guard)
+    await talk.says("Zgłoś szkodę, tel. 601 234 567")
+    await talk.says("nie")
+    assert guard.seen == [("Zgłoś szkodę, tel. [TELEFON_1]", talk.id), ("nie", talk.id)]
+
+
+async def test_a_button_and_an_unread_message_are_not_for_the_filter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    guard = Watched()
+    talk = Talk([opens(), says("Co zmienić?")], guard=guard)
+    await talk.says("Zgłoś szkodę")
+    await talk.says(False)
+    monkeypatch.setattr(personal, "mask", None)
+    await talk.says(PERSONAL)
+    assert guard.seen == [("Zgłoś szkodę", talk.id)]
+
+
+async def test_a_filter_that_hangs_does_not_hold_the_conversation() -> None:
+    async def hangs(_where: Where, _text: str, _key: SecretStr | None, _call: Call) -> bool:
+        await asyncio.Event().wait()
+        raise AssertionError
+
+    talk = Talk([says("Dzień dobry."), says("Słucham.")], guard=Guard(None, NO_TRACES, hangs))
+    async with asyncio.timeout(2):
+        assert await talk.says("Dzień dobry") == [Said("Dzień dobry.")]
+        assert await talk.says("Mam pytanie") == [Said("Słucham.")]

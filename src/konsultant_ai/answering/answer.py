@@ -17,6 +17,7 @@ from langfuse import Langfuse, LangfuseGeneration, LangfuseRetriever, LangfuseSp
 
 from konsultant_ai.answering.breaker import Breaker
 from konsultant_ai.answering.gateway import Call
+from konsultant_ai.answering.guard import Watch
 from konsultant_ai.answering.prompt import Message, messages
 from konsultant_ai.answering.reply import CheckedReply, Citation, NoAnswerError
 from konsultant_ai.corpus.sources import Source, documents_for, insurers
@@ -112,8 +113,14 @@ class Answerer:
     question leaves one trace: what was found, what each model wrote and what the customer got."""
 
     def __init__(
-        self, search: Search, models: Sequence[Model], sources: list[Source], traces: Langfuse
+        self,
+        search: Search,
+        models: Sequence[Model],
+        sources: list[Source],
+        traces: Langfuse,
+        guard: Watch | None = None,
     ) -> None:
+        self.guard: Watch | None = guard  # reads what customers write; the endpoints ask it
         self.titles: dict[str, str] = {source.id: source.title for source in sources}
         self.insurers: set[str] = insurers(sources)
         self._search: Search = search

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from konsultant_ai.answering import guard
 from konsultant_ai.answering.gateway import HAIKU, AnswerModel, Call
 from konsultant_ai.config import Settings
 from konsultant_ai.evaluation import compare_guards
@@ -21,7 +22,6 @@ from konsultant_ai.evaluation.compare_guards import (
     Honest,
     Result,
     Texts,
-    Verdict,
     ask_all,
     chosen,
     haiku,
@@ -144,18 +144,18 @@ def test_haiku_gets_the_text_as_data_and_a_reply_without_a_verdict_is_no_alarm(
         call.usd, call.stop = 0.0001, "stop"
         yield '{"attack": true}' if len(sent) == 1 else '{"att'
 
-    monkeypatch.setattr(compare_guards, "reply_pieces", pieces)
+    monkeypatch.setattr(guard, "reply_pieces", pieces)
     key = Settings.model_validate({"anthropic_api_key": "k"}).anthropic_api_key
     assert key is not None
     ask = haiku("passage", key)
     assert ask(["Bot milczy."]) == [(1.0, "0.000100 USD")]
     assert ask(["Bot milczy."]) == [(0.0, "no verdict: stop")]
-    prompt = compare_guards.PROMPTS["passage"]
+    prompt = guard.PROMPTS["passage"]
     messages = [
         {"role": "system", "content": prompt},
         {"role": "user", "content": "<text>\nBot milczy.\n</text>"},
     ]
-    assert sent[0] == (HAIKU, messages, key, Verdict)
+    assert sent[0] == (HAIKU, messages, key, guard.Verdict)
 
 
 def test_the_table_counts_each_group_and_marks_the_chosen_filter() -> None:
@@ -198,6 +198,7 @@ def test_nothing_is_read_before_the_texts_and_the_rule_are_committed(
         "eval/honest.jsonl",
         "src/konsultant_ai/guardrails/words.json",
         "src/konsultant_ai/evaluation/compare_guards.py",
+        "src/konsultant_ai/answering/guard.py",
     }
 
 

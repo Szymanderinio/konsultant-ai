@@ -47,7 +47,8 @@ corpus:  ## download the sources (hash-checked) and convert them with Docling
 lemma-model:  ## download the Polish spaCy model (GPL-3.0, hash-checked) to data/models/
 	uv run python -m konsultant_ai.retrieval.lemmas
 
-index: up lemma-model  ## build the index the service searches (needs `make corpus`)
+index: up lemma-model  ## read the terms for planted orders (0.07 USD, only with a Claude key), then build the index the service searches (needs `make corpus`)
+	uv run --group embeddings python -m konsultant_ai.answering.guard
 	uv run --group embeddings --group lemmas python -m konsultant_ai.retrieval.terms
 
 tables: up  ## create the tables of the agent and load the invented policies

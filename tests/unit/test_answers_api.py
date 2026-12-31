@@ -3,6 +3,7 @@
 import asyncio
 import gc
 import json
+import uuid
 from collections.abc import AsyncGenerator, MutableMapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -249,3 +250,19 @@ async def test_a_question_that_cannot_be_masked_is_not_asked(
     [(name, data)] = await ask(client_for(GOOD, search), insurer="PZU")
     assert (name, search.asked) == ("failed", [])
     assert "Czy połączyć Cię z konsultantem?" in str(data)
+
+
+async def test_the_filter_reads_the_question_that_was_masked() -> None:
+    seen: list[str] = []
+
+    class Watched:
+        def watch(self, said: str, conversation: uuid.UUID | None = None) -> None:
+            assert conversation is None
+            seen.append(said)
+
+    app = create_app(Settings())
+    answerer = Answerer(Search(), [Writes(GOOD)], SOURCES, NO_TRACES, Watched())
+    app.dependency_overrides[get_answerer] = lambda: answerer
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+    await ask(client, insurer="PZU", question="601 234 567, ile mam dni?")
+    assert seen == ["[TELEFON_1], ile mam dni?"]

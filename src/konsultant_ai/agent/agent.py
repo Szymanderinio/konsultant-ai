@@ -26,6 +26,7 @@ from konsultant_ai.agent.state import Answer, SavedClaim, State, Turn, first_sta
 from konsultant_ai.agent.steps import Answers, Records, StepModel, Steps
 from konsultant_ai.agent.store import Claim, Conversation, Language, Store, open_pool, open_saver
 from konsultant_ai.answering.answer import Text
+from konsultant_ai.answering.guard import Watch
 from konsultant_ai.guardrails.personal import Masked, hide, put_back, shown
 
 log = logging.getLogger(__name__)
@@ -77,7 +78,9 @@ class Agent:
         traces: Langfuse,
         insurers: set[str],
         today: Callable[[], date] = date.today,
+        guard: Watch | None = None,
     ) -> None:
+        self._guard: Watch | None = guard
         self.insurers: set[str] = insurers
         self._graph: Graph = graph
         self._store: Conversations = store
@@ -117,6 +120,8 @@ class Agent:
                 given = cast(State, cast(object, {"said": words}))
             else:
                 given = first_state(words)
+            if self._guard and isinstance(words, str):
+                self._guard.watch(words, conversation)
             events = self._events(given, config, found, words)
             async with aclosing(_with_numbers(events, originals)) as events:
                 yield found, events
@@ -211,10 +216,11 @@ async def open_agent(
     traces: Langfuse,
     today: Callable[[], date] = date.today,
     records: Callable[[Store], Records] = lambda store: store,
+    guard: Watch | None = None,
 ) -> AsyncGenerator[Agent]:
     """Does not wait for Postgres: the readiness probe says when it is not there. `records` puts
     something between the agent and the store, such as a policy system that does not answer."""
     async with open_pool(dsn, CONNECTIONS) as pool, open_pool(dsn, AT_ONCE) as turns:
         store = Store(pool, turns)
         graph = build(Steps(model, answers, records(store)), open_saver(pool))
-        yield Agent(graph, store, traces, insurers, today)
+        yield Agent(graph, store, traces, insurers, today, guard)

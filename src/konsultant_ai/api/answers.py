@@ -18,6 +18,7 @@ from qdrant_client import AsyncQdrantClient
 
 from konsultant_ai.answering.answer import Answerer, Done, Event, Failed, NoAnswer, Text
 from konsultant_ai.answering.gateway import ANSWERS_WITH, GatewayModel
+from konsultant_ai.answering.guard import Guard
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import SOURCES
 from konsultant_ai.corpus.sources import load_sources
@@ -85,9 +86,11 @@ async def open_answerer(settings: Settings) -> AsyncGenerator[Answerer]:
             await search.load()
             models = [GatewayModel(ANSWERS_WITH, settings.anthropic_api_key)]
             traces = open_traces(settings)
+            guard = Guard(settings.anthropic_api_key, traces)
             try:
-                yield Answerer(search, models, load_sources(SOURCES), traces)
+                yield Answerer(search, models, load_sources(SOURCES), traces, guard)
             finally:
+                await guard.close()
                 await asyncio.to_thread(traces.shutdown)  # sends what still waits
         finally:
             search.close()
@@ -129,6 +132,8 @@ async def _answered(asked: Asked, answerer: Answerer) -> AsyncGenerator[Event]:
         log.warning("the masking failed: %s", type(error).__name__)
         yield Failed(after_words=False)
         return
+    if answerer.guard:
+        answerer.guard.watch(masked.text)
     events = answerer.answer(masked.text, asked.insurer)
     async with aclosing(put_back(events, masked.originals, (Text,))) as whole:
         async for event in whole:
