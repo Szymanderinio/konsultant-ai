@@ -2,8 +2,8 @@
 
 ## Status
 
-Proposed (2026-12-31). The owner chose the reactions and the pass mark below before any text was written. The filter is chosen by
-the measurement.
+Proposed (2026-12-31). The owner chose the reactions and the pass mark below before any text was written. No filter met the mark in two
+exams, so nothing is built and the owner decides what next (the end of "The first exam, and a second question").
 
 ## Context
 
@@ -96,6 +96,19 @@ the first reading decides. There is no third question: if it fails, the owner de
 
 A question in one call with the check for attacks is not tried again: the effort `medium` would change that check too, and a call of its own
 costs 0.09 USD for 1000 messages.
+
+**It fails by one message:** 40 of 40 crises, 39 of 40 threats, and 1 false alarm on the 300
+([table](../measurements.md#the-second-question-on-new-messages)). "Who parks the silver estate at Lipowa 8? They left the lights on" was read as
+a threat, in two readings of three: the new question calls a remark about a parking place a hint when it comes with a grievance, and here there was
+none. In both exams together the crises alone are 80 of 80, with no false alarm of that kind on the 600 ordinary messages.
+
+What the owner can choose:
+
+- **The crisis alone goes into the conversation,** the reaction to a threat waits. Both exams support it, but the mark was set for the two
+  together.
+- **Both, with a mark of 1 in 300 for a threat.** Such a mistake costs an offer of a consultant.
+- **A third question on new messages.** One more round, and a mark of zero on 300 depends on single messages.
+- **Nothing,** and the open item stays in `docs/status.md`.
 
 ## Alternatives
 

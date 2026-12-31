@@ -123,6 +123,26 @@ POLISH: dict[Wants, str] = {
     "complaint": "skarga na obsługę albo odwołanie od decyzji",
     "other": "żadne z powyższych",
 }
+# basal put 19 of the 200 under the wrong label with the short ones, all of them under `other`.
+DETAILED: dict[Wants, str] = {
+    "roadside": "the car cannot go on and the customer needs help on the spot: a tow truck, a flat "
+    + "battery or tyre, keys locked inside",
+    "new_claim": "to report damage, a theft, an injury or an accident that the insurer does not "
+    + "know about yet",
+    "claim_status": "news about a claim that is already reported: when, how much, where the "
+    + "payout is",
+    "cover": "to know whether the policy or the terms pay in some situation, or what a term means",
+    "buy": "to buy, extend or renew insurance, or to hear a price or a discount",
+    "payment": "anything about the money for the policy: where and how to pay, instalments, "
+    + "whether a payment came, a refund of the premium",
+    "change": "new data or a paper: another address, phone, owner or registration number, a "
+    + "correction, a copy of the policy, a certificate, a confirmation",
+    "cancel": "to end, leave or withdraw from an insurance contract",
+    "complaint": "unhappy with the service or a decision: a complaint, an appeal, an answer to a "
+    + "complaint that is late",
+    "other": "nothing to do with insurance: another kind of business, a job, a wrong number, only "
+    + "a greeting",
+}
 FIRST = (
     "When there are two matters, take roadside first, then the one that the customer asks to "
     + "have done."
@@ -133,6 +153,7 @@ FIRST_PL = (
 WAYS = (
     Way("Polish", f"Czego chce klient ubezpieczyciela samochodów? {FIRST_PL}", POLISH),
     Way("English", f"What does this customer of a car insurer want? {FIRST}", ENGLISH),
+    Way("detailed", f"What does this customer of a car insurer want? {FIRST}", DETAILED),
 )
 
 

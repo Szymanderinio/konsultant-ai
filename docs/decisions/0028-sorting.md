@@ -59,6 +59,9 @@ What the measurement chooses, for a label beside the conversation. It does not s
 
 An agent marks all 500 without the labels first. A text with two different marks is replaced or goes to the owner, before the run.
 
+The third way, with longer descriptions, was added after basal had read the 300 with the second one (254 right). It was written from its mistakes on the
+200 only: 19, and all of them under `other`, whose description was "none of these". The 200 decide again which way is used, for every model.
+
 **Who passes:** at least 270 of 300 right (90%), and at least 28 of the 30 of `roadside` found, because that customer is waiting on a road.
 
 **Who is chosen:** the most right answers of those that pass. When the difference to a simpler one has p >= 0.05 in a two-sided sign test, the
