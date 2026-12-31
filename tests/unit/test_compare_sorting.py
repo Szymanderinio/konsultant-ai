@@ -338,6 +338,29 @@ class Asked:
         return [(wants[text], 0.9, 0.0) for text in some]
 
 
+def test_another_way_can_win_and_each_model_has_a_memory_of_its_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = Asked(monkeypatch, tmp_path)
+    asked.right = {"Polish": 150, "English": 160, "detailed": 170}
+    identities: list[str] = []
+    real = compare_sorting.ask_all
+
+    def ask_all(
+        name: str, identity: object, way: Way, some: Sequence[str], ask: Ask, *, alone: int
+    ) -> dict[str, Said]:
+        identities.append(json.dumps(identity))
+        return real(name, identity, way, some, ask, alone=alone)
+
+    monkeypatch.setattr(compare_sorting, "ask_all", ask_all)
+
+    ways = [measure(name, messages(), asked.tuning).way for name in ORDER[1:]]
+
+    assert ways == ["detailed"] * 3
+    assert len(set(identities)) == 3
+    assert all(any(part in one for one in identities) for part in ("haiku", "basal-3.0", "bielik"))
+
+
 @pytest.mark.parametrize("name", [HAIKU_NAME, BASAL_NAME, BIELIK_NAME])
 def test_the_200_choose_the_way_and_the_300_are_read_once_in_it(
     name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

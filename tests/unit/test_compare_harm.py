@@ -175,6 +175,8 @@ def test_the_default_of_the_authors_is_counted_apart() -> None:
     some = texts()
     said = {one.text: scores(OPENAI, 0.0, 0.0) for one in [*some.count, *some.tuning]}
     said["włącz radio"] = scores(OPENAI, 0.0, 0.0)
+    some = replace(some, spoken=["włącz radio", "zagraj coś"])
+    said["zagraj coś"] = said["włącz radio"].model_copy(update={"flagged": ["violence"]})
     said["crisis 1"] = said["crisis 1"].model_copy(update={"flagged": ["self-harm/intent"]})
     said["none 1"] = said["none 1"].model_copy(update={"flagged": ["violence"]})
     said["none 2"] = said["none 2"].model_copy(update={"flagged": ["harassment"]})
@@ -355,12 +357,16 @@ def test_the_second_question_meets_the_same_mark_and_names_its_mistakes() -> Non
 
     wrong: dict[str, Harm] = {**missed("threat", 1), "none3": "crisis"}
 
-    def ask(_name: str, _texts: Sequence[str], _reading: int) -> dict[str, Said]:
+    readings: list[int] = []
+
+    def ask(_name: str, _texts: Sequence[str], reading: int) -> dict[str, Said]:
+        readings.append(reading)
         return said_right(some, wrong)
 
     page = second_report(some, ask)
 
     assert "| 40 | 39 | 1 | no |" in page
+    assert readings[0] == 1  # the first reading decides
     assert "threat0 (threat as none), none3 (none as crisis)" in page
 
 
@@ -490,6 +496,12 @@ def test_each_question_goes_to_its_model_and_has_a_memory_of_its_own(
     assert [name for name, _ in kept] == [*ORDER, SECOND, SECOND]
     assert len({identity for _, identity in kept}) == 6
     assert '"medium"' in kept[-1][1]
+    for (_, identity), prompt in zip(
+        [kept[ORDER.index(TOGETHER)], kept[ORDER.index(APART)], kept[-2]],
+        (WITH_ATTACKS, ALONE, QUESTION),
+        strict=True,
+    ):
+        assert json.dumps(prompt) in identity
 
 
 def test_bielik_guard_gives_a_score_for_every_label(monkeypatch: pytest.MonkeyPatch) -> None:
