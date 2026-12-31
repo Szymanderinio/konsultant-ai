@@ -1,7 +1,7 @@
 # Contributing
 
 The same workflow for people and AI coding agents. The rules an agent loads every session are in
-[`CLAUDE.md`](../CLAUDE.md).
+[`CLAUDE.md`](CLAUDE.md).
 
 ## Setup
 
@@ -28,11 +28,11 @@ curl -N localhost:8000/conversations/<id>/messages -H 'content-type: application
 `make compare-answers` also asks a local model, in [Ollama](https://ollama.com):
 `ollama pull SpeakLeash/bielik-minitron-7B-v3.0-instruct:Q4_K_M` (4.5 GB).
 
-![Readiness: HTTP 200 with every service up, 503 naming Redis after it is stopped](readme/health.svg)
+![Readiness: HTTP 200 with every service up, 503 naming Redis after it is stopped](docs/readme/health.svg)
 
 ## Measure
 
-The `compare` commands and `make hand-offs` write their tables to [`measurements.md`](measurements.md), the others only print:
+The `compare` commands and `make hand-offs` write their tables to [`measurements.md`](docs/measurements.md), the others only print:
 
 ```sh
 make compare            # score 3 models x 3 chunkers; the first run downloads several GB of models
@@ -51,18 +51,19 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
 
 ## A unit of work
 
-1. Pick the milestone in [`spec.md`](spec.md); write or sharpen its acceptance criteria first.
-2. Record any choice someone could make differently in [`decisions/`](decisions/README.md).
-3. Write the test that fails, then the code, then the missing cases ([`testing.md`](testing.md)).
+1. Pick the milestone in [`spec.md`](docs/spec.md); write or sharpen its acceptance criteria first.
+2. Record any choice someone could make differently in [`decisions/`](docs/decisions/README.md).
+3. Write the test that fails, then the code, then the missing cases ([`testing.md`](docs/testing.md)).
 4. `make ci` green; commit with explicit paths.
 5. At the end of a milestone: the `audit` skill, then `wrapup`; after a change of the answering prompt or model also the
    label `gate` on the pull request.
 6. A milestone goes to `main` through a pull request: `git push -u origin <branch>`,
    `gh pr create`, CI green, `gh pr merge --squash --delete-branch`. The owner confirms each of the three:
    the guard stops an agent there, and the agent first says what goes out and which checks passed. CI runs on pull
-   requests and on pushes to `main`; pushing a branch alone runs nothing.
-7. Update [`status.md`](status.md) when a milestone criterion passes; add a lesson when something
-   went wrong ([`lessons.md`](lessons.md)).
+   requests and on pushes to `main`; pushing a branch alone runs nothing. After the merge `make github-links` follows every
+   link of the README and of this page on GitHub.
+7. Update [`status.md`](docs/status.md) when a milestone criterion passes; add a lesson when something
+   went wrong ([`lessons.md`](docs/lessons.md)).
 
 ## Commits
 
@@ -82,15 +83,15 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
 | Git hooks | `.githooks/`, `tools/git_hooks/` | secrets, big files, Python that ruff refuses, red tests; bad commit messages |
 | Lint | `pyproject.toml` | blocking calls in async code (ruff `ASYNC`), layer breaks (import-linter), type holes (basedpyright, warnings fail) |
 | Audit clock | `tools/audit_due.py` | more than 20 commits without a quality audit |
-| Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md` or README, a README number that `measurements.md` does not have, incomplete decision records, test counts that differ from pytest, a done milestone without an audit, an open item that no coming milestone takes, a README status behind `status.md` |
+| Docs check | `tools/docs_check.py` | dead links, this page outside the main folder, an oversized `CLAUDE.md` or README, a README number that `measurements.md` does not have, incomplete decision records, test counts that differ from pytest, a done milestone without an audit, an open item that no coming milestone takes, a README status behind `status.md` |
 
 Each guardrail except lint has tests in `tests/repo_tools/`, including what it must let through.
 `timeout 60 git push --force origin main`, for example, ends with exit 2 and "rewrites or deletes pushed history; push a
 new commit instead".
 
-![The Bash hook refusing a force push, a .env read and git add -A, and allowing a normal commit](readme/guard.svg)
+![The Bash hook refusing a force push, a .env read and git add -A, and allowing a normal commit](docs/readme/guard.svg)
 
-Both images on this page are captured from the running system by [`tools/readme_media.py`](../tools/readme_media.py)
+Both images on this page are captured from the running system by [`tools/readme_media.py`](tools/readme_media.py)
 (`make readme-media`, after `make up`); nothing in them is drawn by hand.
 
 Two settings in `.claude/settings.json` are not guardrails: `attribution` set to empty strings

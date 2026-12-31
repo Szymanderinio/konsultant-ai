@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model index tables compare compare-search compare-answers compare-agent compare-guards compare-masking hand-offs judge gate ci
+.PHONY: help install up down dev format lint test test-integration test-corpus docs-check github-links audit-due readme-media corpus lemma-model index tables compare compare-search compare-answers compare-agent compare-guards compare-masking hand-offs judge gate ci
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -81,7 +81,10 @@ judge:  ## mark answers with the candidates for the judge (needs Ollama with `qw
 gate:  ## refuse a prompt or a model that answers 20 questions worse (needs `make corpus` and a Claude key; costs about 0.25 USD)
 	uv run $(if $(DRAW),--group embeddings --group lemmas) python -m konsultant_ai.evaluation.gate $(if $(DRAW),--draw)
 
-readme-media: up lemma-model  ## recapture the images of docs/contributing.md from the running system
+readme-media: up lemma-model  ## recapture the images of CONTRIBUTING.md from the running system
 	uv run --group embeddings --group lemmas python tools/readme_media.py
+
+github-links:  ## after a merge: every link of the README and CONTRIBUTING.md, as GitHub shows them
+	uv run python tools/github_links.py
 
 ci: lint docs-check audit-due test  ## what every commit must pass

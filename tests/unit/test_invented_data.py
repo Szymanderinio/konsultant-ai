@@ -9,13 +9,14 @@ from konsultant_ai.corpus.build import ROOT
 ADDRESS = re.compile(r"[\w.+-]+@(?:[\w-]+\.)+[a-z]{2,}", re.IGNORECASE)
 # Reserved for examples and tests by RFC 2606, so nobody can own a mailbox there.
 NOBODY = re.compile(r"[@.](?:example|test|invalid|example\.(?:com|net|org))$", re.IGNORECASE)
-IN_COMMITS = {"noreply@anthropic.com"}  # the line that the commit hook refuses
+# The line that the commit hook refuses, and the address of a repository.
+NO_CUSTOMER = {"noreply@anthropic.com", "git@github.com"}
 FOLDERS = ("eval", "experiments", "tests")
 
 
 def reachable(text: str) -> list[str]:
     found = [match.group() for match in ADDRESS.finditer(text)]
-    return [one for one in found if not NOBODY.search(one) and one not in IN_COMMITS]
+    return [one for one in found if not NOBODY.search(one) and one not in NO_CUSTOMER]
 
 
 @pytest.mark.parametrize(

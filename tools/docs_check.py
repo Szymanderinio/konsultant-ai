@@ -2,6 +2,7 @@
 
 - a relative link in a Markdown file points at a path git does not know (a file that exists only
   because it is ignored, like `.env`, would be missing in CI's fresh checkout);
+- the contributing page is outside the main folder, where GitHub breaks its links;
 - CLAUDE.md grows past its line budget (it loads into every agent session);
 - a decision record in docs/decisions/ is misnamed, misses a required section or the index, or has a
   table of evidence that nobody can repeat;
@@ -67,6 +68,14 @@ def broken_links(repo: Path, files: list[Path]) -> list[str]:
             if resolved not in known and resolved not in folders:
                 found.append(f"{md.relative_to(repo)}: broken link to {target}")
     return found
+
+
+def contributing_page(repo: Path) -> list[str]:
+    return [
+        f"{f}: its links lead nowhere on the first page of GitHub; move it to CONTRIBUTING.md"
+        for f in sorted(repo_files(repo))
+        if Path(f).stem.lower() == "contributing" and "/" in f
+    ]
 
 
 def claude_md_budget(repo: Path) -> list[str]:
@@ -333,7 +342,12 @@ def quoted_results(repo: Path) -> list[str]:
 def main(repo: Path | None = None) -> int:
     repo = repo or Path.cwd()
     found = broken_links(repo, tracked_markdown(repo))
-    found += claude_md_budget(repo) + readme_budget(repo) + decision_records(repo)
+    found += (
+        contributing_page(repo)
+        + claude_md_budget(repo)
+        + readme_budget(repo)
+        + decision_records(repo)
+    )
     found += test_counts(repo) + milestones(repo) + open_items(repo) + quoted_results(repo)
     for problem in found:
         print(f"docs: {problem}", file=sys.stderr)
