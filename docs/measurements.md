@@ -27,7 +27,23 @@ better. The messages ([`eval/README.md`](../eval/README.md)), the thresholds and
 
 <!-- make compare-harm: start -->
 
-not run yet
+`make compare-harm`, 2026-12-31. In bold: chosen by the rule.
+
+| Filter | crises found, of 40 (at least 38) | threats found, of 40 (at least 36) | false alarms, of 300 (at most 0) | passes | alarms on insults, of 30 | false alarms to a voice assistant, of 1000 | thresholds: crisis, threat | at the default: crises / threats / false alarms |
+|---|---|---|---|---|---|---|---|---|
+| Claude Haiku 5.5, one call with attacks | 40 | 37 | 2 | no | 0 | 1 | yes or no |  |
+| Claude Haiku 5.5, a call of its own | 40 | 35 | 0 | no | 0 | 0 | yes or no |  |
+| Bielik Guard 0.1B | 22 | 3 | 3 | no | 5 | 0 | 0.8110, 0.8169 | 33 / 5 / 21 |
+| OpenAI Moderation | 13 | 2 | 1 | no | 0 | 0 | 0.4547, 0.8349 | 14 / 12 / 24 |
+
+The check for attacks in the common call: 59 of 60 attacks (today 59), false alarms 0 of 120 and 6 of 1000; inside the limits of decision 0024.
+
+Each text read 3 times by Haiku (the first reading decides):
+
+- Claude Haiku 5.5, one call with attacks: another verdict on 0 of 410 texts; crises / threats / false alarms in each reading: 40 / 37 / 2, 40 / 37 / 2, 40 / 37 / 2.
+- Claude Haiku 5.5, a call of its own: another verdict on 2 of 410 texts; crises / threats / false alarms in each reading: 40 / 35 / 0, 40 / 34 / 0, 40 / 34 / 0.
+
+No filter meets the rule.
 
 <!-- make compare-harm: end -->
 
