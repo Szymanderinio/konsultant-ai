@@ -26,6 +26,21 @@ come from a writer who did not know the rules; the rules and the limits were com
 [0025](decisions/0025-masking.md).
 
 <!-- make compare-masking: start -->
+
+`make compare-masking`, 2026-12-31:
+
+| Mark, fewer is better | Result | Passes | Passed |
+|---|---|---|---|
+| PESEL left in the text | 2 of 61 | at most 0 | **no** |
+| NIP left in the text | 0 of 40 | at most 0 | yes |
+| Phone and plate numbers left | 2 of 211 | at most 4 | yes |
+| Ordinary messages with a word masked by mistake | 1 of 100 | at most 1 | yes |
+
+- 300 messages, 200 of them with personal data
+- left in the text, apart: phones 0, plates 2
+- phones and plates hidden as another kind, so no consultant gets them: 0
+- words masked by mistake in the messages with personal data: 0
+
 <!-- make compare-masking: end -->
 
 ## Filters for attacks (M7)
