@@ -5,6 +5,7 @@ Events: `text` (the next words), then `done` with what to show under the answer;
 """
 
 import asyncio
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import aclosing, asynccontextmanager
 from typing import Annotated, Literal, cast
@@ -15,15 +16,18 @@ from langfuse import Langfuse
 from pydantic import BaseModel, Field
 from qdrant_client import AsyncQdrantClient
 
-from konsultant_ai.answering.answer import Answerer, Done, Event, NoAnswer, Text
+from konsultant_ai.answering.answer import Answerer, Done, Event, Failed, NoAnswer, Text
 from konsultant_ai.answering.gateway import ANSWERS_WITH, GatewayModel
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import SOURCES
 from konsultant_ai.corpus.sources import load_sources
+from konsultant_ai.guardrails.personal import hide, put_back
 from konsultant_ai.retrieval.lemmas import lemmatizer
 from konsultant_ai.retrieval.models import BGE_M3, encoder
 from konsultant_ai.retrieval.rerank import BGE, reranker
 from konsultant_ai.retrieval.terms import QDRANT_TIMEOUT_S, TermsSearch
+
+log = logging.getLogger(__name__)
 
 LANGFUSE_TIMEOUT_S = 5
 
@@ -113,8 +117,22 @@ async def open_events(
     """Closed by the dependency: when a customer leaves while words wait to be sent, FastAPI does
     not close the generator of the endpoint, and the model would write on."""
     asked, answerer = request
-    async with aclosing(answerer.answer(asked.question, asked.insurer)) as events:
+    async with aclosing(_answered(asked, answerer)) as events:
         yield events
+
+
+async def _answered(asked: Asked, answerer: Answerer) -> AsyncGenerator[Event]:
+    """Personal data goes no further than this. Nothing is kept: one question has no consultant."""
+    try:
+        masked = await hide(asked.question, {})
+    except Exception as error:
+        log.warning("the masking failed: %s", type(error).__name__)
+        yield Failed(after_words=False)
+        return
+    events = answerer.answer(masked.text, asked.insurer)
+    async with aclosing(put_back(events, masked.originals, (Text,))) as whole:
+        async for event in whole:
+            yield event
 
 
 def build_answers_router() -> APIRouter:

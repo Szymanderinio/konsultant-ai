@@ -13,7 +13,7 @@ from konsultant_ai.agent.handoff import Reason
 from konsultant_ai.agent.store import Conversation
 from konsultant_ai.agent.tools import Sent, described
 
-type Part = Literal["model", "search", "policies", "claims"]  # that can fail
+type Part = Literal["model", "search", "policies", "claims", "masking"]  # that can fail
 
 
 class SavedClaim(TypedDict):
@@ -79,9 +79,10 @@ class Turn:
     conversation: Conversation
     today: date
     trace: LangfuseAgent
+    unread: bool = False  # the message may hold personal data that could not be masked
 
 
-def first_state(said: str) -> State:
+def first_state(said: str | None) -> State:
     return State(
         said=said, messages=[], tools=described(), heard=0, tokens=0, steps=0, over=False,
         offered=False, offered_before=False, empty=0, failures={}, reason=None, claim=None,

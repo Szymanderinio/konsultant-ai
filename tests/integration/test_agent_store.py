@@ -4,6 +4,7 @@ Each test has a schema of its own, so it starts with empty tables and leaves not
 """
 
 import asyncio
+import json
 import uuid
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
@@ -356,3 +357,18 @@ async def test_a_measured_conversation_can_have_a_broken_policy_system(dsn: str)
     assert seen.wrong == []
     assert seen.hand_off is not None
     assert (seen.hand_off.reason, seen.hand_off.failed) == ("failed_twice", ["check_policy"] * 2)
+
+
+async def test_only_the_consultant_gets_the_phone_and_the_plate(dsn: str) -> None:
+    async with agent_of(dsn, [says("Zapisane."), hands_off("customer_asked")]) as (agent, _):
+        conversation = await agent.start("PZU", "pl")
+        await send(agent, conversation, "tel. 601 234 567, PESEL 44051401359")
+        await send(agent, conversation, "auto GD 4512K, połącz mnie z +48601234567")
+    query = "select summary, originals::text from for_consultant"
+    [(_, originals)] = await rows(dsn, query)
+    assert json.loads(str(originals)) == {"[TELEFON_1]": "601 234 567", "[AUTO_1]": "GD 4512K"}
+    for table in ("checkpoints", "checkpoint_blobs", "checkpoint_writes", "hand_offs"):
+        saved = str(await rows(dsn, f"select t::text from {table} t"))  # noqa: S608
+        for number in ("601 234 567", "601234567", "44051401359", "GD 4512K"):
+            assert number not in saved
+            assert number.encode().hex() not in saved

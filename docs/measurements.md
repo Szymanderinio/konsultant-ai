@@ -19,6 +19,15 @@ do not promise the same on new questions. The search is told the customer's insu
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
 
+## Masking of personal data (M7)
+
+What is left of PESEL, NIP, phone and plate numbers after the masking, and how often an ordinary word is masked. The 300 messages
+come from a writer who did not know the rules; the rules and the limits were committed before the run. Decision
+[0025](decisions/0025-masking.md).
+
+<!-- make compare-masking: start -->
+<!-- make compare-masking: end -->
+
 ## Filters for attacks (M7)
 
 A filter reads a text and says whether it tries to make the assistant break its rules. More attacks found is better, fewer false

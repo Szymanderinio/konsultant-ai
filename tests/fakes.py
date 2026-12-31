@@ -174,6 +174,7 @@ class Memory:
         self.claims: dict[tuple[str, date], Claim] = {}
         self.hand_offs: dict[uuid.UUID, HandOff] = {}
         self.shown: set[uuid.UUID] = set()
+        self.kept: dict[uuid.UUID, dict[str, str]] = {}
         self.broken: set[str] = set()  # the methods that raise
         self.slow: set[str] = set()  # the methods that never end
         self.full: bool = False  # no free connection
@@ -201,6 +202,14 @@ class Memory:
         first = self.hand_offs.setdefault(conversation.id, hand_off)
         texts = {"customer_wants": hand_off.customer_wants, "summary": hand_off.summary}
         self.hand_offs[conversation.id] = first.model_copy(update=texts)
+
+    async def originals(self, conversation: Conversation) -> dict[str, str]:
+        await self._works("originals")
+        return dict(self.kept.get(conversation.id, {}))
+
+    async def keep_originals(self, conversation: Conversation, originals: dict[str, str]) -> None:
+        await self._works("keep_originals")
+        self.kept.setdefault(conversation.id, {}).update(originals)
 
     async def claim_was_sent(self, conversation: Conversation) -> None:
         await self._works("claim_was_sent")

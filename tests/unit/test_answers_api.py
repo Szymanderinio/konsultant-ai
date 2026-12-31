@@ -18,6 +18,7 @@ from konsultant_ai.api.answers import get_answerer, open_traces
 from konsultant_ai.api.app import create_app
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.sources import Disputed, Source
+from konsultant_ai.guardrails import personal
 from konsultant_ai.retrieval.chunking import Chunk
 from tests.fakes import NO_TRACES
 
@@ -45,9 +46,11 @@ SOURCES = [source("pzu", "PZU", "ac"), source("uniqa", "UNIQA", "ac"), source("o
 class Search:
     def __init__(self) -> None:
         self.documents: set[str] = set()
+        self.asked: list[str] = []
 
     async def chunks(self, question: str, documents: set[str]) -> list[Chunk]:
         self.documents = documents
+        self.asked.append(question)
         return [PASSAGE] if question else []
 
 
@@ -227,3 +230,22 @@ async def test_the_lifespan_opens_the_answerer_and_closes_it() -> None:
         assert [name for name, _ in await ask(client, insurer="PZU")] == ["text", "done"]
         assert steps == ["opened"]
     assert steps == ["opened", "closed"]
+
+
+async def test_a_phone_number_goes_no_further_than_the_endpoint() -> None:
+    search, reply = Search(), json.dumps({"sentences": [1], "answer": "[TELEFON_1]: masz 7 dni."})
+    [text, _] = await ask(
+        client_for(reply, search), insurer="PZU", question="601 234 567, ile mam dni?"
+    )
+    assert search.asked == ["[TELEFON_1], ile mam dni?"]
+    assert text == ("text", {"text": "601 234 567: masz 7 dni."})
+
+
+async def test_a_question_that_cannot_be_masked_is_not_asked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(personal, "mask", None)
+    search = Search()
+    [(name, data)] = await ask(client_for(GOOD, search), insurer="PZU")
+    assert (name, search.asked) == ("failed", [])
+    assert "Czy połączyć Cię z konsultantem?" in str(data)

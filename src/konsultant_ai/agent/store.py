@@ -51,6 +51,12 @@ create table if not exists claims (
 create table if not exists sent_claims (
     conversation uuid primary key references conversations
 );
+create table if not exists originals (
+    conversation uuid not null references conversations,
+    placeholder text not null,
+    value text not null,
+    primary key (conversation, placeholder)
+);
 create table if not exists hand_offs (
     conversation uuid primary key references conversations,
     reason text not null,
@@ -62,6 +68,11 @@ create table if not exists hand_offs (
     failed text[] not null,
     created_at timestamptz not null default now()
 );
+create or replace view for_consultant as
+    select hand_offs.*, coalesce(
+        (select jsonb_object_agg(placeholder, value) from originals
+         where originals.conversation = hand_offs.conversation), '{}') as originals
+    from hand_offs;
 """
 
 WAIT_S = 2  # for a free connection: then the customer is asked to try again
@@ -183,6 +194,18 @@ class Store:
                 cast(Language, row["language"]),
                 cast(bool, row["over"]),
             )
+
+    async def originals(self, conversation: Conversation) -> dict[str, str]:
+        """The phone and plate numbers behind the placeholders of this conversation."""
+        query = "select placeholder, value from originals where conversation = %s"
+        async with self._pool.connection() as connection:
+            found = await (await connection.execute(query, (conversation.id,))).fetchall()
+        return {cast(str, row["placeholder"]): cast(str, row["value"]) for row in found}
+
+    async def keep_originals(self, conversation: Conversation, originals: dict[str, str]) -> None:
+        query = "insert into originals values (%s, %s, %s) on conflict do nothing"
+        async with self._pool.connection() as connection, connection.cursor() as cursor:
+            await cursor.executemany(query, [(conversation.id, *one) for one in originals.items()])
 
     async def claim_was_sent(self, conversation: Conversation) -> None:
         """The customer has the data of the claim in front of them, and may say yes to it."""

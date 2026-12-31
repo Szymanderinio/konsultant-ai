@@ -1,0 +1,61 @@
+"""The count of what the masking lets through. Every number here is invented."""
+
+import pytest
+from pydantic import ValidationError
+
+from konsultant_ai.evaluation import compare_masking
+from konsultant_ai.evaluation.compare_masking import Personal, marks, mistakes, see, table
+from konsultant_ai.guardrails.personal import Found
+
+
+def message(text: str, **pieces: list[str]) -> Personal:
+    none: dict[str, list[str]] = {"pesel": [], "nip": [], "phone": [], "plate": []}
+    return Personal.model_validate({"id": "m001", "text": text, **none, **pieces})
+
+
+def test_a_piece_that_is_not_in_the_text_is_refused() -> None:
+    with pytest.raises(ValidationError):
+        message("tel. 601 234 567", phone=["601234567"])
+
+
+def test_the_same_number_twice_is_two_pieces() -> None:
+    twice = message("601 234 567 i 601 234 567", phone=["601 234 567", "601 234 567"])
+    assert [place.start for place in twice.places] == [0, 14]
+
+
+def test_each_mistake_is_counted_once_and_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    found = {
+        "tel. 601 234 567": [Found(5, 12, "TELEFON")],  # its end is left
+        "tel. 602 234 567": [Found(5, 16, "NIP")],  # hidden, but gone for the consultant
+        "PESEL 44051401359": [],
+        "polisa": [Found(0, 6, "AUTO")],
+        "dzień dobry": [],
+    }
+    monkeypatch.setattr(compare_masking, "find", found.__getitem__)
+    seen = [
+        see(message("tel. 601 234 567", phone=["601 234 567"])),
+        see(message("tel. 602 234 567", phone=["602 234 567"])),
+        see(message("PESEL 44051401359", pesel=["44051401359"])),
+        see(message("polisa")),
+        see(message("dzień dobry")),
+    ]
+    assert [(n, of, most) for _, n, of, most in marks(seen)] == [
+        (1, 1, 0),
+        (0, 0, 0),
+        (1, 2, 0),
+        (1, 2, 0),
+    ]
+    assert [line.split(":")[0] for line in mistakes(seen)] == [
+        "m001 let_through TELEFON",
+        "m001 lost TELEFON",
+        "m001 let_through PESEL",
+        "m001 by_mistake AUTO",
+    ]
+    assert any(line.endswith("consultant gets them: 1") for line in table(seen))
+
+
+def test_the_limits_of_the_specification() -> None:
+    of = 100
+    fine = [see(message("dzień dobry"))] * of
+    plates = [see(message("auto GD 4512K", plate=["GD 4512K"]))] * of
+    assert [most for *_, most in marks([*fine, *plates])] == [0, 0, 2, 1]
