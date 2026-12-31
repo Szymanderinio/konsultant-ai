@@ -57,10 +57,12 @@ GAP = "[ -]{0,2}"
 MIXED = rf"(?:(?:{CITY}){GAP}{CITY_SHAPE}|(?:{COUNTY}){GAP}{COUNTY_SHAPE})"
 CODE = rf"(?:{COUNTY}|{CITY})"
 
+CYRILLIC_LIKE = "ABCEHIKMOPTX"  # the letters that Ukraine uses: the same in both alphabets
 ABROAD = (
-    r"[A-ZÄÖÜ]{1,3}-[A-Z]{1,2} ?\d{1,4}"  # Germany
-    r"|[A-Z]{2} ?\d{4} ?[A-Z]{2}"  # Ukraine
-    r"|[A-Z]{2}\d{2} ?[A-Z]{3}"  # the United Kingdom
+    r"(?!C-HR|CR-V|HR-V|GT-R|OC-AC|AC-OC)[A-ZÄÖÜ]{1,3}-[A-Z]{1,2} ?\d{1,4}"  # Germany
+    rf"|(?!OC|PO)[{CYRILLIC_LIKE}]{{2}} ?\d{{4}} ?(?!OC)[{CYRILLIC_LIKE}]{{2}}"  # Ukraine
+    r"|[A-Z]{2}-\d{3}-[A-Z]{2}"  # France
+    r"|(?![A-Z]X)[A-Z]{2}\d{2} ?[A-Z]{3}"  # the United Kingdom, not "IX35 ROK"
     r"|\d[A-Z][A-Z0-9] ?\d{4}"  # Czechia
     r"|\d{4} ?[A-Z]{2}-\d"  # Belarus
 )
@@ -69,17 +71,28 @@ UNIT = r"(?:km|cm|mm|kg|kw|hp|h|z[łl]|gr|eur|usd|pln|tys)\b"
 NOT_A_CODE = "ID|WZ|FV"
 VOLKSWAGEN = r"(?!VW\b)"  # a code of Wroclaw too, for the time after DW and DX
 A_WORD = "po|we|ok|lub|ma"
+THOUSANDS = r"(?:MA|OK|PO|WE) \d\d000"  # "AUTO MA 85000 PRZEBIEGU"
 SHORT = "str|poz|pl|wg|ona|my|wy|no|it|sz|ccm|op|rp"  # page, item, according to
 
+# The owner's own words, "S5 GRZES". Not "A4 TDI", nor "S8 PRZY" in a message all in capitals.
+POWER = r"(?!\w+[ -]\d{3}(?:KM|KW|HP)|\w+[ -](?:19|20)\d\dR)"
+ENGINE = r"[A-Z]*(?:DI|SI|CI|TI|HP|TD|CE|GT|LINE|COUPE|AWD|HEV)|T\dAWD"
+OWN = (
+    rf"(?:(?<=[a-ząćęłńóśźż].*)|(?=.*[a-ząćęłńóśźż]))[B-GK-PR-TWZ]\d[ -]?(?!(?:{ENGINE})\b)"
+    r"(?=\d*[A-Z])[A-Z0-9]{3,5}"
+)
+FIVE_DIGITS = r"(?:\d{5}|(?:\d\d[ -]\d{3}|\d{3}[ -]\d\d)(?![ -]\d))"
 UPPER = (
-    rf"(?-i:(?<![A-Z0-9-]){VOLKSWAGEN}(?:{MIXED}|(?!(?:{NOT_A_CODE})\b){CODE}{GAP}\d{{5}}"
+    rf"(?-i:(?<![A-Z0-9-]){VOLKSWAGEN}(?:{MIXED}|(?!(?:{NOT_A_CODE})\b|{THOUSANDS}){CODE}{GAP}{FIVE_DIGITS}"
     # A code that does not exist is a mistyped one, when the rest has the shape of a plate.
-    rf"|[A-Z]{{2,3}}[ -](?:{FIVE_SIGNS})"
-    rf"|[A-Z]\d[ -]?(?=\d*[A-Z])[A-Z0-9]{{3,5}}|{ABROAD})(?![A-Z0-9])(?! ?(?i:{UNIT})))"
+    rf"|{POWER}[A-Z]{{2,3}}[ -](?:{FIVE_SIGNS})"
+    rf"|{OWN}|{ABROAD})(?![A-Z0-9])(?! ?(?i:{UNIT})))"
 )
 # "po 12345", "po125m od domu", "po250zl": after a word a number stays. "po12345" is a plate.
+# "po 4512k" is one too: Poznan writes most of its plates so.
 AFTER_A_WORD = (
-    rf"(?:{A_WORD})(?: \d+[a-z]?\b|(?:\d{{1,4}}|\d{{1,3}}[a-z])\b| ?\dx\d+\b| ?\d+{UNIT})"
+    rf"(?:{A_WORD})(?: (?!\d{{4}}[acfjknpsuvxy]\b)\d+[a-z]?\b"
+    rf"|(?:\d{{1,4}}|\d{{1,3}}[a-z])\b| ?\dx\d+\b| ?\d+{UNIT})"
 )
 LOWER = (
     rf"(?<![\w-]){VOLKSWAGEN}(?!\w+ ?(?:19|20)\d\dr)(?!{AFTER_A_WORD})"
@@ -118,4 +131,24 @@ AFTER_NUMBER = (  # here "po" is Poznan
     rf"(?<=\b(?:nr|numer\w?) rej\w*\W{{1,3}}){CODE} ?\d{{5}}(?!\w)(?! ?{UNIT})"
 )
 
-PLATES = (UPPER, LOWER, AFTER_PLATE_WORD, ANY_CASE, AFTER_NUMBER, AFTER_CAR_WORD)
+# Abroad, or with a space before the last letters: only after a word for a plate or for a car.
+AFTER_ANY_WORD = rf"(?<=\b(?:{PLATE_WORD}|{CAR_WORD})\W{{1,3}}{BETWEEN})"
+MAKE = "VW|MG|DS|BMW|KIA|BYD|MAN|DAF|GMC|RAM|OC|AC"
+SPACED = (
+    rf"{AFTER_ANY_WORD}(?-i:(?=.*[a-ząćęłńóśźż]|(?<=[a-ząćęłńóśźż].*))(?!(?:{MAKE})\b)"
+    r"(?:[A-Z]{1,3} [A-Z]{1,2} \d{2,4}"
+    r"|[A-Z]{1,2} \d{2,3} [A-Z]{2,3}"
+    rf"|(?:{CITY}) \d{{4}} [A-Z]|(?:{COUNTY}) \d{{3}} [A-Z])(?![A-Z0-9])(?! ?(?i:{UNIT})))"
+)
+ABROAD_IN_ANY_CASE = rf"{AFTER_ANY_WORD}(?!(?:{A_WORD}|{MAKE})\b)(?:{ABROAD})(?!\w)(?! ?{UNIT})"
+
+PLATES = (
+    SPACED,
+    ABROAD_IN_ANY_CASE,
+    UPPER,
+    LOWER,
+    AFTER_PLATE_WORD,
+    ANY_CASE,
+    AFTER_NUMBER,
+    AFTER_CAR_WORD,
+)

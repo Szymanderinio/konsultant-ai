@@ -129,6 +129,41 @@ PLATE, PHONE = "[AUTO_1]", "[TELEFON_1]"
         ("526 781 23 44 00-950 Warszawa", "[NIP] 00-950 Warszawa"),  # a mobile phone inside
         ("tel 48225550147", f"tel {PHONE}"),
         ("KRAP512 601 234 567", f"{PLATE} {PHONE}"),
+        ("pesel 4405140135", "pesel [PESEL]"),  # a digit is missing
+        ("PESEL: 440514013599", "PESEL: [PESEL]"),  # one too many
+        ("mój pesel to 440514 0135", "mój pesel to [PESEL]"),
+        ("nip firmy 526104082", "nip firmy [NIP]"),
+        ("NIP: 52610408288", "NIP: [NIP]"),
+        ("mam lat 68 605 12 44 81", f"mam lat 68 {PHONE}"),
+        ("kom. 0601-234-567", f"kom. {PHONE}"),
+        ("tel. 012/421-55-60", f"tel. {PHONE}"),
+        ("dzwońcie 5 1 2 3 3 4 5 5 6", f"dzwońcie {PHONE}"),
+        ("tel. 6012345678", f"tel. {PHONE}"),
+        ("sprawca \u0410\u0410 4512 \u0412\u0421", f"sprawca {PLATE}"),  # Cyrillic letters
+        ("sprawca KR 45 120, uciekł", f"sprawca {PLATE}, uciekł"),
+        ("kia ceed po 4512k", f"kia ceed {PLATE}"),
+        ("wjechał we mnie FG-482-KL", f"wjechał we mnie {PLATE}"),
+        ("moja tablica to W1 KASIA", f"moja tablica to {PLATE}"),
+        ("na rejestracji S5 GRZES, czarny", f"na rejestracji {PLATE}, czarny"),
+        ("czarny golf S5 GRZES", f"czarny golf {PLATE}"),
+        ("nip 299-007-13-64 663749064", f"nip [NIP] {PHONE}"),  # 00 inside is not abroad
+        ("NIP w załączniku. Kontakt: 089 564 32 39", f"NIP w załączniku. Kontakt: {PHONE}"),
+        ("pesel wyślę sms z 48720104448", f"pesel wyślę sms z {PHONE}"),
+        ("od 2024 +49 171 5530987", f"od 2024 {PHONE}"),
+        ("kontakt601234567", f"kontakt{PHONE}"),
+        ("sprawca KR 451 20, uciekł", f"sprawca {PLATE}, uciekł"),
+        ("rejestracja ZGL 123 A", f"rejestracja {PLATE}"),
+        ("kontakt 0693097100", f"kontakt {PHONE}"),  # a chance NIP, but no NIP begins with 0
+        ("dzwonić pod 043 401 94 18", f"dzwonić pod {PHONE}"),
+        ("moj numer 380 67 607 38 64", f"moj numer {PHONE}"),
+        ("tel. 00 380 67 8869625", f"tel. {PHONE}"),
+        ("rejestracja DW 4512 K", f"rejestracja {PLATE}"),
+        ("moje auto GA 259 LX stoi", f"moje auto {PLATE} stoi"),
+        ("sprawca B MR 2094 uciekł", f"sprawca {PLATE} uciekł"),
+        ("nr rej. hh-py 8093", f"nr rej. {PLATE}"),
+        ("tablice AB 123 CD, Włoch", f"tablice {PLATE}, Włoch"),
+        ("ciężarówka, nr rej. CJ 25 XYB", f"ciężarówka, nr rej. {PLATE}"),
+        ("rejestracja ai5242mx", f"rejestracja {PLATE}"),
         ("sprawca KRB 4182 odjechał", f"sprawca {PLATE} odjechał"),
     ],
 )
@@ -173,6 +208,28 @@ def test_personal_data_is_hidden(said: str, read: str) -> None:
         "rejestracja auta SZK000123, rejestracja, polisa PL123456",
         "rejestracja szkody REF 48213, rejestracja XC60 12.05.2024, rejestracja Q5 12 maja",
         "blacharz mówi: Golf MK7 2019, blacharz MK7 2019",
+        "Audi A4 TDI z 2012, Skoda 2.0 TDI 150KM 2019, Seat 1.5 TSI 150KM 2020",
+        "Honda CR-V 2012, Toyota C-HR 2020, Honda HR-V 2016",
+        "Golf R32, Volvo S6 T6AWD, Peugeot E2 GTLINE",
+        "ul. Lipowa 12/34 00-950 Warszawa, ul. Długa 512 34-567 Kraków",
+        "DLACZEGO OC 2100 ZL?",
+        "STOJE NA A4 KOLO OPOLA, NA S8 PRZY ZJEZDZIE",
+        "AUTO MA 85000 PRZEBIEGU",
+        "przebieg 85000 2015 rok, przebieg 60123 2015",
+        "nr zam. 601234567, nr klienta 512334556, nr zgłoszenia 601 234 567, ref nr 512334556",
+        "REGON 512-334-556, regon firmy 512 334 556",
+        "stoję tu: 52.2296756, 21.0122287",
+        "KRS 0000195127, KRS 0000207853",
+        "VW PASSAT B8 2005 3.6 HDI 195KW, MEGANE 3 GDI 250HP",
+        "HYUNDAI IX35 ROK 2017",
+        "zam. 601234567, ID klienta 614423688",
+        "polisa_957854677.pdf w załączniku",
+        "auto MG ZS 2020, auto VW ID 3, auto VW UP 2015, sprawca w BMW M 3",
+        "auto BMW M 340, sprawca w KIA EV 600",
+        "ZA OC 2100 TO DUZO, PO 1200 MA BYC, TO 2100 OC I AC",
+        "Audi A4 AVANT 2012",
+        "wpłata DW 12 345 678",
+        "kod 3001234569",  # the check digit is right, but no NIP has 00 there
         "PROSZĘ O REJESTRACJĘ SZKODY Z 12.05.2024",
         "REJESTRACJA AUTA Z 2015 ROKU, REJESTRACJA DO 14 DNI, REJESTRACJA W 2026",
         "BLACHARZ CHCE 4500 ZŁ, a tablice kosztują 180 zł",
@@ -263,7 +320,6 @@ async def test_the_customer_reads_the_number_itself(pieces: list[str], shown: li
         ("numer przelewu 541 780 439 061", "numer przelewu 541 [TELEFON_1]"),
         ("mam wy 13424 od roku", "mam wy 13424 od roku"),
         ("Yamaha MT-07, TK 8981", "Yamaha MT-07, TK 8981"),
-        ("sprawca B MR 2094", "sprawca B MR 2094"),
     ],
 )
 def test_the_known_mistakes_of_decision_0025(said: str, read: str) -> None:
@@ -317,7 +373,12 @@ def pesel() -> str:
 
 
 def nip() -> str:
-    while (check := weighed(number := digits(9), (6, 5, 7, 2, 3, 4, 5, 6, 7)) % 11) == 10:
+    # The ministry of finance gives out no other: [1-9]((\d[1-9])|([1-9]\d))\d{7}.
+    while (
+        (check := weighed(number := digits(9), (6, 5, 7, 2, 3, 4, 5, 6, 7)) % 11) == 10
+        or number[0] == "0"
+        or number[1:3] == "00"
+    ):
         pass
     return f"{number}{check}"
 

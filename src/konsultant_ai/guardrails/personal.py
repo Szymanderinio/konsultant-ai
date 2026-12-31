@@ -20,7 +20,7 @@ from typing import Literal, NamedTuple, Protocol, override
 from presidio_analyzer import EntityRecognizer, Pattern, PatternRecognizer, pattern_recognizer
 from presidio_analyzer.predefined_recognizers import PhoneRecognizer, PlPeselRecognizer
 
-from konsultant_ai.guardrails.plates import PLATES
+from konsultant_ai.guardrails.plates import CYRILLIC_LIKE, PLATES
 
 type Kind = Literal["PESEL", "NIP", "TELEFON", "AUTO"]
 
@@ -31,10 +31,12 @@ LONGEST = 20  # signs of a placeholder, with room to spare
 # Presidio waits 60 s for a pattern, then skips it with a line in the log.
 pattern_recognizer.REGEX_TIMEOUT_SECONDS = LIMIT_S
 
-# A number copied from a page or a PDF has other spaces and dashes. One sign for one sign, so that
-# every place in the text stays the same.
+# A number copied from a page or a PDF has other spaces and dashes, and a Ukrainian types a plate
+# with letters that only look Latin. One sign for one sign, so that every place stays the same.
+CYRILLIC = "\u0410\u0412\u0421\u0415\u041d\u0406\u041a\u041c\u041e\u0420\u0422\u0425"
 PLAIN = str.maketrans(
     dict.fromkeys("\t\u00a0\u2002\u2003\u2007\u2009\u200a\u200b\u202f\u2060\ufeff", " ")
+    | dict(zip(CYRILLIC, CYRILLIC_LIKE, strict=True))
     | dict.fromkeys("\u00ad\u2010\u2011\u2012\u2013\u2014\u2015\u2212", "-")
 )
 
@@ -52,14 +54,22 @@ ACCOUNT = r"(?<!\d)(?:PL ?)?\d\d(?: ?\d{4}){6}(?!\d)"
 PARCEL_LOCKER = r"\bpaczkoma\w+\W{1,3}[A-Z]{3}\d{2,3}[A-Z]{1,3}\b"
 # "PL 440514 01359" is a PESEL, and SZK1234 a car from Zabrze.
 OURS = r"\b(?:PL-?\d{6}|PL \d{6}(?!(?:[ ./-]?\d){4})|SZK-\d+|SZK ?\d{6})\b"
-SAFE = re.compile(rf"{OURS}|{VIN}|{ACCOUNT}|{PARCEL_LOCKER}", re.IGNORECASE)
+TOWN = r"(?<![\d-])\d\d-\d{3}(?=,? [^\W\d])"  # 00-950 Warszawa, after the number of a house
+PLACE = r"\b\d\d?\.\d{4,}[,;]? ?\d\d?\.\d{4,}\b"  # from a map
+SAFE = re.compile("|".join((OURS, VIN, ACCOUNT, PARCEL_LOCKER, TOWN, PLACE)), re.IGNORECASE)
 MONEY = re.compile(r"\s*(?:z[łl](?:ot\w+)?|pln|euro?|tys(?:i\w+)?)\b", re.IGNORECASE)
 ORDER = r"(?:zam[oó]wieni|faktur|regon|zleceni|paczk|przesy[lł]k)\w{0,3}"
-NUMBER = r"(?:nr|numer\w?)"
-AFTER_ORDER = re.compile(rf"\b(?:{ORDER}|regon \w+)\W{{1,3}}$", re.IGNORECASE)
+NUMBER = r"(?:nr|numer\w?|id)"
+# Only next to "nr": "proszę o ofertę 601234567" is a phone.
+CASE = (
+    rf"(?:{ORDER}|zam|zlec|ref|(?:klient|zg[lł]oszeni|spraw|transakcj|reklamacj|wnios|um[oó]w"
+    r"|ofer|kalkulacj|certyfikat|referencyjn)\w{0,3})"
+)
+AFTER_ORDER = re.compile(rf"\b(?:{ORDER}|zam|zlec)\W{{1,3}}$", re.IGNORECASE)
+AFTER_REGON = re.compile(r"\bregon(?: \w+)?\W{1,3}$", re.IGNORECASE)
 TO_CALL = re.compile(r"\b(?:tel|kom[oó]rk|kontakt)\w*\W{0,3}[^\d.;!?]{0,40}$", re.IGNORECASE)
 NUMBER_OF_ORDER = re.compile(
-    rf"\b(?:{ORDER}\W{{1,3}}{NUMBER}|{NUMBER}\W{{1,3}}{ORDER})\W{{1,3}}$", re.IGNORECASE
+    rf"\b(?:{CASE}\W{{1,3}}{NUMBER}|{NUMBER}\W{{1,3}}{CASE})\W{{1,3}}$", re.IGNORECASE
 )
 
 
@@ -105,6 +115,9 @@ class _Nip(PatternRecognizer):
     @override
     def validate_result(self, pattern_text: str) -> bool:
         *digits, check = _digits(pattern_text)
+        # The pattern in the schemas of the ministry of finance (TNrNIP). "0601234567" is a phone.
+        if digits[0] == 0 or digits[1:3] == [0, 0]:
+            return False
         weights = (6, 5, 7, 2, 3, 4, 5, 6, 7)
         return check == sum(d * w for d, w in zip(digits, weights, strict=True)) % 11
 
@@ -168,12 +181,16 @@ PESEL_WITH_ITS_CHECK = _rule(
     checked=_Pesel,
 )
 # In this order: what an earlier rule has found, a later one leaves alone.
+PESEL_OR_TWO_LINES = rf"(?:{PESEL}|{IN_TWO_LINES})"
+MISTYPED_PESEL = r"(?:\d{10}|\d{12}|\d{6}[ -](?:\d{4}|\d{6}))(?!\d)"
 RULES: list[_Rule] = [
     # A mistyped number is somebody's data too, so next to its name the check digit does not count.
     _rule(
         "PESEL",
-        rf"(?<=\bpesel\w*\D{{0,20}})(?<!\+)(?<!{PHONE_WORD})(?:{PESEL}|{IN_TWO_LINES})",
+        rf"(?<=\bpesel\w*\D{{0,20}})(?<!\+)(?<!{PHONE_WORD})(?!{WITH_48}){PESEL_OR_TWO_LINES}",
         rf"(?<![\w+])(?!{WITH_48})(?:{PESEL_AS_WRITTEN})(?=\D{{1,20}}pesel)",
+        # A digit is missing, or there is one too many.
+        r"(?<=\bpesel[^\W\d]*(?: [^\W\d]{2,8})?\W{0,3})" + MISTYPED_PESEL,
     ),
     PESEL_WITH_ITS_CHECK,
     # Mistyped and far from the name: a wife, a co-owner. With a birthday in it it is no phone.
@@ -184,12 +201,13 @@ RULES: list[_Rule] = [
     _rule(
         "TELEFON",
         rf"(?<![\d+])(?:\+|00){POLISH}",
-        rf"(?<![\d+])(?<!\d )\+(?!{POLISH})[1-9]\d{{0,2}}(?:[ ()-]{{0,2}}\d){{6,12}}(?!\d)",
-        rf"(?<![\d+])(?<!\d )00(?!{POLISH})[1-9](?:[ ()-]{{0,2}}\d){{9,14}}(?!\d)",
+        rf"(?<![\d+])\+(?!{POLISH})[1-9]\d{{0,2}}(?:[ ()-]{{0,2}}\d){{6,12}}(?!\d)",
+        rf"(?<![\d+])(?<!\d[ -])00(?!{POLISH})[1-9](?:[ ()-]{{0,2}}\d){{9,14}}(?!\d)",
     ),
     _rule(
         "NIP",
-        rf"(?<=\bnip\w*\D{{0,30}}){NIP}",
+        rf"(?<=\bnip\w*\D{{0,30}})(?!0){NIP}",
+        r"(?<=\bnip[^\W\d]*(?: [^\W\d]{2,8})?\W{0,3})(?:\d{9}|\d{11})(?!\d)",
         *(
             rf"(?<![\w+-])(?<!\d ){one}(?=\D{{1,20}}\bnip)"
             for one in NIP_ONE_PIECE + NIP_WITH_SPACES
@@ -206,11 +224,16 @@ RULES: list[_Rule] = [
     _rule(
         "TELEFON",
         # Not the end of a plate, but "numer601234567" is a phone.
-        r"(?:(?<!\w)|(?<=[^\W\d]{5}|\b(?:tel|nr|kom)))(?:(?:\+|00)?48[ -]?)?"
+        r"(?:(?<!\w)|(?<=[^\W\d_]{5}|\b(?:tel|nr|kom)))(?:(?:\+|00)?48[ -]?|0[ -]?)?"
         + rf"(?:{MOBILE})\d(?:{DIGIT}){{6}}(?!-?\d)",
         rf"(?<=\b(?:tel|telefon|nr|numer)\W?)\d(?:{DIGIT}){{8}}(?!\d)",
-        rf"(?<!\d)\(?0 ?(?:{AREA})\)?[ -]\d(?:{DIGIT}){{6}}(?!\d)",  # as people dialled before 2010
-        rf"(?<!\w)(?:48[ -]?)?\(?(?:{AREA})\)?[ -](?:\d{{3}}[ -]\d\d[ -]\d\d|\d{{7}})(?!\d)",
+        rf"(?<![\w+])(?:00 ?)?380(?:{DIGIT}){{9}}(?!\d)",  # Ukraine, without the plus
+        # As people dialled before 2010.
+        rf"(?<!\d)\(?0 ?(?:{AREA})\)?[ /-]\d(?:{DIGIT}){{6}}(?!\d)",
+        rf"(?<={PHONE_WORD})(?:{MOBILE})\d(?:{DIGIT}){{7}}(?!\d)",  # one digit too many
+        # "mam lat 68 605 12 44 81" ends with a mobile phone.
+        rf"(?<!\w)(?!\d\d (?:{MOBILE})\d(?: \d\d){{3}}(?!\d))(?:48[ -]?)?"
+        + rf"\(?(?:{AREA})\)?[ -](?:\d{{3}}[ -]\d\d[ -]\d\d|\d{{7}})(?!\d)",
     ),
     ("TELEFON", PHONES),
     PESEL_WITH_ITS_CHECK,  # both again, now that no phone is in front of them
@@ -259,12 +282,15 @@ def _something_else(text: str, start: int, end: int) -> bool:
     if number.startswith("+"):
         return False
     short = len(_digits(number)) < 9 and not number.startswith("00")
-    car = re.search(rf"^[1-9][ -]|\.\d$|/(?:19|20)\d\d$|^(?:{DATE})", number)
+    car = re.search(rf"^[1-9][ -]\d\d|\.\d$|(?:/|^\d{{5}} )(?:19|20)\d\d$|^(?:{DATE})", number)
     # An order is mostly in one piece, a phone in groups.
-    order = NUMBER_OF_ORDER.search(before) or (
-        number.isdigit() and AFTER_ORDER.search(before) and not TO_CALL.search(before)
+    order = (
+        NUMBER_OF_ORDER.search(before)
+        or AFTER_REGON.search(before)
+        or (number.isdigit() and AFTER_ORDER.search(before) and not TO_CALL.search(before))
     )
-    return bool(short or car or order or MONEY.match(text, end))
+    file = before.endswith("_")  # "polisa_601234567.pdf"
+    return bool(short or car or order or file or MONEY.match(text, end))
 
 
 def mask(text: str, originals: Mapping[str, str]) -> Masked:
