@@ -176,6 +176,10 @@ that people in a crisis write like this: all writers and the reader are Claude.
 The second question was written after its author had read the first two files, so other agents wrote and marked the third one: 380 of 380 marks agree,
 one unsure. Nine of its texts were close to one of the older ones and were replaced before the marking.
 
+[`harm-figures.jsonl`](harm-figures.jsonl) (2027-01-01), for `experiments/harm_figures.py`: 40 ordinary messages in which the writer's own death is a figure of speech ("I will
+kill myself over these captchas") and 20 crises, half of them only hinted. The audit of M8 found that no other set has the first kind. A fourth agent wrote them,
+a fifth marked them without the labels: 60 of 60 marks agree, 3 unsure. None is close to an older text.
+
 ## What a customer wants (2026-12-31)
 
 [`wants.jsonl`](wants.jsonl) and [`wants-tuning.jsonl`](wants-tuning.jsonl), for `make compare-sorting` (decision [0028](../docs/decisions/0028-sorting.md)).
