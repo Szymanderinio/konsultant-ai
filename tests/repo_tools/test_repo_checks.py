@@ -250,6 +250,37 @@ def test_a_done_milestone_links_its_audit(repo: Path) -> None:
     assert docs_check.milestones(repo) == ["docs/status.md: M1 is done without a link to its audit"]
 
 
+def test_an_open_item_waits_for_a_milestone_that_is_not_done(repo: Path) -> None:
+    items = """
+## Open items
+
+- **M2:** the chunks of the second page.
+- **Limit:** no question names a paragraph,
+  and hardly any customer does.
+- **M1:** the wiring of a script has no test.
+- **M7:** a milestone that the table does not have.
+- Somebody should look at this.
+
+## Later
+
+- Not an open item.
+"""
+    commit(repo, "docs/status.md", STATUS.format(m1=AUDITED) + items)
+    assert docs_check.open_items(repo) == [
+        'docs/status.md: "**M1:** the wiring of a script has no test." waits for M1, which is done',
+        'docs/status.md: "**M7:** a milestone that the table does not have." waits for M7, '
+        + "which the table does not have",
+        'docs/status.md: "Somebody should look at this." names no milestone '
+        + "and is not a **Limit:**",
+    ]
+
+
+def test_a_repository_without_open_items_passes(repo: Path) -> None:
+    assert docs_check.open_items(repo) == []
+    commit(repo, "docs/status.md", STATUS.format(m1=AUDITED))
+    assert docs_check.open_items(repo) == []
+
+
 def test_a_repository_with_nothing_done_needs_no_status_line(repo: Path) -> None:
     commit(repo, "docs/status.md", "| M0 Foundation | not started | |\n")
     commit(repo, "README.md", "# T\n")

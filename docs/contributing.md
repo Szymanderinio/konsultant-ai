@@ -82,7 +82,7 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
 | Git hooks | `.githooks/`, `tools/git_hooks/` | secrets, big files, Python that ruff refuses, red tests; bad commit messages |
 | Lint | `pyproject.toml` | blocking calls in async code (ruff `ASYNC`), layer breaks (import-linter), type holes (basedpyright, warnings fail) |
 | Audit clock | `tools/audit_due.py` | more than 20 commits without a quality audit |
-| Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md` or README, a README number that `measurements.md` does not have, incomplete decision records, test counts that differ from pytest, a done milestone without an audit, a README status behind `status.md` |
+| Docs check | `tools/docs_check.py` | dead links, an oversized `CLAUDE.md` or README, a README number that `measurements.md` does not have, incomplete decision records, test counts that differ from pytest, a done milestone without an audit, an open item that no coming milestone takes, a README status behind `status.md` |
 
 Each guardrail except lint has tests in `tests/repo_tools/`, including what it must let through.
 `timeout 60 git push --force origin main`, for example, ends with exit 2 and "rewrites or deletes pushed history; push a

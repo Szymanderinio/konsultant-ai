@@ -9,6 +9,8 @@
 - a test count in docs/testing.md differs from what pytest collects in that folder;
 - a milestone is `done` in docs/status.md without a link to its audit, or the Status block at the
   top of the README does not name the last one done;
+- an open item in docs/status.md begins with neither `**Limit:**` nor a milestone that is not done
+  yet (`**M11:**`): a finished milestone leaves nothing behind that nobody takes;
 - a result that the README quotes differs from docs/measurements.md, or the README lost it.
 Stdlib only.
 """
@@ -158,6 +160,9 @@ def test_counts(repo: Path) -> list[str]:
 
 
 MILESTONE_DONE = re.compile(r"^\| (M\d+) [^|]*\| done \|(.*)$", re.MULTILINE)
+MILESTONE = re.compile(r"^\| (M\d+) [^|]*\| ([^|]+) \|", re.MULTILINE)
+OPEN_ITEMS = re.compile(r"^## Open items\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+OPEN_ITEM = re.compile(r"^- (?=(?:\*\*(M\d+|Limit):\*\* )?)(.*)$", re.MULTILINE)
 README_STATUS = re.compile(r"^> \*\*Status:\*\*.*(?:\n>.*)*", re.MULTILINE)
 
 
@@ -177,6 +182,30 @@ def milestones(repo: Path) -> list[str]:
         if block is None or not re.search(rf"\b{last}\b", block.group(0)):
             said = f"does not name {last}, the last milestone done in docs/status.md"
             found.append(f"README.md: the Status block {said}")
+    return found
+
+
+def open_items(repo: Path) -> list[str]:
+    status = repo / "docs" / "status.md"
+    if not status.exists():
+        return []
+    text = status.read_text(encoding="utf-8")
+    states = {row.group(1): row.group(2) for row in MILESTONE.finditer(text)}
+    section = OPEN_ITEMS.search(text)
+    found: list[str] = []
+    for item in OPEN_ITEM.finditer(section.group(1) if section else ""):
+        taker, said = item.groups()
+        if taker is None:
+            problem = "names no milestone and is not a **Limit:**"
+        elif taker == "Limit":
+            continue
+        elif taker not in states:
+            problem = f"waits for {taker}, which the table does not have"
+        elif states[taker] == "done":
+            problem = f"waits for {taker}, which is done"
+        else:
+            continue
+        found.append(f'docs/status.md: "{said}" {problem}')
     return found
 
 
@@ -300,7 +329,7 @@ def main(repo: Path | None = None) -> int:
     repo = repo or Path.cwd()
     found = broken_links(repo, tracked_markdown(repo))
     found += claude_md_budget(repo) + readme_budget(repo) + decision_records(repo)
-    found += test_counts(repo) + milestones(repo) + quoted_results(repo)
+    found += test_counts(repo) + milestones(repo) + open_items(repo) + quoted_results(repo)
     for problem in found:
         print(f"docs: {problem}", file=sys.stderr)
     return 1 if found else 0
