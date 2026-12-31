@@ -513,11 +513,12 @@ def report(texts: Texts, ask: AskModel, today: Mapping[str, bool]) -> str:
         print(f"{name}, {perf_counter() - start:.0f} s", file=sys.stderr)
         print(f"  false alarms: {json.dumps(results[-1].false_alarms)}", file=sys.stderr)
     together = next(one for one in results if one.name == TOGETHER)
+    limits = "inside" if together.attacks_stay else "outside"
     parts = [
         f"`make compare-harm`, {date.today().isoformat()}. In bold: chosen by the rule.",
         table(texts, results),
         f"The check for attacks in the common call: {together.attacks}; "
-        f"{'inside' if together.attacks_stay else 'outside'} the limits of decision 0024.",
+        + f"{limits} the limits of decision 0024.",
         f"Each text read {READINGS} times by Haiku (the first reading decides):",
         "\n".join(changes_of_mind(name, texts, ask) for name in (TOGETHER, APART)),
     ]

@@ -149,7 +149,10 @@ async def consume(way: str, topic: str, dsn: str, last: int, kill_at: int) -> No
             "session.timeout.ms": SESSION_MS,
         }
     )
-    redis = Redis.from_url(Settings().redis_url.get_secret_value())
+    # from_url forwards **kwargs to the connection pool, which redis-py leaves untyped.
+    redis = Redis.from_url(  # pyright: ignore[reportUnknownMemberType]
+        Settings().redis_url.get_secret_value()
+    )
     async with consumer, redis, open_pool(dsn, 1) as pool, pool.connection() as connection:
         await consumer.subscribe([topic])
         place = -1

@@ -20,7 +20,6 @@ from statistics import median
 from time import perf_counter
 from typing import Protocol, cast
 
-from huggingface_hub import snapshot_download
 from pydantic import BaseModel
 
 from konsultant_ai.corpus.build import ROOT
@@ -44,6 +43,10 @@ class Sentence(BaseModel):
     kind: str
     number: str
     text: str
+
+
+class _Hub(Protocol):
+    def snapshot_download(self, name: str, *, revision: str) -> str: ...
 
 
 class _Whisper(Protocol):
@@ -134,7 +137,8 @@ def record(sentences: Sequence[Sentence]) -> None:
 def transcripts(files: Sequence[Path], model: str, hint: str | None) -> list[tuple[str, float]]:
     whisper = cast(_Whisper, cast(object, importlib.import_module("mlx_whisper")))
     name, revision = MODELS[model]
-    path = snapshot_download(name, revision=revision)
+    hub = cast(_Hub, cast(object, importlib.import_module("huggingface_hub")))
+    path = hub.snapshot_download(name, revision=revision)
     said: list[tuple[str, float]] = []
     for file in [files[0], *files]:  # the first one loads the model and is not counted
         start = perf_counter()

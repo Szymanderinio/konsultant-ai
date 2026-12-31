@@ -41,11 +41,11 @@ from konsultant_ai.evaluation.judge import uncommitted
 from konsultant_ai.evaluation.metrics import sign_test
 from konsultant_ai.retrieval.models import BGE_M3, encoder
 
-type Wants = Literal[
+Wants = Literal[
     "roadside", "new_claim", "claim_status", "cover", "buy",
     "payment", "change", "cancel", "complaint", "other",
 ]  # fmt: skip
-LABELS = cast(tuple[Wants, ...], get_args(Wants.__value__))
+LABELS = cast(tuple[Wants, ...], get_args(Wants))
 
 START, END = "<!-- make compare-sorting: start -->", "<!-- make compare-sorting: end -->"
 MESSAGES = ROOT / "eval" / "wants.jsonl"

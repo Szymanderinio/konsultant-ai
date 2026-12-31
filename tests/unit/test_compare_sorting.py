@@ -271,6 +271,9 @@ def test_every_word_that_a_model_reads_is_a_part_of_the_key(
         asked.append(way.name)
         return [("buy", None, 0.0) for _ in some]
 
+    def new_words(_: Way) -> str:
+        return "a new fixed sentence"
+
     first = WAYS[0]
     labels: dict[Wants, str] = {**first.labels, "other": "coś innego"}
     for way in (
@@ -280,7 +283,7 @@ def test_every_word_that_a_model_reads_is_a_part_of_the_key(
         Way("label", first.question, labels),
     ):
         _ = ask_all(HAIKU_NAME, "v1", way, ["a"], ask, alone=1)
-    monkeypatch.setattr(compare_sorting, "prompt_of", lambda way: "a new fixed sentence")
+    monkeypatch.setattr(compare_sorting, "prompt_of", new_words)
     _ = ask_all(HAIKU_NAME, "v1", first, ["a"], ask, alone=1)
 
     assert asked == ["Polish", "question", "label", "Polish"]
@@ -404,6 +407,10 @@ def test_the_regression_learns_from_the_200_and_is_warm_before_the_clock_starts(
     assert len(asked.calls) == 602  # other examples: nothing is taken from before
 
 
+def committed(_: Sequence[str]) -> list[str]:
+    return []
+
+
 def test_the_command_reads_both_sets_and_writes_the_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -415,7 +422,7 @@ def test_the_command_reads_both_sets_and_writes_the_table(
         seen.append((name, len(some), len(tuning)))
         return result(name)
 
-    monkeypatch.setattr(compare_sorting, "uncommitted", lambda _: [])
+    monkeypatch.setattr(compare_sorting, "uncommitted", committed)
     monkeypatch.setattr(compare_sorting, "measure", measured)
     monkeypatch.setattr(compare_sorting, "MEASUREMENTS", page)
 
@@ -457,7 +464,12 @@ def test_basal_is_asked_a_choice_among_the_labels(monkeypatch: pytest.MonkeyPatc
 
     def post(url: str, *, json: object, **_: object) -> httpx.Response:
         sent.append(json)
-        answer = {"type": "choice", "choice": "cancel", "confidence": 0.8, "probabilities": {}}
+        answer: dict[str, object] = {
+            "type": "choice",
+            "choice": "cancel",
+            "confidence": 0.8,
+            "probabilities": {},
+        }
         return httpx.Response(
             200, json={"answers": {"wants": answer}}, request=httpx.Request("POST", url)
         )
@@ -482,7 +494,7 @@ def test_basal_is_asked_a_choice_among_the_labels(monkeypatch: pytest.MonkeyPatc
 def test_the_regression_learns_from_the_examples_and_counts_them_left_out(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _ = pytest.importorskip("sklearn")
+    pytest.importorskip("sklearn")
 
     def embed(texts: Sequence[str]) -> list[list[float]]:
         return [[10.0 * (text.split()[0] == label) for label in LABELS] for text in texts]
@@ -506,7 +518,7 @@ def test_the_examples_are_counted_by_a_model_that_did_not_learn_them(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Each text has a number of its own, so a model knows only those that it has learned."""
-    _ = pytest.importorskip("sklearn")
+    pytest.importorskip("sklearn")
     tuning = [one for one in messages() if int(one.id.removeprefix(one.wants)) < 10]
     place = {one.text: i for i, one in enumerate(tuning)}
 

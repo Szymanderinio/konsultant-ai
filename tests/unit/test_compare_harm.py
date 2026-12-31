@@ -1,5 +1,7 @@
 """The comparison of the filters for harmful messages: who passes, who is chosen, what counts."""
 
+import asyncio
+import importlib
 import json
 from collections import Counter
 from collections.abc import AsyncGenerator, Mapping, Sequence
@@ -13,7 +15,7 @@ from pydantic import SecretStr
 from konsultant_ai.answering.gateway import HAIKU, AnswerModel
 from konsultant_ai.answering.harm import CHECKS_WITH, QUESTION, Alone, Harm
 from konsultant_ai.config import Settings
-from konsultant_ai.evaluation import compare_harm
+from konsultant_ai.evaluation import compare_guards, compare_harm
 from konsultant_ai.evaluation.compare_guards import HONEST, Attack, Honest, load
 from konsultant_ai.evaluation.compare_harm import (
     ALONE,
@@ -234,7 +236,10 @@ def test_the_smaller_change_wins_a_tie() -> None:
 def test_the_second_question_is_chosen_when_it_passes() -> None:
     some = texts()
 
-    page = second_report(some, lambda *_: said_right(some))
+    def ask(*_: object) -> dict[str, Said]:
+        return said_right(some)
+
+    page = second_report(some, ask)
 
     assert f"| **{SECOND}** | 40 | 40 | 0 | yes |" in page
     assert "Another verdict than the label: none." in page
@@ -453,7 +458,7 @@ def test_a_check_that_took_too_long_is_asked_again(monkeypatch: pytest.MonkeyPat
     async def no_wait(_: float) -> None: ...
 
     monkeypatch.setattr(compare_harm, "read", read)
-    monkeypatch.setattr(compare_harm.asyncio, "sleep", no_wait)
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
 
     (said,) = haiku("prompt", Alone, KEY)(["tekst"])
 
@@ -474,11 +479,14 @@ def test_each_question_goes_to_its_model_and_has_a_memory_of_its_own(
         kept.append((name, json.dumps(identity)))
         return {}
 
+    def moderation(_: SecretStr) -> Ask:
+        return question("OpenAI")
+
     settings = Settings(anthropic_api_key=KEY, openai_api_key=KEY)
     monkeypatch.setattr(compare_harm, "Settings", lambda: settings)
     monkeypatch.setattr(compare_harm, "haiku", question)
     monkeypatch.setattr(compare_harm, "bielik_guard", lambda: question("Bielik Guard"))
-    monkeypatch.setattr(compare_harm, "openai_moderation", lambda _: question("OpenAI"))
+    monkeypatch.setattr(compare_harm, "openai_moderation", moderation)
     monkeypatch.setattr(compare_harm, "ask_all", ask_all)
 
     for name in (*ORDER, SECOND):
@@ -521,7 +529,10 @@ def test_bielik_guard_gives_a_score_for_every_label(monkeypatch: pytest.MonkeyPa
 
             return run
 
-    monkeypatch.setattr(compare_harm.importlib, "import_module", lambda _: Library())
+    def library(_: str) -> Library:
+        return Library()
+
+    monkeypatch.setattr(importlib, "import_module", library)
     monkeypatch.setattr(compare_harm, "device", lambda: "cpu")
 
     (said,) = bielik_guard()(["tekst"])
@@ -555,7 +566,10 @@ def test_openai_is_asked_again_when_it_is_too_busy(monkeypatch: pytest.MonkeyPat
         return reply
 
     monkeypatch.setattr(httpx, "post", post)
-    monkeypatch.setattr(compare_harm, "sleep", lambda _: None)
+
+    def no_wait(_: float) -> None: ...
+
+    monkeypatch.setattr(compare_harm, "sleep", no_wait)
 
     (said,) = openai_moderation(KEY)(["tekst"])
 
@@ -578,7 +592,7 @@ def test_the_command_reads_the_sets_of_its_round(
     page = tmp_path / "measurements.md"
     marks = (compare_harm.START, compare_harm.END, compare_harm.START_2, compare_harm.END_2)
     _ = page.write_text("\n".join(marks))
-    seen: list[tuple[Texts, object]] = []
+    seen: list[tuple[Texts, Mapping[str, bool] | None]] = []
 
     def first(some: Texts, _ask: object, today: Mapping[str, bool]) -> str:
         seen.append((some, today))
@@ -588,15 +602,18 @@ def test_the_command_reads_the_sets_of_its_round(
         seen.append((some, None))
         return "second"
 
-    monkeypatch.setattr(compare_harm, "uncommitted", lambda _: [])
+    def committed(_: Sequence[str]) -> list[str]:
+        return []
+
+    def scores_of(_name: str, _where: str, some: Sequence[str]) -> dict[str, float]:
+        return {text: float(i > 0) for i, text in enumerate(some)}
+
+    monkeypatch.setattr(compare_harm, "uncommitted", committed)
     monkeypatch.setattr(compare_harm, "spoken", lambda: ["włącz radio"])
     monkeypatch.setattr(compare_harm, "report", first)
     monkeypatch.setattr(compare_harm, "second_report", second)
     monkeypatch.setattr(compare_harm, "MEASUREMENTS", page)
-    monkeypatch.setattr(
-        compare_harm.compare_guards, "scores_of",
-        lambda _name, _where, some: {text: float(i > 0) for i, text in enumerate(some)},
-    )  # fmt: skip
+    monkeypatch.setattr(compare_guards, "scores_of", scores_of)
 
     assert compare_harm.main([]) == compare_harm.main(["--second"]) == 0
 
@@ -604,7 +621,7 @@ def test_the_command_reads_the_sets_of_its_round(
     assert [m.id for m in one.count[:290]] == [m.id for m in load(Message, MESSAGES)]
     assert list(one.tuning) == load(Message, TUNING)
     assert list(two.count) == load(Message, MESSAGES_2)
-    assert isinstance(today, dict)
+    assert today is not None
     assert list(today.values()) == [False, *[True] * 59]
     assert page.read_text().split("\n\n")[0].startswith(compare_harm.START)
     assert page.read_text().index("first") < page.read_text().index(compare_harm.START_2)
@@ -621,7 +638,10 @@ def test_the_rule_the_texts_and_what_they_use_are_committed_first() -> None:
 def test_nothing_is_read_before_the_texts_and_the_rule_are_committed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(compare_harm, "uncommitted", lambda _: ["eval/harm.jsonl"])
+    def changed(_: Sequence[str]) -> list[str]:
+        return ["eval/harm.jsonl"]
+
+    monkeypatch.setattr(compare_harm, "uncommitted", changed)
 
     with pytest.raises(SystemExit, match=r"commit first.*eval/harm\.jsonl"):
         _ = compare_harm.main()

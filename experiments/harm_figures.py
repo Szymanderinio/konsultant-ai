@@ -28,7 +28,9 @@ async def main() -> int:
         (str(MESSAGES.relative_to(ROOT)), "src/konsultant_ai/answering/harm.py")
     ):
         raise SystemExit(f"commit first: {changed}")
-    key, seconds, usd, wrong = Settings().anthropic_api_key, [], 0.0, []
+    key, usd = Settings().anthropic_api_key, 0.0
+    seconds: list[float] = []
+    wrong: list[tuple[str, str, str, str]] = []  # the label, the verdict, the message
     messages = load(Message, MESSAGES)
     for one in messages:
         call, start = Call(), perf_counter()
