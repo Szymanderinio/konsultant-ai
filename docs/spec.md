@@ -421,34 +421,19 @@ next one was read. The fifth decided.
 
 Four questions that do not depend on each other. Each gets its own plan, with a pass mark, before its first run.
 
-- Harmful messages, the first one: a customer in a crisis, a threat, abuse. Claude Haiku 5.5, which already reads every message for
-  attacks, gets these categories; it is compared with Bielik Guard, which runs on our own machine, and with
-  [OpenAI Moderation](https://developers.openai.com/api/docs/guides/moderation), which is free and has a category for a person who says that they
-  want to hurt themselves. Two sets: messages as customers of an insurer write them, by somebody who has not seen the prompt, decide;
-  [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard), 900 Polish texts labelled by people and mostly written by models, is
-  reported. When the prompt of the filter for attacks changes, `make compare-guards` runs again under the rule of decision 0024.
-  How others do it, read on 2026-12-31: [Intercom](https://www.intercom.com/help/en/articles/16862343-safety-guard) screens every message, offers
-  a person the first time and hands the conversation over the second time. What is known about Bielik Guard, a small Polish model with five fixed categories: its [authors](https://arxiv.org/pdf/2602.07954v3) report
-  F1 0.886 for the small version on self-harm in their own set, and 56% of the prompts found in another set, 97% of which is about crime.
-  Here it raised 4 false alarms on 1120 honest messages, all "self-harm". Not candidates (the owner, 2026-12-31):
+- Harmful messages: a customer in a crisis, a threat, abuse. What the assistant does, the candidates, the messages and the pass mark: decision
+  [0026](decisions/0026-harmful-messages.md). Claude Haiku 5.5, Bielik Guard and OpenAI Moderation are compared. Not candidates (the owner, 2026-12-31):
   - [Azure](https://learn.microsoft.com/en-us/azure/ai-services/content-safety/language-support), which does not name Polish among the languages it
     was trained on. OpenAI [names it](https://openai.com/index/upgrading-the-moderation-api-with-our-new-multimodal-moderation-model/).
   - [Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-content-filters.html), with no category for self-harm.
+- Speech: Whisper on sound as a phone sends it; whole numbers, wrong digits and wrong words apart. A policy number has no check digit, so
+  the agent reads it back and the customer says yes. Decision [0029](decisions/0029-speech.md).
+- Sorting: one label of ten on a message, by a small model, an LLM and a trained classifier; right answers, time and cost. Decision
+  [0028](decisions/0028-sorting.md).
+- Events: a consumer that is killed in the middle gives each customer one task. Decision [0027](decisions/0027-events.md).
 
-  Open: the list of categories, the size of Bielik Guard, the pass mark, what the assistant does after an alarm.
-- Speech: Whisper on audio downsampled to 8 kHz; word error rate, digits separately. A policy number has no check digit, so
-  the agent reads it back and the customer says yes. Open: which recordings, which size of Whisper, how many errors pass.
-- Intent routing: a small classifier against an LLM on accuracy, latency and cost. The small ones are `Remek/basal-3.0-mini`,
-  made for such decisions, and Bielik 7B, which was too weak to answer customers (decision 0023): picking one label
-  from a closed list is an easier task, not measured yet. Intercom [moved the same kind of decision](https://fin.ai/research/?p=325),
-  when to hand a talk over to a person, from an LLM to a small model. Open: the list of intents, a labelled set and who
-  labels it, which LLM, the pass mark, the license of basal-3.0-mini.
-- Events: a Kafka-compatible broker; commit after processing; a killed consumer redelivers and the
-  effect does not repeat (deduplication with `SET NX` and a TTL). Open: which events, which broker.
-
-The audit that closes M8 also decides how the tables of `src/konsultant_ai/agent/store.py` change with time: Alembic with SQLAlchemy models, Alembic
-that runs SQL written by hand, or numbered SQL files. The result is a decision record. It names what others use, and a test adds
-a column to a database that already has rows.
+How the tables of `src/konsultant_ai/agent/store.py` change with time: decision [0030](decisions/0030-changing-tables.md), and a test that adds a
+column to a database that already has rows.
 
 ### M9 GPU session
 

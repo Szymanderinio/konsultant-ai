@@ -37,3 +37,4 @@ commits a record names are in its pull request on GitHub (`gh pr view <number> -
 | [0027 Events: Kafka, and the mark "already done" in the same transaction as the effect](0027-events.md) | Accepted |
 | [0028 What a customer wants: sorting messages into a closed list](0028-sorting.md) | Proposed |
 | [0029 Speech in Polish over the phone: what a transcript does to a number](0029-speech.md) | Proposed |
+| [0030 Changing the tables: Alembic that runs SQL written by hand](0030-changing-tables.md) | Proposed |
