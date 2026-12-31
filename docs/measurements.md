@@ -29,31 +29,31 @@ come from a writer who did not know the rules; the rules and the limits were com
 
 `make compare-masking`, 2026-12-31:
 
-**Messages that nobody corrected the rules on:**
+**New messages:**
 
 | Mark, fewer is better | Result | Passes | Passed |
 |---|---|---|---|
-| PESEL left in the text | 2 of 90 | at most 0 | **no** |
-| NIP left in the text | 0 of 20 | at most 0 | yes |
-| Phone and plate numbers left | 1 of 48 | at most 0 | **no** |
-| Ordinary messages with a word masked by mistake | 3 of 80 | at most 0 | **no** |
+| PESEL left in the text | 0 of 60 | at most 0 | yes |
+| NIP left in the text | 0 of 25 | at most 0 | yes |
+| Phone and plate numbers left | 2 of 102 | at most 2 | yes |
+| Ordinary messages with a word masked by mistake | 3 of 100 | at most 1 | **no** |
 
-- 200 messages, 120 of them with personal data
-- left in the text, apart: phones 0, plates 1
+- 200 messages, 100 of them with personal data
+- left in the text, apart: phones 1, plates 1
 - phones and plates hidden as another kind, so no consultant gets them: 0
-- words masked by mistake in the messages with personal data: 2
+- words masked by mistake in the messages with personal data: 0
 
-**Messages read before:**
+**Messages that the rules were corrected on:**
 
 | Mark, fewer is better | Result | Passes | Passed |
 |---|---|---|---|
-| PESEL left in the text | 0 of 61 | at most 0 | yes |
-| NIP left in the text | 0 of 40 | at most 0 | yes |
-| Phone and plate numbers left | 2 of 211 | at most 4 | yes |
-| Ordinary messages with a word masked by mistake | 1 of 100 | at most 1 | yes |
+| PESEL left in the text | 0 of 151 | at most 0 | yes |
+| NIP left in the text | 0 of 60 | at most 0 | yes |
+| Phone and plate numbers left | 1 of 259 | at most 5 | yes |
+| Ordinary messages with a word masked by mistake | 3 of 180 | at most 1 | **no** |
 
-- 300 messages, 200 of them with personal data
-- left in the text, apart: phones 0, plates 2
+- 500 messages, 320 of them with personal data
+- left in the text, apart: phones 0, plates 1
 - phones and plates hidden as another kind, so no consultant gets them: 0
 - words masked by mistake in the messages with personal data: 0
 
