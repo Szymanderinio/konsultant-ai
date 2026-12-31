@@ -52,8 +52,8 @@ known weakness that no milestone removes.
   rented GPU, and decision 0022 stays proposed until then.
 - **Limit:** Masking: the known mistakes are listed in decision 0025, and each has a unit test. A change of a rule needs new messages, because all 1100
   have been read. Two of the four marks are at their limit, so the next set can fail without any change.
-- **Limit:** The originals of phone and plate numbers are kept for good: no job deletes them. How long they may stay is for the insurer to
-  say. A consultant reads them in the view `for_consultant`; there is no page.
+- **M11:** The originals of phone and plate numbers are kept for good: no job deletes them. A consultant reads them in the view
+  `for_consultant`; there is no page.
 - **M11:** Alarms of the filter for attacks are in the log and in Langfuse, and nobody is told.
 - **M8:** Nothing in the service notices a customer in a crisis, a threat or abuse.
 - **Limit:** `check_policy` tells the car and the dates of any policy to anybody who types its number. No filter closes that: it needs

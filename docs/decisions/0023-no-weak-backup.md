@@ -4,7 +4,6 @@
 
 Accepted (2026-12-30): the owner read answers of Bielik next to their quotes while labelling and chose the consultant. The
 owner then asked why Bielik fails and whether it was only badly prepared, and after the result below confirmed the choice.
-Since 2026-12-31 point 3 is only about sorting: Bielik Guard is not tried for harmful text ([`spec.md`](../spec.md), M8).
 
 ## Context
 
