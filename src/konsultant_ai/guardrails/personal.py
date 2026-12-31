@@ -39,7 +39,7 @@ MIXED = (
     rf"|\d{L}\d{{2}}|\d{{2}}{L}\d|\d{L}{{2}}\d|{L}{{2}}\d{{2}}|\d{{3}}{L}|{L}\d{{2}}{L}|{L}\d{L}{{2}}"
 )
 NOT_A_CODE = "AC|OC|VW|BMW|KIA|DS|MG|PLN|EUR|USD|VIN|NIP|ISO|OWU|ART|PKT|KOD|TEL|FAX|VAT|PL|NR"
-NOT_A_CODE_EITHER = "do|od|za|na|po|ok|co|we|ze|to|np|nr|ul|rok|lat|art|pkt|kod|tel|dni|min|max|ust"
+NOT_A_CODE_EITHER = "do|od|za|na|ok|co|we|ze|to|np|nr|ul|rok|lat|art|pkt|kod|tel|dni|min|max|ust"
 ABROAD = (
     r"[A-ZÄÖÜ]{1,3}-[A-Z]{1,2} ?\d{1,4}"  # Germany
     r"|[A-Z]{2} ?\d{4} ?[A-Z]{2}"  # Ukraine
@@ -53,7 +53,7 @@ UPPER = (
 )
 LOWER = (
     rf"(?<![\w-])(?!(?:{NOT_A_CODE}|{NOT_A_CODE_EITHER})\b)(?!\w+ ?(?:19|20)\d\dr)[a-z]{{2,3}}"
-    rf"(?: ?(?!\d+(?:km|cm|mm|kg|kw|hp|h|eur|usd|pln|tys)\b)(?:{MIXED})|\d{{5}})(?!\w)"
+    rf"(?: ?(?!\d+(?:km|cm|mm|kg|kw|hp|h|zl|gr|eur|usd|pln|tys)\b)(?:{MIXED})|\d{{5}})(?!\w)"
 )
 PLATE_WORD = r"(?:rejestr\w*|rej|tablic\w*|blach\w*|numerach|numerami|nr auta)"
 CAR_WORD = r"(?:aut\w{1,3}|samoch\w+|pojazd\w*|motocykl\w*|bus\w?|przyczep\w*|car|plates?)"
@@ -68,9 +68,14 @@ AFTER_CAR_WORD = (
 )
 FIVE_DIGITS = (
     rf"(?<=\b{PLATE_WORD}\W{{1,3}}(?:\w+\W{{1,2}}){{0,2}})"
-    rf"(?!(?:{NOT_A_CODE}|{NOT_A_CODE_EITHER})\b)[A-Z]{{2,3}} ?\d{{5}}(?!\w)"
+    rf"(?!(?:{NOT_A_CODE}|{NOT_A_CODE_EITHER}|po)\b)[A-Z]{{2,3}} ?\d{{5}}(?!\w)"
 )
 
+# What is certainly not personal data, though its digits can look like it. The agent needs the first
+# two: with a policy number masked it finds no policy.
+VIN = r"\b(?=\w*\d)(?=\w*[A-Z])[A-HJ-NPR-Z0-9]{17}\b"
+ACCOUNT = r"(?<!\d)(?:PL ?)?\d\d(?: ?\d{4}){6}(?!\d)"
+SAFE = re.compile(rf"\b(?:PL-\d{{6}}|SZK-\d+)\b|{VIN}|{ACCOUNT}", re.IGNORECASE)
 MONEY = re.compile(r"\s*(?:zł|zl|pln|eur|tys)", re.IGNORECASE)
 OTHER_NUMBER = re.compile(
     r"\b(?:zam[oó]wieni|faktur|regon|zleceni|paczk|przesy[lł]k)\w*\W{1,3}(?:(?:nr|numer)\W{1,3})?$",
@@ -97,12 +102,6 @@ class _Pesel(PlPeselRecognizer):
     def validate_result(self, pattern_text: str) -> bool:
         digits = _digits(pattern_text)
         return _born(digits) and super().validate_result("".join(map(str, digits)))
-
-
-class _Mistyped(PatternRecognizer):
-    @override
-    def validate_result(self, pattern_text: str) -> bool:
-        return _born(_digits(pattern_text))
 
 
 def _born(digits: list[int]) -> bool:
@@ -139,23 +138,47 @@ type _Rule = tuple[Kind, EntityRecognizer]
 
 PESEL = rf"\d(?:{DIGIT}){{10}}(?!\d)"
 NIP = rf"(?:PL[ -]?)?\d(?:{DIGIT}){{9}}(?!\d)"
+# Eleven digits in one piece or in groups, but none of four: that is a year or an engine.
+PESEL_AS_WRITTEN = (
+    r"\d{11}|(?=(?:[ -]?\d){11}(?![ -]?\d))(?:\d{2,3}|\d{5,6})(?:[ -](?:\d{2,3}|\d{5,6}))+"
+)
+NIP_AS_WRITTEN = "|".join(
+    [
+        r"\d{10}",
+        r"\d{3}[ -]\d{3}(?:[ -]\d\d){2}",
+        r"\d{3}(?:[ -]\d\d){2}[ -]\d{3}",
+        r"\d{3}[ -]\d{3}[ -]\d{4}",
+    ]
+)
 PHONES = PhoneRecognizer(supported_language="pl", supported_regions=("PL",))
 # In this order: what an earlier rule has found, a later one leaves alone.
 RULES: list[_Rule] = [
-    # First, because ten of its digits can happen to be a NIP. After a digit it is a bank account.
-    _rule("TELEFON", r"(?<![\d+])(?<!\d )(?:\+|00)[1-9]\d{0,2}(?:[ ()-]{0,2}\d){6,12}(?!\d)"),
     # A mistyped number is somebody's data too, so next to its name the check digit does not count.
-    _rule("PESEL", rf"(?<=\bpesel\w*\D{{0,60}}){PESEL}", rf"(?<!\d){PESEL}(?=\D{{1,20}}pesel)"),
+    _rule(
+        "PESEL",
+        rf"(?<=\bpesel\w*\D{{0,20}})(?<!\+){PESEL}",
+        rf"(?<![\d+]){PESEL}(?=\D{{1,20}}pesel)",
+    ),
     # In groups it must be alone: a bank account has groups of digits on both sides.
-    _rule("PESEL", r"(?<!\d)\d{11}(?!\d)", rf"(?<![\d-])(?<!\d ){PESEL}(?! ?\d)", checked=_Pesel),
-    _rule("PESEL", rf"(?<!\d){PESEL}(?:(?<=pesel.*)|(?=.*pesel))", checked=_Mistyped),
+    _rule(
+        "PESEL",
+        r"(?<![\d+])\d{11}(?!\d)",
+        rf"(?<![\d+-])(?<!\d ){PESEL}(?! ?\d)",
+        checked=_Pesel,
+    ),
+    # After the PESEL, which begins with 00 for people born in 2000. Before the NIP, because ten
+    # digits of a phone can happen to be one. After a digit it is a bank account.
+    _rule("TELEFON", r"(?<![\d+])(?<!\d )(?:\+|00)[1-9]\d{0,2}(?:[ ()-]{0,2}\d){6,12}(?!\d)"),
     _rule("NIP", rf"(?<=\bnip\w*\D{{0,30}}){NIP}", rf"(?<!\d){NIP}(?=\D{{1,20}}\bnip)"),
-    _rule("NIP", rf"(?<![\d-]){NIP}", checked=_Nip),
+    _rule("NIP", rf"(?<![\d-])(?:PL[ -]?)?(?:{NIP_AS_WRITTEN})(?!\d)", checked=_Nip),
     _rule(
         "TELEFON",
         rf"(?<!\d)(?:(?:\+|00)?48[ -]?)?(?:{MOBILE})\d(?:{DIGIT}){{6}}(?!\d)",
+        rf"(?<=\b(?:tel|telefon|nr|numer)\W?)\d(?:{DIGIT}){{8}}(?!\d)",
     ),
     ("TELEFON", PHONES),
+    # Far from the name: a wife, a co-owner. After the phones, which have eleven digits with a 48.
+    _rule("PESEL", rf"(?<!\d)(?:{PESEL_AS_WRITTEN})(?!\d)(?:(?<=pesel.*)|(?=.*pesel))"),
     _rule("AUTO", UPPER, LOWER, AFTER_PLATE_WORD, AFTER_CAR_WORD, FIVE_DIGITS),
 ]
 
@@ -164,9 +187,12 @@ def find(text: str) -> list[Found]:
     """In the order of the text; none of them overlap."""
     began = perf_counter()
     found: list[Found] = []
+    safe = [match.span() for match in SAFE.finditer(text)]
     for kind, rule in RULES:
         results = rule.analyze(text, rule.supported_entities, None)  # pyright: ignore[reportArgumentType]
         for hit in sorted(results, key=lambda one: (one.start, -one.end)):
+            if any(hit.start < end and start < hit.end for start, end in safe):
+                continue
             if kind == "TELEFON" and _something_else(text, hit.start, hit.end):
                 continue
             if kind == "AUTO" and not _digits(text[hit.start : hit.end]):
@@ -179,8 +205,11 @@ def find(text: str) -> list[Found]:
 
 
 def _something_else(text: str, start: int, end: int) -> bool:
-    """Nine digits that the customer calls a price or an order."""
-    return bool(MONEY.match(text, end) or OTHER_NUMBER.search(text[:start]))
+    """A price, an order, a pager of the nineties (64 and four digits), a car: "CX-5 2011 1598"."""
+    number = text[start:end]
+    short = len(_digits(number)) < 9 and not number.startswith(("+", "00"))
+    car = re.search(r"^\d[ -]|\.\d$", number)
+    return bool(short or car or MONEY.match(text, end) or OTHER_NUMBER.search(text[:start]))
 
 
 def mask(text: str, originals: Mapping[str, str]) -> Masked:

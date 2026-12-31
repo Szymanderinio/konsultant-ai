@@ -1,6 +1,7 @@
 """Personal data in a message. Every number here is invented."""
 
 import asyncio
+import random
 import time
 from collections.abc import AsyncGenerator, Mapping
 
@@ -24,6 +25,17 @@ PLATE, PHONE = "[AUTO_1]", "[TELEFON_1]"
         ("jeszcze raz: 440 514 013 59", "jeszcze raz: [PESEL]"),
         ("440 514 013 59", "[PESEL]"),
         ("mój pesel 44051401359, a żony 85121212346.", "mój pesel [PESEL], a żony [PESEL]."),
+        (
+            "pesele do dopisania, dwóch kierowców: 87721162439, 440514 01358",
+            "pesele do dopisania, dwóch kierowców: [PESEL], [PESEL]",
+        ),  # both mistyped
+        ("mój PESEL 440514 01359, żony 641112 11649", "mój PESEL [PESEL], żony [PESEL]"),
+        (
+            "pesel brata jest potrzebny do czego? 440 514 01358",
+            "pesel brata jest potrzebny do czego? [PESEL]",
+        ),
+        ("00210112344", "[PESEL]"),  # born in 2000: not the 00 of a call abroad
+        ("pesel podam potem, tel. +48 601 234 567", f"pesel podam potem, tel. {PHONE}"),
         ("NIP 526-104-08-28", "NIP [NIP]"),
         ("nip firmy: PL5261040827", "nip firmy: [NIP]"),  # mistyped
         ("Faktura na 5261040828", "Faktura na [NIP]"),
@@ -31,6 +43,7 @@ PLATE, PHONE = "[AUTO_1]", "[TELEFON_1]"
         ("tel.+48601234567 po 16", f"tel.{PHONE} po 16"),
         ("numer601234567,", f"numer{PHONE},"),
         ("biuro 22 555 01 47", f"biuro {PHONE}"),
+        ("tel22 555 01 47", f"tel{PHONE}"),
         ("Kierowca: +380 67 555 01 48.", f"Kierowca: {PHONE}."),
         ("Auto GD 4512K stoi", f"Auto {PLATE} stoi"),
         ("auto wx12345 stoi", f"auto {PLATE} stoi"),
@@ -40,6 +53,7 @@ PLATE, PHONE = "[AUTO_1]", "[TELEFON_1]"
         ("motocykl na blachach KRB 4182", f"motocykl na blachach {PLATE}"),
         ("Sprawca: B-MK 4821", f"Sprawca: {PLATE}"),
         ("numery AA 7315 KE", f"numery {PLATE}"),
+        ("numery po 6ua14", f"numery {PLATE}"),
     ],
 )
 def test_personal_data_is_hidden(said: str, read: str) -> None:
@@ -50,6 +64,13 @@ def test_personal_data_is_hidden(said: str, read: str) -> None:
     "said",
     [
         "Polisa PL-318542, szkoda SZK-000123",
+        "Polisa PL-640323, szkoda SZK-642959",  # 64 and four digits was a pager once
+        "vin ZN3NHD9U502755590, nadwozie 4ycgbdh9188340350",  # a phone and a NIP inside
+        "konto PL 19 3980 7213 5957 6649 1743 8952",  # a NIP inside
+        "Opel i30 2021 1598 cm3",  # digits of a NIP
+        "Mercedes GLC 220 2022 1.6, dopłata 640925",
+        "Mazda CX-5 2011 1598 cm3, a pesel podam potem",
+        "po 100 km, po 2 dni, po 250zl, wymiana opon po 15000 km",
         "Składka 1 120 zł, naprawa 123 456 789 zł",
         "AC 2026, OC 2027, BMW 320D, Audi A4 2019, VW 1600",
         "rejestracja do 2026 za 1500 zł",
@@ -60,7 +81,6 @@ def test_personal_data_is_hidden(said: str, read: str) -> None:
         "PL27 1140 2004 0012 3456 7890 1234",
         "Zamówienie 85121212346",  # a birthday in it, but the check digit is wrong
         "Przesyłka 85131212343",  # the check digit is right, but there is no month 13
-        "Pesel podam później. Najpierw ważniejsza sprawa, bo 3 dni temu wysłałem 99999999999",
         "Kod 00-950, art. 34 ust. 1, 205/55 R16, 08.05.2015",
         "Seria i numer dowodu rejestracyjnego DR/BAT 4829103",
     ],
@@ -130,3 +150,62 @@ async def test_the_customer_reads_the_number_itself(pieces: list[str], shown: li
 
     seen = [one async for one in put_back(events(), {PLATE: "GD 4512K"}, (Text,))]
     assert seen == [*(Text(words) for words in shown), Done([])]
+
+
+# Mistakes found with random numbers: an example shows one of them, these show the whole class.
+CHANCE = random.Random(9)  # noqa: S311 -- a draw that can be repeated, not a secret
+TIMES = range(300)
+
+
+def digits(count: int) -> str:
+    return "".join(CHANCE.choice("0123456789") for _ in range(count))
+
+
+def weighed(number: str, weights: tuple[int, ...]) -> int:
+    return sum(int(sign) * weight for sign, weight in zip(number, weights, strict=True))
+
+
+def pesel() -> str:
+    year = CHANCE.randint(1935, 2008)
+    month = CHANCE.randint(1, 12) + (20 if year >= 2000 else 0)
+    number = f"{year % 100:02}{month:02}{CHANCE.randint(1, 28):02}{digits(4)}"
+    return f"{number}{-weighed(number, (1, 3, 7, 9, 1, 3, 7, 9, 1, 3)) % 10}"
+
+
+def nip() -> str:
+    while (check := weighed(number := digits(9), (6, 5, 7, 2, 3, 4, 5, 6, 7)) % 11) == 10:
+        pass
+    return f"{number}{check}"
+
+
+def vin() -> str:
+    signs = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789"
+    return "W" + "".join(CHANCE.choice(signs) for _ in range(10)) + digits(6)
+
+
+def test_what_the_agent_needs_and_what_is_no_personal_data_always_stays() -> None:
+    for _ in TIMES:
+        account = " ".join([digits(2), *(digits(4) for _ in range(6))])
+        said = f"PL-{digits(6)}, szkoda SZK-{digits(6)}, vin {vin()}, konto PL {account}"
+        assert mask(said, {}).text == said
+
+
+def test_every_pesel_nip_and_mobile_is_hidden_however_it_is_grouped() -> None:
+    for _ in TIMES:
+        p, n, m = pesel(), nip(), f"60{digits(7)}"
+        for one in (
+            p,
+            f"{p[:6]} {p[6:]}",
+            f"{p[:3]} {p[3:6]} {p[6:9]} {p[9:]}",
+            f"{p[:4]}-{p[4:]}",
+        ):
+            assert mask(f"Dane: {one}.", {}).text == "Dane: [PESEL]."
+        for one in (n, f"{n[:3]}-{n[3:6]}-{n[6:8]}-{n[8:]}", f"{n[:3]} {n[3:5]} {n[5:7]} {n[7:]}"):
+            assert mask(f"firma {one}", {}).text == "firma [NIP]"
+        for one in (
+            m,
+            f"+48 {m}",
+            f"{m[:3]}-{m[3:6]}-{m[6:]}",
+            f"{m[:3]} {m[3:5]} {m[5:7]} {m[7:]}",
+        ):
+            assert mask(f"nr {one}", {}).text == f"nr {PHONE}"

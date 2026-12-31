@@ -27,8 +27,8 @@ DECIDES = (
     "src/konsultant_ai/evaluation/compare_masking.py",
 )
 START, END = "<!-- make compare-masking: start -->", "<!-- make compare-masking: end -->"
-# The rules were corrected after the first texts were read, so the second ones decide.
-PARTS = {"p": "Messages that nobody corrected the rules on", "m": "Messages read before"}
+# By the first letter of the id. What was read before a correction no longer decides.
+PARTS = {"r": "New messages", "mp": "Messages that the rules were corrected on"}
 MISSED_OF = 50  # at most 1 in so many phones and plates
 MISTAKES_OF = 100  # at most 1 in so many ordinary messages
 
@@ -166,7 +166,7 @@ def main(argv: list[str]) -> int:
     lines = [
         line
         for part, title in PARTS.items()
-        if (of := [one for one in seen if one.message.id.startswith(part)])
+        if (of := [one for one in seen if one.message.id[0] in part])
         for line in (f"**{title}:**", "", *table(of), "")
     ]
     print(*lines, sep="\n")
