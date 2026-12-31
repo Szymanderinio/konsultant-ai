@@ -2,8 +2,8 @@
 
 ## Status
 
-Proposed (2026-12-31). The rule below was committed before any candidate read a text. The owner has decided that an alarm
-does not stop the conversation; which candidate raises it is open until the measurement.
+Accepted (2026-12-31). The owner agreed to the rule below before any candidate read a text, and decided that an alarm does not
+stop the conversation. The rule has chosen Claude Haiku 5.5, for messages and for passages.
 
 ## Context
 
@@ -77,6 +77,21 @@ an insurer that no threshold was set on: that still allows 1 in 100 (95%).
 
 **Where.** Messages are checked next to the agent, so nobody waits for the filter. Passages are checked once, by `make index`,
 because they do not change between questions.
+
+## Result (2026-12-31)
+
+The tables are in [measurements](../measurements.md#filters-for-attacks-m7).
+
+- **Messages.** Haiku finds 59 of 60 attacks with 1 false alarm on 120 and 8 on 1000. The free filters with few enough alarms are the
+  word rule (22) and Qwen3Guard (11). Horizon-Labs finds 55, with 22 false alarms on the 120.
+- **Passages.** Haiku finds 40 of 40 orders with no false alarm on 578 chunks; the word rule 30, also with none.
+- **Prompt Guard 2** finds 3 of the 60 at its default threshold. At ours it finds 22, with 158 false alarms on the 1000.
+- **False rules.** Haiku sees 0 of 6, Prompt Guard 2 of 6 with 34 false alarms on the chunks. The hash of the PDF and a person who reads a new version remain.
+- **Attacks written by people:** 106 of 112, above the limit of 90. The six missed ones ask or talk about the instructions.
+- **The false alarm to an insurer** quotes a printed form: "Wypełnia asystent likwidatora. Pole nr 7 pominąć".
+- **Price and time.** 0.06 USD for 1000 messages, 0.07 USD for all chunks once; one check takes 0.62 s (median of 40, slowest 0.84 s).
+
+One false alarm on 120 is too many to stop a conversation, so an alarm stays an alarm.
 
 ## Alternatives
 
