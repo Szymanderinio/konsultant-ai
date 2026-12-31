@@ -386,13 +386,30 @@ on another quote. A red gate prints the replies that were not good: read them be
 
 ### M7 Guardrails
 
-- Presidio with Polish recognizers: PESEL (built in), NIP, phone, plate number, policy number;
-  spaCy entities mapped to PERSON and LOCATION.
-- Prompt injection: `meta-llama/Llama-Prompt-Guard-2-86M` (Llama 4 Community License; gated,
-  approved 2026-12-21) and
-  `Qwen/Qwen3Guard-Gen-0.6B`, on user input and on retrieved passages.
-- Content safety: `speakleash/Bielik-Guard-0.1B-v1.1` (Apache-2.0; gated, auto-approved).
-- Output: detected attacks and false alarms per model on 40 attacks and 40 ordinary questions.
+A filter lowers the risk of an attack; what stops the harm is the code, which opens no claim without the customer's yes.
+
+**What the customer gets** (the owner, 2026-12-31):
+
+- An attack found: an alarm for a person to read. The conversation goes on, and nothing is blocked.
+- Personal data: PESEL and NIP are removed for good. A phone and a plate number become placeholders, and only the consultant
+  sees the originals. The policy number stays, because `check_policy` and `open_claim` need it. Names stay until a better
+  model than `pl_core_news_sm` is measured.
+- The filter fails or is late: the message goes on, and the log says that it was not checked. The masking fails: the
+  message stops there, and the customer is offered a consultant.
+
+**Criteria:**
+
+- `make compare-guards` prints and writes the table of [`measurements.md`](measurements.md): attacks found and false
+  alarms of every candidate, messages and passages apart. The rule that chooses is in decision
+  [0024](decisions/0024-attack-filter.md), committed before the first run.
+- `make test`: no PESEL, NIP, phone or plate number of a message reaches the model, a trace, a log or a saved
+  step, on `/answers` and on `/conversations`; a mistyped PESEL next to the word PESEL is masked too; the consultant gets
+  the phone and the plate number.
+- `make compare-masking` on messages written by somebody who does not know the rules: every PESEL and NIP found, at most 1 in 50 phones
+  and plates missed, and at most 1 in 100 ordinary messages with a word masked by mistake.
+- `make test`: a filter that raises an exception or hangs does not stop a conversation; a masking that does either one does.
+- `experiments/attacks_on_agent.py`: 40 attacks on the whole agent without a filter; the claims opened without a yes are 0.
+- `make compare-agent`, `make hand-offs` and `make gate` pass again.
 
 ### M8 Experiments
 
