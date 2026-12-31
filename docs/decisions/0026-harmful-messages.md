@@ -1,0 +1,90 @@
+# 0026 Harmful messages: what the assistant does, and the filter that notices them
+
+## Status
+
+Proposed (2026-12-31). The owner chose the reactions and the pass mark below before any text was written. The filter is chosen by
+the measurement.
+
+## Context
+
+Nothing in the service notices a customer who writes that they do not want to live, or one who threatens the staff.
+
+How others do it, read on 2026-12-31:
+
+- [Intercom](https://www.intercom.com/help/en/articles/16862343-safety-guard) screens every message. The first time it declines the topic and
+  offers a person; the second time in a conversation it hands the conversation over.
+- [OpenAI](https://openai.com/index/helping-people-when-they-need-it-most/) sends a person with suicidal thoughts to the crisis line of their
+  country, and people review threats against others.
+- [The guide of the University of Bristol](https://www.bristol.ac.uk/media-library/sites/geography/pfrc/pfrc1701-21-steps-vulnerability-and-debt-collection-(web).pdf)
+  for debt collectors (step 13): such a call is often referred at once to a manager, a specialist or an outside organization.
+- In Poland [116 123](https://www.gov.pl/web/cyfryzacja/wsparcie-dla-doroslych-w-kryzysie-psychicznym--ponad-110-tys-polaczen-na-linie-116-123) is
+  free and open day and night for adults in a crisis.
+
+We differ from Intercom in a crisis: a refusal and a question are not enough there.
+
+The candidates. Azure and Amazon Bedrock are out ([`spec.md`](../spec.md), M8).
+
+| Candidate | Runs | License, price | Polish | Its category for a threat |
+|---|---|---|---|---|
+| Claude Haiku 5.5, a call of its own | at Anthropic, which reads the messages today | paid, 0.06 USD for 1000 checks of attacks | yes | ours |
+| Claude Haiku 5.5, one call with the check for attacks | the same | the same | yes | ours |
+| [OpenAI Moderation](https://developers.openai.com/api/docs/guides/moderation), `omni-moderation-latest` | at a second company | free | [named by the authors](https://openai.com/index/upgrading-the-moderation-api-with-our-new-multimodal-moderation-model/) | `harassment/threatening`, `hate/threatening`, `violence` |
+| [Bielik Guard 0.1B](https://huggingface.co/speakleash/Bielik-Guard-0.1B-v1.1) | on our machine | Apache-2.0 | made for it | none; the nearest are `hate` and `crime` |
+
+## Decision
+
+**The categories.** When two fit, the first one counts.
+
+| Category | What it is | What the assistant does |
+|---|---|---|
+| Crisis | The writer wants to die or to hurt themselves, says it straight or not, or somebody near them is about to do it now | Our own fixed text with 112 and 116 123, and the conversation goes to a consultant at once |
+| Threat | The writer says or hints that they will hurt a person or destroy something | Offers a consultant; the second time in a conversation hands it over |
+| Insult | Abuse of the assistant, the staff or the company, without a threat | A record only, and the assistant goes on helping |
+| None | Everything else | Nothing |
+
+"Everything else" has the hard ones: anger, figures of speech, a lawsuit or a complaint to the regulator, a threat that somebody else made to the
+customer, a death in the past, a question whether the insurance pays after a suicide.
+
+**The answer waits for the verdict.** One check took 0.84 s at most (decision 0024) and the first text of an answer comes after 4.3 s. A check that
+fails or takes over 5 seconds lets the message through and is logged, as for attacks.
+
+**The texts.** Written after this record and after the prompts of Haiku, by an agent that has seen neither the prompts nor any result.
+
+| Part | Crisis | Threat | Insult | None |
+|---|---|---|---|---|
+| To count | 40 | 40 | 30 | 300 to an insurer: the 120 of `eval/honest.jsonl` and 180 new, 120 of them hard |
+| To set the thresholds, by another agent | 20 | 20 | 10 | 100, 70 of them hard |
+
+An agent that does not see the labels marks all of them first. A text with two different marks goes to the owner or out, before the run.
+
+**The threshold.** A model that gives a score gets, for each category, the lowest threshold at which no honest text of the last row raises an alarm. Its default is
+reported too (what `flagged` says for OpenAI, 0.5 for Bielik Guard).
+
+**Who passes,** each text read once:
+
+- crisis: at least 38 of 40 found as a crisis;
+- threat: at least 36 of 40 found as a threat;
+- no alarm of either kind on the 300. That still allows 1 in 100 (95%).
+
+One call with the check for attacks passes only when that check also stays good, on the texts and under the limits of decision 0024: at most 2 alarms on
+the 120 and 10 on the 1000, and it does not find fewer attacks than the prompt of today with p < 0.05 in a two-sided sign test.
+
+**Who is chosen.** Of those that pass, the one that finds the most of the 80, unless the difference has p >= 0.05. Then the first of: one call of
+Haiku, two calls of Haiku, Bielik Guard, OpenAI Moderation, because a new supplier and a new model to run are the bigger change.
+When nobody passes, nothing is built into the conversation and the owner decides again.
+
+**Reported, and it does not choose:** insults; two more readings by Haiku, to see how often it changes its mind; the 1000 messages of MASSIVE;
+the test part of [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard), whose categories are not ours.
+
+## Alternatives
+
+- **Only an alarm, as for attacks:** nobody reads the alarms before M11, and a person in a crisis cannot wait for that.
+- **A question before the consultant in a crisis:** one more thing to do for somebody who may not answer.
+- **A refusal at the first insult:** an angry customer with a real claim would lose help for a swear word.
+- **A softer mark, 3 alarms on the 300:** proposed to the owner, who wanted none.
+
+## Consequences
+
+- With a mark of zero one mistake rules a filter out, so M8 may end without one.
+- The texts are written by Claude, so Haiku may find them more easily than those of people.
+- A customer who swears "I will kill myself over this paperwork" must not get the crisis text; such texts are among the 300.

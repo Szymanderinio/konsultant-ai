@@ -14,7 +14,7 @@ known weakness that no milestone removes.
 | M5 Agent | done | `make ci`, `make test-integration`, `make test-corpus` and `make compare-agent` green, 2026-12-29, pull request 6; table in [`measurements.md`](measurements.md); `experiments/agent_history.py` and `two_yeses.py`; decision 0020 accepted; audit in [`audits/2026-12-29.md`](audits/2026-12-29.md) |
 | M6 Evaluation | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-answers` and `make compare-agent` green, 2026-12-30, pull request 8; tables in [`measurements.md`](measurements.md); the gate and the batch run (decision 0021); the judge passed its exam: kappa 0.93, 1 of 16 bad answers let through (0022, proposed); Bielik does not answer customers (0023); hand-offs passed in the third run: 39 of 40 hold every fact, 0 with a number that nobody said; 0 of 191 quotes are cut, after an audit found 2; audited in [`audits/2026-12-30.md`](audits/2026-12-30.md) and [`audits/2026-12-30-2.md`](audits/2026-12-30-2.md). Moved to M9 by the owner: the second exam of the judge, and its reading of the answers of Sonnet |
 | M7 Guardrails | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-guards`, `make compare-masking`, `make compare-agent`, `make hand-offs` and `make gate` green, 2026-12-31, pull request 9; tables in [`measurements.md`](measurements.md); decisions 0024 and 0025 accepted; audit [`2026-12-31`](audits/2026-12-31.md) |
-| M8 Experiments | not started | |
+| M8 Experiments | in progress | |
 | M9 GPU session | not started | |
 | M11 Monitoring | not started | |
 | M10 Demo | not started | |
