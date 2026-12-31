@@ -1,6 +1,6 @@
 """The commit-msg hook: conventional, English, no AI attribution.
 
-Rules (docs/contributing.md):
+Rules (CONTRIBUTING.md):
 - the subject is `<type>(<scope>)?!?: <subject>`, at most 72 characters;
 - the message is in English: Polish diacritics are refused (model names have ASCII ids);
 - no AI attribution: `Co-Authored-By` for an AI, "Generated with ... Claude", `Claude-Session:`.

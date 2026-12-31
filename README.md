@@ -113,7 +113,7 @@ curl -N localhost:8000/answers -H 'content-type: application/json' \
   -d '{"question": "Ile mam dni na zgłoszenie szkody?", "insurer": "PZU"}'
 ```
 
-Ask only test questions: names and addresses are not masked. More: [`docs/contributing.md`](docs/contributing.md).
+Ask only test questions: names and addresses are not masked. More: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Data and license
 

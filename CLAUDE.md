@@ -10,7 +10,7 @@ Where things are, one place each:
 - How the code is laid out and where new code goes: [`docs/architecture.md`](docs/architecture.md).
 - Why it is built this way (dated, with the evidence): [`docs/decisions/`](docs/decisions/README.md).
 - What counts as a good test: [`docs/testing.md`](docs/testing.md) · how to work here:
-  [`docs/contributing.md`](docs/contributing.md).
+  [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - Mistakes already made, and the rule each became: [`docs/lessons.md`](docs/lessons.md).
 
 ## Rules for every agent (subagents too)

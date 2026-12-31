@@ -137,6 +137,18 @@ def test_broken_relative_link_is_reported_but_urls_anchors_and_code_are_not(repo
     assert found == ["README.md: broken link to docs/missing.md"]
 
 
+@pytest.mark.parametrize("path", ["docs/contributing.md", ".github/CONTRIBUTING.md"])
+def test_the_contributing_page_is_in_the_main_folder(repo: Path, path: str) -> None:
+    commit(repo, "CONTRIBUTING.md", "# Contributing\n")
+    commit(repo, "docs/spec.md", "# Spec\n")
+    assert docs_check.contributing_page(repo) == []
+
+    commit(repo, path, "# Contributing\n\n[spec](spec.md)\n")
+    assert docs_check.contributing_page(repo) == [
+        f"{path}: its links lead nowhere on the first page of GitHub; move it to CONTRIBUTING.md"
+    ]
+
+
 def test_links_resolve_against_what_git_will_commit(repo: Path) -> None:
     (repo / ".gitignore").write_text(".env\n")
     (repo / ".env").write_text("SECRET=1\n")
