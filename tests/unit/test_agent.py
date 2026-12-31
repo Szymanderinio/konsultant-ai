@@ -872,6 +872,15 @@ async def test_personal_data_reaches_no_model_trace_log_or_saved_step(
     assert talk.records.kept == {talk.id: {"[TELEFON_1]": NUMBERS[0], "[AUTO_1]": NUMBERS[3]}}
 
 
+async def test_a_later_message_is_masked_too() -> None:
+    talk = Talk([says("Dzień dobry."), says("Zapisane.")])
+    await talk.says("Dzień dobry")
+    await talk.says(PERSONAL)
+    read = str(talk.model.asked) + str([*talk.saver.list(None)])
+    assert "Tu [TELEFON_1], PESEL [PESEL]" in read
+    assert not [number for number in NUMBERS if number in read]
+
+
 async def test_the_customer_reads_their_own_number() -> None:
     talk = Talk([says("Auto [AUTO_1], tak?"), opens(description="Rysa na [AUTO_1].")])
     assert await talk.says("Mam GD 4512K") == [Said("Auto GD 4512K, tak?")]

@@ -42,6 +42,7 @@ PLATE, PHONE = "[AUTO_1]", "[TELEFON_1]"
         ("pesel podam potem, tel. +48 601 234 567", f"pesel podam potem, tel. {PHONE}"),
         ("NIP 526-104-08-28", "NIP [NIP]"),
         ("nip firmy: PL5261040827", "nip firmy: [NIP]"),  # mistyped
+        ("5261040827 to mój nip", "[NIP] to mój nip"),  # mistyped, before its name
         ("Faktura na 5261040828", "Faktura na [NIP]"),
         ("Zadzwoń: 601 234 567", f"Zadzwoń: {PHONE}"),
         ("tel.+48601234567 po 16", f"tel.{PHONE} po 16"),
@@ -321,6 +322,7 @@ async def test_the_customer_reads_the_number_itself(pieces: list[str], shown: li
         ("numer przelewu 541 780 439 061", "numer przelewu 541 [TELEFON_1]"),
         ("mam wy 13424 od roku", "mam wy 13424 od roku"),
         ("Yamaha MT-07, TK 8981", "Yamaha MT-07, TK 8981"),
+        ("Mam WZ 27453, co z OC?", "Mam WZ 27453, co z OC?"),
         ("tablice jeszcze XT-482-N", "tablice jeszcze [AUTO_1]-N"),
         ("Opel Insignia, nr SC\n6A130", "Opel Insignia, nr SC\n6A130"),
         ("PESEL: 89O21554963", "PESEL: 89O21554963"),

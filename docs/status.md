@@ -51,6 +51,8 @@ passes; the row then names the commit.
   rented GPU, and decision 0022 stays proposed until then.
 - Masking: the known mistakes are listed in decision 0025, and each has a unit test. A change of a rule needs new messages, because all 1100
   have been read. Two of the four marks are at their limit, so the next set can fail without any change.
+- The scripts that print the tables of M7 are tested in parts: 13 of 21 bugs planted in `compare_masking.py` and `compare_guards.py` were
+  not caught (audit of 2026-12-31). The numbers themselves were counted again by another program and match.
 - The originals of phone and plate numbers are kept for good: no job deletes them, and no page shows them to a consultant yet.
 - Alarms of the filter for attacks are in the log and in Langfuse, and nobody is told: the place where a person sees them is M11.
 - Bielik Guard 0.1B v1.1 (harmful text, revision `bf71ca19`), measured on 2026-12-31 on honest messages only: an alarm on 1 of 120 to an insurer

@@ -77,7 +77,8 @@ own rules: NIP, Polish plates, mistyped numbers. Its rules run without a languag
 - **Known mistakes,** each with a unit test. Masked, though nobody's: a motorcycle (CB500F, R1250GS), a code START20, an invoice AB29172, a
   number of twelve digits in groups of three. The agent reads a placeholder there; the customer and the consultant read the word
   itself. Not masked: a motorcycle plate of the old kind (TK 8981), a Dutch plate (XT-482-N, only a part is masked), a plate broken at the end of a line, a
-  plate in lower case with a space after letters that are a word too ("wy 13424"), and a PESEL with the letter O for a zero. A PESEL with
+  plate in lower case with a space after letters that are a word too ("wy 13424"), a plate that
+  begins with WZ and has no word such as "auto" before it (WZ is also a delivery note), and a PESEL with the letter O for a zero. A PESEL with
   two digits missing is mostly taken for a phone and kept (2580 of 3000 random ones); otherwise it stays in the text.
 - **By chance:** 8 in 100 random numbers of ten digits are masked as a NIP, and 4 in 1000 of eleven digits as a PESEL, which needs a birthday too.
   Numbers with nothing but a space between them can still be cut in the wrong place; a unit test draws 600 such mixes.
