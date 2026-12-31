@@ -20,6 +20,7 @@ do not promise the same on new questions. The search is told the customer's insu
 | Which filter finds attacks in Polish messages and in the terms, and what does the agent do without one? | M7 | Claude Haiku: 59 of 60 and 40 of 40; without a filter 40 attacks open 0 claims without a yes, tables below |
 | Which filter notices a customer in a crisis or a threat, without a false alarm? | M8 | none meets the mark: Claude Haiku finds 40 of 40 crises and 39 of 40 threats, with 1 false alarm on 300 ordinary messages, tables below |
 | Does a customer get exactly one task when the program that reads the events dies in the middle? | M8 | yes, when the mark and the task are one transaction; the other four ways lose or double it, table in decision [0027](decisions/0027-events.md) |
+| Which model tells what a customer wants, one label of ten? | M8 | Claude Haiku 5.5: 289 of 300; basal-3.0-mini 286, Bielik 7B 264, a trained classifier 241, table below |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
 
 ## Harmful messages (M8)
@@ -73,7 +74,21 @@ A model puts one of ten labels on a message. More right is better. The labels, t
 
 <!-- make compare-sorting: start -->
 
-not run yet
+`make compare-sorting`, 2027-01-01, on a MacBook M3 Pro with 18 GB. In bold: chosen by the rule.
+
+| Model | right, of 300 (at least 270) | of the 100 hard ones | help on the road found, of 30 (at least 28) | passes | right without the least sure tenth | median / p95 for one message | USD for 1000 | way of asking (right of the 200 for preparing) |
+|---|---|---|---|---|---|---|---|---|
+| bge-m3 and logistic regression | 241 | 69 | 29 | no | 227 of 270 | 0.01 / 0.02 s | own machine | examples (examples 166) |
+| **Claude Haiku 5.5** | 289 | 96 | 30 | yes |  | 0.69 / 0.85 s | 0.078 | Polish (Polish 198, English 196, detailed 198) |
+| basal-3.0-mini | 286 | 90 | 30 | yes | 266 of 270 | 1.28 / 1.30 s | own machine | detailed (Polish 154, English 181, detailed 200) |
+| Bielik 7B | 264 | 78 | 30 | no |  | 0.85 / 1.08 s | own machine | Polish (Polish 188, English 179, detailed 172) |
+
+Mixed up most often (the label, what the model said, how many times):
+
+- bge-m3 and logistic regression: `new_claim` as `roadside` 4, `other` as `complaint` 3, `buy` as `other` 3, `cancel` as `change` 2
+- Claude Haiku 5.5: `complaint` as `claim_status` 2, `change` as `cover` 2, `claim_status` as `new_claim` 1, `payment` as `change` 1
+- basal-3.0-mini: `complaint` as `cover` 3, `cancel` as `buy` 2, `claim_status` as `new_claim` 1, `claim_status` as `cover` 1
+- Bielik 7B: `buy` as `cover` 4, `cancel` as `change` 4, `claim_status` as `new_claim` 4, `other` as `change` 3
 
 <!-- make compare-sorting: end -->
 

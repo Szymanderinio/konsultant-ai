@@ -467,6 +467,8 @@ words needs a metric of its own.
   finds the log line and the trace of the same failed answer.
 - Metrics: seconds to the first words, USD per conversation, and the shares of conversations that were answered, had no
   answer, went to a consultant or failed.
+- What customers ask about: the label of decision [0028](decisions/0028-sorting.md) on the trace of a conversation, and how many there are of each.
+  Open: the first message only, or every one.
 - An alarm of the filter for attacks, and a message that it could not check, reach a person: today they are only in the log and in
   Langfuse.
 - The originals of phone and plate numbers are deleted some days after the conversation; the number of days is a setting. Open: how many days,

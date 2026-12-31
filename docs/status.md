@@ -57,6 +57,8 @@ known weakness that no milestone removes.
 - **M11:** Alarms of the filter for attacks are in the log and in Langfuse, and nobody is told.
 - **M8:** Nothing in the service notices a customer in a crisis, a threat or abuse. The best filter missed the mark by one message in two exams; the owner
   chooses among four ways ([0026](decisions/0026-harmful-messages.md)).
+- **M11:** The label of what a customer wants is measured (Claude Haiku 5.5, decision [0028](decisions/0028-sorting.md)) and nothing in the service asks for it. The owner
+  has not confirmed the list and the mark.
 - **M8:** The tables are made by `create table if not exists`: a new column never reaches a database that already exists, and `make tables` then
   fails. Decision [0030](decisions/0030-changing-tables.md) proposes Alembic with SQL by hand; the owner decides.
 - **Limit:** `check_policy` tells the car and the dates of any policy to anybody who types its number. No filter closes that: it needs

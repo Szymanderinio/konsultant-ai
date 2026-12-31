@@ -2,8 +2,8 @@
 
 ## Status
 
-Proposed (2026-12-31), written before any message and before any model ran. The pass mark and the list are proposals that the owner has not
-confirmed; every number is reported, so another mark can be applied to the same run.
+Proposed (2026-12-31), written before any message and before any model ran; the evidence was added on 2027-01-01. The pass mark and the list are
+proposals that the owner has not confirmed; every number is reported, so another mark can be applied to the same run.
 
 ## Context
 
@@ -69,6 +69,28 @@ simpler one: regression, then Haiku, then basal, then Bielik (the first two need
 
 **Reported:** the time of one message, median and p95, one at a time on the laptop of the owner (M3 Pro); the price of 1000 messages; for the models
 that give a probability, how many messages are right when the least sure tenth goes to a person.
+
+## Evidence
+
+`make compare-sorting`, 2027-01-01 ([table](../measurements.md#what-a-customer-wants-m8)). Right answers of 300; the mark is 270.
+
+| Model | Right | Of the 100 hard ones | Help on the road, of 30 | One message, median | Passes |
+|---|---|---|---|---|---|
+| **Claude Haiku 5.5** | 289 | 96 | 30 | 0.69 s | yes |
+| basal-3.0-mini | 286 | 90 | 30 | 1.28 s | yes |
+| Bielik 7B | 264 | 78 | 30 | 0.85 s | no |
+| `bge-m3` and logistic regression | 241 | 69 | 29 | 0.01 s | no |
+
+The rule chooses Haiku: the most right answers, and nothing new to run. It costs 0.08 USD for 1000 messages.
+
+- **basal is level with it on this set** (3 messages of 300), and it is the one to take when messages must not leave the company. It also says how
+  sure it is: without the least sure tenth it has 266 of 270.
+- **What a label says decides for basal:** 254 with one line for each label, 286 with two or three. Haiku had 198 of the 200 either way, and
+  Bielik 7B got worse with the longer ones, 172 against 188.
+- **Its 286 is not as clean as the other numbers:** the longer descriptions came after basal had read the 300 once, although they were written from the 200.
+- **The seconds** are from a laptop for basal and Bielik, and over the network for Haiku. On a server with an NVIDIA card basal would be faster; not measured.
+
+Nothing is built into the service yet. The label has no reader before M11, which shows the topics of the conversations.
 
 ## Alternatives
 

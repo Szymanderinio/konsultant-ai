@@ -30,7 +30,7 @@ The marks look at the quote, not at the words of the answer (below).
 - **Sonnet answers instead of Haiku:** 134 good replies of 137 against 126, for 17 times the price
   (p = 0.021; 0.065 in an earlier run). Good is the right quote, or "I can't find it" when no passage has the answer.
 - **Bielik 7B, a Polish model on a laptop, does not answer customers.** It passed the checks on 24 of 32 questions,
-  Sonnet on 31. Next: sorting what a customer wants (M8).
+  Sonnet on 31. Sorting messages: 264 of 300, Haiku 289.
 
 All tables: [`docs/measurements.md`](docs/measurements.md).
 
