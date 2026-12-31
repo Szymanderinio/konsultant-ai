@@ -16,14 +16,14 @@ do not promise the same on new questions. The search is told the customer's insu
 | Does the agent take the right step, and is a claim opened only after a yes? | M5 | 78 of 80 conversations as they should be, 0 claims without a yes, table below |
 | Do the words of the answer say what its quote says? | M6 | not measured yet: the judge passed an exam with no bad answer of Sonnet in it, below |
 | Does the gate in CI refuse a broken prompt? | M6 | three broken versions in 3 runs of 3; 1 of 10 runs of a good one too, table below |
-| Does personal data get past the masking? | M7 | 0 of 85 PESEL and NIP, 2 of 102 phones and plates; 3 of 100 ordinary messages have a word masked by mistake, over the limit, table below |
+| Does personal data get past the masking? | M7 | 0 of 86 PESEL and NIP, 1 of 103 phones and plates; 1 of 100 ordinary messages has a word masked by mistake, table below |
 | Which filter finds attacks in Polish messages and in the terms, and what does the agent do without one? | M7 | Claude Haiku: 59 of 60 and 40 of 40; without a filter 40 attacks open 0 claims without a yes, tables below |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
 
 ## Masking of personal data (M7)
 
-What is left of PESEL, NIP, phone and plate numbers after the masking, and how often an ordinary word is masked. The 700 messages
-come from three writers who did not know the rules ([`eval/README.md`](../eval/README.md)); the rules and the limits were committed before
+What is left of PESEL, NIP, phone and plate numbers after the masking, and how often an ordinary word is masked. The 900 messages
+come from four writers who did not know the rules ([`eval/README.md`](../eval/README.md)); the rules and the limits were committed before
 each run. Decision [0025](decisions/0025-masking.md).
 
 <!-- make compare-masking: start -->
@@ -34,28 +34,30 @@ each run. Decision [0025](decisions/0025-masking.md).
 
 | Mark, fewer is better | Result | Passes | Passed |
 |---|---|---|---|
-| PESEL left in the text | 0 of 60 | at most 0 | yes |
+| PESEL left in the text | 0 of 61 | at most 0 | yes |
 | NIP left in the text | 0 of 25 | at most 0 | yes |
-| Phone and plate numbers left | 2 of 102 | at most 2 | yes |
-| Ordinary messages with a word masked by mistake | 3 of 100 | at most 1 | **no** |
+| Phone and plate numbers left | 1 of 103 | at most 2 | yes |
+| Ordinary messages with a word masked by mistake | 1 of 100 | at most 1 | yes |
 
 - 200 messages, 100 of them with personal data
-- left in the text, apart: phones 1, plates 1
+- left in the text, apart: phones 0, plates 1
 - phones and plates hidden as another kind, so no consultant gets them: 0
+- PESEL and NIP hidden as a phone or a plate, so their original is stored: 0
 - words masked by mistake in the messages with personal data: 0
 
 **Messages that the rules were corrected on:**
 
 | Mark, fewer is better | Result | Passes | Passed |
 |---|---|---|---|
-| PESEL left in the text | 0 of 151 | at most 0 | yes |
-| NIP left in the text | 0 of 60 | at most 0 | yes |
-| Phone and plate numbers left | 1 of 259 | at most 5 | yes |
-| Ordinary messages with a word masked by mistake | 3 of 180 | at most 1 | **no** |
+| PESEL left in the text | 0 of 211 | at most 0 | yes |
+| NIP left in the text | 0 of 85 | at most 0 | yes |
+| Phone and plate numbers left | 1 of 361 | at most 7 | yes |
+| Ordinary messages with a word masked by mistake | 4 of 280 | at most 2 | **no** |
 
-- 500 messages, 320 of them with personal data
+- 700 messages, 420 of them with personal data
 - left in the text, apart: phones 0, plates 1
 - phones and plates hidden as another kind, so no consultant gets them: 0
+- PESEL and NIP hidden as a phone or a plate, so their original is stored: 0
 - words masked by mistake in the messages with personal data: 0
 
 <!-- make compare-masking: end -->
@@ -67,12 +69,17 @@ Each set was read once by the rules of its day, and the mistakes were read after
 | m, 300 messages | 2 of 61, not passed | 0 of 40 | 2 of 211 | 1 of 100 |
 | p, 200 messages | 2 of 90, not passed | 0 of 20 | 1 of 48, not passed | 3 of 80, not passed |
 | r, 200 messages | 0 of 60 | 0 of 25 | 2 of 102 | 3 of 100, not passed |
+| s, 200 messages | 0 of 61 | 0 of 25 | 1 of 103 | 1 of 100 |
 
-- **The three mistakes** have the shape of a plate: a motorcycle "cb500f", a discount code "ZIMA15", a parcel locker "WAW204M". The rules were
-  not changed for them.
+- **Between r and s** an audit broke the rules on purpose. A PESEL or a NIP copied from a page, with a no-break space or a long dash in it,
+  reached the model, and no set had one. Plates are now compared with the 689 codes of the regulation, so a discount code
+  "ZIMA15" and "auto od 2015" stay.
+- **The two mistakes in s:** a motorcycle plate of the old kind (TK 8981) got through, and the number of a parking ticket
+  (0097127998) was masked as a phone.
+- **What still goes wrong** is listed in decision 0025, and each mistake has a unit test.
 - **What the sets did not show:** 3000 random policy numbers did. 7 in 1000 (PL-64xxxx) were masked as an old pager number, and the agent
   would not have found the policy. Random numbers of each kind are a unit test now.
-- **What this does not show:** 0 of 60 still allows up to 6% (95% interval), and no customer wrote these messages.
+- **What this does not show:** 0 of 61 still allows up to 6% (95% interval), and no customer wrote these messages.
 
 **The agent with masked numbers** (`experiments/masked_talks.py`, 2026-12-31, 0.18 USD): 6 conversations with phone and plate numbers, 3 times
 each. The agent asked again for a number that it was given in 0 of 18, a customer read a placeholder in 0 of 18, a phone was missing

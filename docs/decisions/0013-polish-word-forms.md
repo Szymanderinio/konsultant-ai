@@ -39,7 +39,7 @@ throwaway script, to be repeated by the M3 one). Answers in the first 5:
 ## Decision
 
 spaCy with `pl_core_news_sm` 3.8.0. After the reranker all variants are within two questions, a tie, so
-this decides: M7 needs spaCy anyway, to find names and places in personal data. "§ 13" and "art. 33" are
+this decides: M7 needs spaCy anyway, to find names and places in personal data (it did not: 0025). "§ 13" and "art. 33" are
 also one word each, because the number alone is in "13 dni" and "ust. 13". The text is lower-cased
 first: spaCy leaves the "SZKODY" of a heading as it is and turns "szkody" into "szkoda" (the results are
 a tie: 58 of 81 before the reranker either way).
@@ -60,6 +60,7 @@ refuses it when the SHA-256 differs. This is the careful choice, not legal advic
 
 - spaCy is a model and errs on rare words: "kluczyka" stays as it is, "kluczyków" becomes "kluczyek".
 - spaCy is in its own dependency group, `lemmas` (16 packages new to `uv.lock`), which CI does not install: unit tests use
-  a fake, `make test-corpus` runs the real model.
+  a fake, `make test-corpus` runs the real model. Since M7 Presidio installs the library everywhere (0025); the Polish
+  model still comes only with `make test-corpus`.
 - Cutting the 619 chunks of that day into words took 12 s, one question 5 ms (median) and 24 ms (p95).
 - The Python process takes about 580 MB, and 2.1 GB at its peak when it reads all chunks in one call.

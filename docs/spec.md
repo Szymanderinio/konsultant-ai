@@ -413,16 +413,23 @@ A filter lowers the risk of an attack; what stops the harm is the code, which op
   given, no customer reads a placeholder, and the consultant gets every phone.
 - `make compare-agent`, `make hand-offs` and `make gate` pass again.
 
+**Result (2026-12-31).** Every criterion is met ([`measurements.md`](measurements.md)). The filter is Claude Haiku 5.5, and an alarm is only
+written down. The masking needed five sets of messages: each set was read once, and what it showed was corrected before the
+next one was written. The fifth decided.
+
 ### M8 Experiments
 
-- Speech: Whisper on audio downsampled to 8 kHz; word error rate, digits separately; numbers with a
-  checksum (PESEL, policy) are validated and confirmed back.
+Three questions that do not depend on each other. Each gets its own plan, with a pass mark, before its first run.
+
+- Speech: Whisper on audio downsampled to 8 kHz; word error rate, digits separately. A policy number has no check digit, so
+  the agent reads it back and the customer says yes. Open: which recordings, which size of Whisper, how many errors pass.
 - Intent routing: a small classifier against an LLM on accuracy, latency and cost. The small ones are `Remek/basal-3.0-mini`,
   made for such decisions, and Bielik 7B, which was too weak to answer customers (decision 0023): picking one label
   from a closed list is an easier task, not measured yet. Intercom [moved the same kind of decision](https://fin.ai/research/?p=325),
-  when to hand a talk over to a person, from an LLM to a small model.
+  when to hand a talk over to a person, from an LLM to a small model. Open: the list of intents, a labelled set and who
+  labels it, which LLM, the pass mark, the license of basal-3.0-mini.
 - Events: a Kafka-compatible broker; commit after processing; a killed consumer redelivers and the
-  effect does not repeat (deduplication with `SET NX` and a TTL).
+  effect does not repeat (deduplication with `SET NX` and a TTL). Open: which events, which broker.
 
 ### M9 GPU session
 

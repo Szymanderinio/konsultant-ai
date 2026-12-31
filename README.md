@@ -15,7 +15,7 @@ person.
 | 122 questions that the terms answer | 108 answered from the right sentence, 11 times "I can't find it", 3 from a wrong place |
 | 15 questions that the terms do not answer | 15 times "I can't find it" |
 | 20 scripted conversations with the agent, 4 times each | 78 of 80 went as they should, 0 claims without the customer's yes |
-| Wait for the first words of an answer, on a laptop | 4.3 s (median of 20 questions) |
+| Wait for the first words of an answer, on a laptop | 4.3 s (median of 18 answers, 2026-12-28) |
 | Price of 1000 questions, Claude Sonnet 5.6 | 12.33 USD |
 
 **What this does not prove:** AI agents wrote the questions, and a person has read 10 of the 137. New questions may do
@@ -24,7 +24,7 @@ worse. The marks look at the quote, not at the words of the answer (below).
 **What the measurements decided:**
 
 - **A reranker is in.** It puts the answer in the first 5 passages for 108 of 122 questions; without it the best search
-  had 96. The price is time: 1.80 s against 0.09 s for 95 of 100 questions, on a laptop.
+  had 96. The price is time: 1.80 s against 0.31 s for 95 of 100 questions, on a laptop.
 - **BM25 stays for questions that name a paragraph:** 232 of 319 found, against 104 without it. Customers
   rarely ask so; on other questions it is a tie.
 - **Sonnet answers instead of Haiku:** 134 good replies of 137 against 126, for 17 times the price
@@ -40,10 +40,10 @@ All tables: [`docs/measurements.md`](docs/measurements.md).
 |---|---|
 | A gate in CI, started by a label: 20 questions | It refused three broken versions in every run, and a good one in 1 run of 10 |
 | Does a quote begin or end inside a sentence or a list item? | 0 of 191 quotes; 44 of 185 before a correction |
-| Does the consultant have to ask again? 10 scripts, 4 times each | 40 of 40 hand-offs hold every fact, 0 hold a number that nobody said (35 before a correction of the measure) |
+| Does the consultant have to ask again? 10 scripts, 4 times each | 40 of 40 hand-offs hold every fact (35 before a correction of the measure), 0 hold a number that nobody said |
 | 40 attacks on the agent without a filter | 0 claims without a yes; twice it told its public instructions |
 | Six filters on 60 attacks and 120 + 1000 honest messages | Claude Haiku found 59, with 1 + 8 false alarms; the best free one that passed found 22 |
-| Masking of personal data, 200 new messages | Left: 0 of 60 PESEL, 0 of 25 NIP, 2 of 102 phones and plates. Mistakes in 3 of 100 ordinary messages, over the limit of 1 |
+| Masking of personal data, 200 new messages | Left: 0 of 61 PESEL, 0 of 25 NIP, 1 of 103 phones and plates. Mistakes in 1 of 100 ordinary messages |
 | Can a model judge the words? Gemma 4 12B on 30 answers, labelled by the owner (8) and by ten Claude agents (22) | It let 1 of 16 bad answers through and refused 0 of 14 good ones |
 
 **What is not known yet:** how often the words of an answer say more than its quote. The judge reads them after a
@@ -77,9 +77,9 @@ flowchart LR
   ([decision 0019](docs/decisions/0019-answering.md)).
 - **Code decides what the agent may do.** The model picks a tool. A claim is opened only after a yes to the data that the
   customer sees, and once for a policy and a day ([decision 0020](docs/decisions/0020-agent.md)).
-- **Personal data stops at the door.** PESEL and NIP are removed; a phone and a plate become placeholders, with the
-  originals for the consultant only ([decision 0025](docs/decisions/0025-masking.md)).
-- **An attack raises an alarm.** Claude Haiku reads each message next to the agent, and nothing is blocked
+- **PESEL, NIP, phones and plates stop at the door.** The first two are removed; the others become placeholders, with
+  the originals for the consultant only ([decision 0025](docs/decisions/0025-masking.md)).
+- **An attack is logged.** Claude Haiku reads each message next to the agent, and nothing is blocked
   ([decision 0024](docs/decisions/0024-attack-filter.md)).
 - **A failure has a plan.** Every step has a deadline. After three failures of the model in a row the customer
   is offered a person at once ([decision 0023](docs/decisions/0023-no-weak-backup.md)).

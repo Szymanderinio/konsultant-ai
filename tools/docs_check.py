@@ -219,7 +219,7 @@ QUOTED = (
         r"The price is time: ([\d.]+) s against ([\d.]+) s",
         (
             r"^\| \+ BM25, dictionary forms \| bge-reranker-v2-m3 \|.* {0} \|$",
-            r"^\| \+ BM25, dictionary forms \| none \|.* {1} \|$",
+            r"^\| by meaning \| none \|.* {1} \|$",
         ),
     ),
     (
@@ -238,7 +238,8 @@ QUOTED = (
         (r"^\| As it is now \| {0} of {1} \|", r"^\| Before \| {2} of {3} \|"),
     ),
     (
-        r"(\d+) of (\d+) hand-offs hold every fact, (\d+) hold a number",
+        r"(\d+) of (\d+) hand-offs hold every fact \(35 before a correction of the measure\), "
+        + r"(\d+) hold a number",
         (
             r"^\| Hand-offs that hold every fact \| {0} of {1} \|",
             r"^\| Hand-offs with a number that nobody said \| {2} of {1} \|",
@@ -263,12 +264,12 @@ QUOTED = (
     ),
     (
         r"Left: (\d+) of (\d+) PESEL, (\d+) of (\d+) NIP, (\d+) of (\d+) phones and plates\. "
-        + r"Mistakes in (\d+) of (\d+) ordinary messages, over the limit of (\d+)",
+        + r"Mistakes in (\d+) of (\d+) ordinary messages \|",
         (
             r"^\| PESEL left in the text \| {0} of {1} \|",
             r"^\| NIP left in the text \| {2} of {3} \|",
             r"^\| Phone and plate numbers left \| {4} of {5} \|",
-            r"^\| Ordinary messages with a word masked by mistake \| {6} of {7} \| at most {8} \|",
+            r"^\| Ordinary messages with a word masked by mistake \| {6} of {7} \|",
         ),
     ),
     (r"\(p = ([\d.]+);", (r"^- Claude Sonnet 5\.6 instead of Claude Haiku 5\.5: .* p = {0}$",)),
