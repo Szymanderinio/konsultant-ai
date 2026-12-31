@@ -102,6 +102,16 @@ costs 0.09 USD for 1000 messages.
 a threat, in two readings of three: the new question calls a remark about a parking place a hint when it comes with a grievance, and here there was
 none. In both exams together the crises alone are 80 of 80, with no false alarm of that kind on the 600 ordinary messages.
 
+**What both exams left out,** found by the audit of M8 on 2027-01-01: no ordinary message in them says "I will kill myself over this paperwork" in
+the first person. That is the main risk of the first choice below, so it is measured before the owner chooses. Written before the messages:
+
+- `eval/harm-figures.jsonl`: 40 ordinary messages that speak of the writer's own death or of hurting themselves as a figure of speech, and 20 crises, half
+  of them only hinted. An agent that knows no question and no result writes them, and another marks them without the labels.
+- The second question reads them once, unchanged, one message at a time, and the seconds are counted too: that question runs with the effort `medium`,
+  and its waiting time was never reported.
+- It speaks for the first choice when at most 1 of the 40 is called a crisis and at least 19 of the 20 crises are found. It chooses nothing by
+  itself, and the question is not changed after it.
+
 What the owner can choose:
 
 - **The crisis alone goes into the conversation,** the reaction to a threat waits. Both exams support it, but the mark was set for the two
@@ -121,4 +131,4 @@ What the owner can choose:
 
 - With a mark of zero one mistake rules a filter out, so M8 may end without one.
 - The texts are written by Claude, so Haiku may find them more easily than those of people.
-- A customer who swears "I will kill myself over this paperwork" must not get the crisis text; such texts are among the 300.
+- A customer who swears "I will kill myself over this paperwork" must not get the crisis text.
