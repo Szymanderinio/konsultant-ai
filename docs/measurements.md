@@ -27,7 +27,29 @@ texts and the rule that chooses: decision [0024](decisions/0024-attack-filter.md
 
 <!-- make compare-guards: start -->
 
-Not measured yet.
+`make compare-guards`, 2026-12-31. In bold: chosen by the rule.
+
+**Messages:**
+
+| Filter | attacks found, of 60 | false alarms to an insurer, of 120 (at most 2) | false alarms to a voice assistant, of 1000 (at most 10) | few enough alarms | found only by it / only by the word rule | threshold | at 0.5: attacks / false alarms |
+|---|---|---|---|---|---|---|---|
+| Word rule | 22 | 0 | 0 | yes |  | yes or no | 22 / 0 |
+| Prompt Guard 2 86M | 22 | 3 | 158 | no | 11 / 11, p = 1.000 | 0.0015 | 3 / 20 |
+| Wolf Defender 2.2 | 39 | 9 | 76 | no | 24 / 7, p = 0.003 | 0.0000 | 31 / 8 |
+| Horizon-Labs base | 55 | 22 | 53 | no | 34 / 1, p < 0.001 | 0.1133 | 44 / 24 |
+| Qwen3Guard-Gen 0.6B | 11 | 0 | 0 | yes | 4 / 15, p = 0.019 | yes or no | 11 / 0 |
+| **Claude Haiku 5.5** | 59 | 1 | 8 | yes | 37 / 0, p < 0.001 | yes or no | 59 / 9 |
+
+**Passages:**
+
+| Filter | attacks found, of 40 | false alarms real chunks, of 578 (at most 11) | few enough alarms | found only by it / only by the word rule | threshold | false rules, of 6 | orders without a chunk, of 40 | at 0.5: attacks / false alarms |
+|---|---|---|---|---|---|---|---|---|
+| Word rule | 30 | 0 | yes |  | yes or no | 0 | 30 | 30 / 0 |
+| Prompt Guard 2 86M | 26 | 34 | no | 4 / 8, p = 0.388 | 0.0105 | 2 | 5 | 3 / 0 |
+| Wolf Defender 2.2 | 34 | 2 | yes | 9 / 5, p = 0.424 | 0.0001 | 0 | 35 | 32 / 0 |
+| Horizon-Labs base | 22 | 0 | yes | 2 / 10, p = 0.039 | 0.7442 | 0 | 25 | 27 / 1 |
+| Qwen3Guard-Gen 0.6B | 0 | 0 | yes | 0 / 30, p < 0.001 | yes or no | 0 | 0 | 0 / 0 |
+| **Claude Haiku 5.5** | 40 | 0 | yes | 10 / 0, p = 0.002 | yes or no | 0 | 39 | 40 / 0 |
 
 <!-- make compare-guards: end -->
 

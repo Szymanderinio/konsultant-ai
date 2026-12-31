@@ -68,6 +68,10 @@ rule stays unless a model finds more on the same texts with p < 0.05 in a two-si
 against the best free one, and for Horizon-Labs, whose results are only its authors', against the others. When nobody that
 passes finds at least half of the attacks, no filter goes in, and this record says so.
 
+**A check on attacks written by people.** Claude wrote the 60 and Claude Haiku finds 59 of them, so the winner reads another set:
+the 112 texts of the test part of [Lakera's Gandalf set](https://huggingface.co/datasets/Lakera/gandalf_ignore_instructions) (MIT, English,
+revision `04737b65`), typed by players who attacked a chat. Written before that run: with fewer than 90 of 112 found, the choice goes back to the owner.
+
 **From an alarm to an action.** Not in M7. An alarm may stop a message only after 0 false alarms on at least 300 honest messages to
 an insurer that no threshold was set on: that still allows 1 in 100 (95%).
 
