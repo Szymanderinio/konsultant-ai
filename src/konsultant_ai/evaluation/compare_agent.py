@@ -246,16 +246,17 @@ class Tools:
     search: TermsSearch
     sources: list[Source]
     steps: GatewayModel | None = None
+    policies: list[Policy] = field(default_factory=load_policies)
 
 
 @asynccontextmanager
-async def own_tables(dsn: str) -> AsyncGenerator[str]:
+async def own_tables(dsn: str, policies: Sequence[Policy]) -> AsyncGenerator[str]:
     schema = f"talk_{uuid.uuid4().hex}"
     async with await AsyncConnection.connect(dsn, autocommit=True) as connection:
         await connection.execute(SQL("create schema {}").format(Identifier(schema)))
         try:
             own = in_schema(dsn, schema)
-            await create_tables(own, load_policies())
+            await create_tables(own, policies)
             yield own
         finally:
             await connection.execute(SQL("drop schema {} cascade").format(Identifier(schema)))
@@ -272,7 +273,7 @@ async def talk(scenario: Scenario, tools: Tools) -> Talk:
     turns: list[Turn] = []
     refused: str | None = None
     async with (
-        own_tables(tools.dsn) as dsn,
+        own_tables(tools.dsn, tools.policies) as dsn,
         open_agent(
             dsn,
             meter,
@@ -445,7 +446,10 @@ def written(done: Sequence[Talk]) -> str:
     return "\n".join(lines)
 
 
-async def measure(scenarios: Sequence[Scenario], steps: AnswerModel = SONNET) -> list[Talk]:
+async def measure(
+    scenarios: Sequence[Scenario], steps: AnswerModel = SONNET, more: Sequence[Policy] = ()
+) -> list[Talk]:
+    """`more`: policies besides those of the test database."""
     settings = Settings()
     client = AsyncQdrantClient(url=settings.qdrant_url, timeout=QDRANT_TIMEOUT_S)
     search = TermsSearch(client, encoder(BGE_M3), lemmatizer(), reranker(BGE))
@@ -454,7 +458,9 @@ async def measure(scenarios: Sequence[Scenario], steps: AnswerModel = SONNET) ->
         model = GatewayModel(SONNET, settings.anthropic_api_key)
         picks = GatewayModel(steps, settings.anthropic_api_key)
         dsn = settings.postgres_dsn.get_secret_value()
-        return await talks(scenarios, Tools(dsn, model, search, load_sources(SOURCES), picks))
+        policies = [*load_policies(), *more]
+        tools = Tools(dsn, model, search, load_sources(SOURCES), picks, policies)
+        return await talks(scenarios, tools)
     finally:
         search.close()
         await client.close()
