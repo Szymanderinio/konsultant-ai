@@ -446,6 +446,10 @@ Four questions that do not depend on each other. Each gets its own plan, with a 
 - Events: a Kafka-compatible broker; commit after processing; a killed consumer redelivers and the
   effect does not repeat (deduplication with `SET NX` and a TTL). Open: which events, which broker.
 
+The audit that closes M8 also decides how the tables of `src/konsultant_ai/agent/store.py` change with time: Alembic with SQLAlchemy models, Alembic
+that runs SQL written by hand, or numbered SQL files. The result is a decision record. It names what others use, and a test adds
+a column to a database that already has rows.
+
 ### M9 GPU session
 
 - vLLM serves `speakleash/Bielik-11B-v3.0-Instruct` (Apache-2.0; gated, auto-approved) in bf16, FP8 and

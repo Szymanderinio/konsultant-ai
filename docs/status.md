@@ -56,5 +56,7 @@ known weakness that no milestone removes.
   `for_consultant`; there is no page.
 - **M11:** Alarms of the filter for attacks are in the log and in Langfuse, and nobody is told.
 - **M8:** Nothing in the service notices a customer in a crisis, a threat or abuse.
+- **M8:** The tables are made by `create table if not exists`, so a new column never reaches a database that already exists, and no
+  decision says why the SQL is written by hand. The audit that closes M8 compares the ways.
 - **Limit:** `check_policy` tells the car and the dates of any policy to anybody who types its number. No filter closes that: it needs
   a check of who is asking.
