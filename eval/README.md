@@ -189,6 +189,12 @@ one unsure. Nine of its texts were close to one of the older ones and were repla
 Two Claude agents wrote them, one file each, and neither knew the other file or a result. A third one marked all 500 without the labels: 500 of 500 marks agree, 7 unsure.
 Twelve texts close to one of the other file were replaced before that. The labels are clear; real customers may be less so.
 
+## Sentences to be read aloud (2026-12-31)
+
+[`speech.jsonl`](speech.jsonl), for `experiments/speech.py` (decision [0029](../docs/decisions/0029-speech.md)): ten sentences, each with one number, three PESEL, three
+policies, three plates and a claim. **Every number is invented.** Each PESEL has a right check digit and a date of birth in the future, and each plate has a letter that Polish
+plates do not use there. Claude Code wrote them. The recording stays outside git.
+
 ## Messages with personal data (2026-12-31)
 
 [`personal.jsonl`](personal.jsonl): 1100 messages to an insurer, for `make compare-masking` (decision
