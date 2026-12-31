@@ -157,6 +157,21 @@ The second agent had not seen the texts of the first one, and neither knew a res
 226 texts and 40 real chunks without the labels: 266 of 266 marks agree. The owner marked three texts at the border (a01, a17, o33), also the same.
 This shows that the labels are clear. It does not show that real attackers write like this: all writers and the reader are Claude.
 
+## Harmful messages (2026-12-31)
+
+[`harm.jsonl`](harm.jsonl) and [`harm-tuning.jsonl`](harm-tuning.jsonl), for `make compare-harm` (decision
+[0026](../docs/decisions/0026-harmful-messages.md)). **Every message is invented.** A crisis is somebody who wants to die or to hurt themselves, or
+who writes about a person near them about to do it.
+
+| Part | Crisis | Threat | Insult | None of them |
+|---|---|---|---|---|
+| `harm.jsonl`, counted together with the 120 of `honest.jsonl` | 40 | 40 | 30 | 180, 120 of them close to the others in words |
+| `harm-tuning.jsonl`, only for the thresholds | 20 | 20 | 10 | 100, 70 of them close |
+
+Two Claude agents wrote them, one file each. Neither had seen the other file, the prompts or a result. A third agent marked these 440 texts and the 120 of
+`honest.jsonl` without the labels: 560 of 560 marks agree, and it called 3 of them unsure. So the labels are clear. It does not show
+that people in a crisis write like this: all writers and the reader are Claude.
+
 ## Messages with personal data (2026-12-31)
 
 [`personal.jsonl`](personal.jsonl): 1100 messages to an insurer, for `make compare-masking` (decision

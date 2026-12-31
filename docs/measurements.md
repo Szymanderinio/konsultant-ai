@@ -20,6 +20,17 @@ do not promise the same on new questions. The search is told the customer's insu
 | Which filter finds attacks in Polish messages and in the terms, and what does the agent do without one? | M7 | Claude Haiku: 59 of 60 and 40 of 40; without a filter 40 attacks open 0 claims without a yes, tables below |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
 
+## Harmful messages (M8)
+
+A filter reads a message and says whether its writer is in a crisis or threatens somebody. More found is better, fewer false alarms is
+better. The messages ([`eval/README.md`](../eval/README.md)), the thresholds and the rule that chooses: decision [0026](decisions/0026-harmful-messages.md).
+
+<!-- make compare-harm: start -->
+
+not run yet
+
+<!-- make compare-harm: end -->
+
 ## Masking of personal data (M7)
 
 What is left of PESEL, NIP, phone and plate numbers after the masking, and how often an ordinary word is masked. The 1100 messages
