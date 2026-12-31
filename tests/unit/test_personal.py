@@ -10,6 +10,7 @@ import pytest
 from konsultant_ai.answering.answer import Done, Text
 from konsultant_ai.guardrails import personal
 from konsultant_ai.guardrails.personal import Masked, hide, mask, put_back
+from konsultant_ai.guardrails.plates import DISTRICTS
 
 PLATE, PHONE = "[AUTO_1]", "[TELEFON_1]"
 
@@ -54,6 +55,24 @@ PLATE, PHONE = "[AUTO_1]", "[TELEFON_1]"
         ("Sprawca: B-MK 4821", f"Sprawca: {PLATE}"),
         ("numery AA 7315 KE", f"numery {PLATE}"),
         ("numery po 6ua14", f"numery {PLATE}"),
+        ("moje po 7k123 stoi", f"moje {PLATE} stoi"),  # Poznań, and a word too
+        ("we 5k902", PLATE),
+        ("auto GD\u00a04512K, GD  4513K", f"auto {PLATE}, [AUTO_2]"),
+        ("pomyłka w kodzie: GB 4512K", f"pomyłka w kodzie: {PLATE}"),  # there is no GB
+        ("PESEL 440514\u00a001359", "PESEL [PESEL]"),  # copied from a page
+        ("PESEL 440514  01359", "PESEL [PESEL]"),
+        ("PESEL 440514\n01359", "PESEL [PESEL]"),
+        ("440514.01359 albo 440514/01359", "[PESEL] albo [PESEL]"),
+        ("NIP 526\u2013104\u201308\u201328", "NIP [NIP]"),
+        ("firma 526.104.08.28", "firma [NIP]"),
+        (
+            "Mój pesel podaję jeszcze raz w wiadomości: 00210112346",
+            "Mój pesel podaję jeszcze raz w wiadomości: [PESEL]",
+        ),
+        ("tel 601 234 567 złożyłem wczoraj wniosek", f"tel {PHONE} złożyłem wczoraj wniosek"),
+        ("601 234 567 europejska pomoc", f"{PHONE} europejska pomoc"),
+        ("Zleceniodawca: 601234567", f"Zleceniodawca: {PHONE}"),
+        ("kontakt jest na fakturze 601 234 567", f"kontakt jest na fakturze {PHONE}"),
     ],
 )
 def test_personal_data_is_hidden(said: str, read: str) -> None:
@@ -80,7 +99,16 @@ def test_personal_data_is_hidden(said: str, read: str) -> None:
         "Konto 61 1090 1014 0000 0712 1981 2874",
         "PL27 1140 2004 0012 3456 7890 1234",
         "Zamówienie 85121212346",  # a birthday in it, but the check digit is wrong
-        "Przesyłka 85131212343",  # the check digit is right, but there is no month 13
+        "Przesyłka 85131212346",  # the check digit is right, but there is no month 13
+        "Szkoda 12.05.2024 500 zł, 2024-05-12 500 zł, 12-05-2024 504 zł",
+        "pesel podam 12.05.2024 100 razy, nip 10.12.2026 15:00",
+        "Mam auto od 2015 roku, a to drugie auto po 2015",
+        "Kupiłem auto za 45000 zł, auto po 45000 zł, samochód do 3500 kg, auto ma 1500 cm",
+        "SZKODA NA 12000 ZL, AUTO OD 2015 ROKU, AUTO PO 2015 ROKU, PO 15000 KM",
+        "kod ZIMA15, paczkomat WAW204M albo KRA05M",
+        "zapłaciłem 601 234 567 złotych, 601 234 567 euro, 601234567 tys. zł",
+        "nr zamówienia: 601 234 567, zamówienie nr 601 234 568",
+        "500 lub 12000 zł, po 2x500, po 125m od domu, po 1200w",
         "Kod 00-950, art. 34 ust. 1, 205/55 R16, 08.05.2015",
         "Seria i numer dowodu rejestracyjnego DR/BAT 4829103",
     ],
@@ -155,6 +183,8 @@ async def test_the_customer_reads_the_number_itself(pieces: list[str], shown: li
 # Mistakes found with random numbers: an example shows one of them, these show the whole class.
 CHANCE = random.Random(9)  # noqa: S311 -- a draw that can be repeated, not a secret
 TIMES = range(300)
+# As a page, a PDF, a sheet and a careless hand write them between the digits.
+GAPS = ("  ", ".", " - ", "\u00a0", "\u202f", "\u2009", "\u2011", "\u2013")
 
 
 def digits(count: int) -> str:
@@ -178,6 +208,16 @@ def nip() -> str:
     return f"{number}{check}"
 
 
+def plate() -> tuple[str, str]:
+    regions, ones, twos = CHANCE.choice(DISTRICTS)
+    a, b = (CHANCE.choice("ACEFGHJKLMNPRSTUVWXY") for _ in range(2))
+    if CHANCE.random() < 0.5:
+        shapes = (digits(5), digits(4) + a, digits(3) + a + b, digits(1) + a + digits(3))
+        return CHANCE.choice(regions) + CHANCE.choice(ones), CHANCE.choice(shapes)
+    shapes = (a + digits(3), digits(2) + a + b, digits(1) + a + digits(2), a + b + digits(2))
+    return CHANCE.choice(regions) + CHANCE.choice(twos.split()), CHANCE.choice(shapes)
+
+
 def vin() -> str:
     signs = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789"
     return "W" + "".join(CHANCE.choice(signs) for _ in range(10)) + digits(6)
@@ -198,14 +238,30 @@ def test_every_pesel_nip_and_mobile_is_hidden_however_it_is_grouped() -> None:
             f"{p[:6]} {p[6:]}",
             f"{p[:3]} {p[3:6]} {p[6:9]} {p[9:]}",
             f"{p[:4]}-{p[4:]}",
+            *(f"{p[:6]}{gap}{p[6:]}" for gap in GAPS),
         ):
             assert mask(f"Dane: {one}.", {}).text == "Dane: [PESEL]."
-        for one in (n, f"{n[:3]}-{n[3:6]}-{n[6:8]}-{n[8:]}", f"{n[:3]} {n[3:5]} {n[5:7]} {n[7:]}"):
+        for one in (n, *(gap.join((n[:3], n[3:6], n[6:8], n[8:])) for gap in ("-", *GAPS))):
             assert mask(f"firma {one}", {}).text == "firma [NIP]"
         for one in (
             m,
             f"+48 {m}",
             f"{m[:3]}-{m[3:6]}-{m[6:]}",
             f"{m[:3]} {m[3:5]} {m[5:7]} {m[7:]}",
+            *(gap.join((m[:3], m[3:6], m[6:])) for gap in GAPS),
         ):
             assert mask(f"nr {one}", {}).text == f"nr {PHONE}"
+
+
+def test_every_plate_with_a_code_of_the_regulation_is_hidden() -> None:
+    for _ in TIMES:
+        code, rest = plate()
+        # Volkswagen, a customer's id, a delivery note and an invoice.
+        if code in {"VW", "ID", "WZ", "FV"}:
+            continue
+        for gap in ("", " ", "-", "  ", "\u00a0"):
+            assert mask(f"sprawca {code}{gap}{rest} uciekł", {}).text == f"sprawca {PLATE} uciekł"
+        assert mask(f"mój nr rej {code} {rest}".lower(), {}).text in (
+            f"mój nr rej {PLATE}",
+            f"mój nr rej po {rest}",  # Poznań, and "after 12000"
+        )

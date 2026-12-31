@@ -24,11 +24,12 @@ PERSONAL = ROOT / "eval" / "personal.jsonl"
 DECIDES = (
     "eval/personal.jsonl",
     "src/konsultant_ai/guardrails/personal.py",
+    "src/konsultant_ai/guardrails/plates.py",
     "src/konsultant_ai/evaluation/compare_masking.py",
 )
 START, END = "<!-- make compare-masking: start -->", "<!-- make compare-masking: end -->"
 # By the first letter of the id. What was read before a correction no longer decides.
-PARTS = {"r": "New messages", "mp": "Messages that the rules were corrected on"}
+PARTS = {"s": "New messages", "mpr": "Messages that the rules were corrected on"}
 MISSED_OF = 50  # at most 1 in so many phones and plates
 MISTAKES_OF = 100  # at most 1 in so many ordinary messages
 
@@ -73,13 +74,14 @@ class Seen:
     hidden: list[Found]
     let_through: list[Found]  # a letter or a digit of it is still there
     lost: list[Found]  # a phone or a plate that no consultant will see
+    stored: list[Found]  # a PESEL or a NIP kept for the consultant as a phone or a plate
     by_mistake: list[Found]
 
 
 def see(message: Personal) -> Seen:
     hits = find(message.text)
     covered = {at: hit.kind for hit in hits for at in range(hit.start, hit.end)}
-    hidden, through, lost = list[Found](), list[Found](), list[Found]()
+    hidden, through, lost, stored = list[Found](), list[Found](), list[Found](), list[Found]()
     for place in message.places:
         signs = [at for at in range(place.start, place.end) if message.text[at].isalnum()]
         if any(at not in covered for at in signs):
@@ -88,12 +90,14 @@ def see(message: Personal) -> Seen:
         hidden.append(place)
         if place.kind in KEPT and any(covered[at] not in KEPT for at in signs):
             lost.append(place)
+        if place.kind not in KEPT and any(covered[at] in KEPT for at in signs):
+            stored.append(place)
     wrong = [
         hit
         for hit in hits
         if not any(hit.start < place.end and place.start < hit.end for place in message.places)
     ]
-    return Seen(message, hidden, through, lost, wrong)
+    return Seen(message, hidden, through, lost, stored, wrong)
 
 
 def marks(seen: Sequence[Seen]) -> list[tuple[str, int, int, int]]:
@@ -129,6 +133,7 @@ def table(seen: Sequence[Seen]) -> list[str]:
         for name, kind in (("phones", "TELEFON"), ("plates", "AUTO"))
     ]
     lost = sum(len(one.lost) for one in seen)
+    stored = sum(len(one.stored) for one in seen)
     wrong = sum(len(one.by_mistake) for one in with_data)
     return [
         "| Mark, fewer is better | Result | Passes | Passed |",
@@ -138,12 +143,13 @@ def table(seen: Sequence[Seen]) -> list[str]:
         f"- {len(seen)} messages, {len(with_data)} of them with personal data",
         f"- left in the text, apart: {', '.join(parts)}",
         f"- phones and plates hidden as another kind, so no consultant gets them: {lost}",
+        f"- PESEL and NIP hidden as a phone or a plate, so their original is stored: {stored}",
         f"- words masked by mistake in the messages with personal data: {wrong}",
     ]
 
 
 def mistakes(seen: Sequence[Seen]) -> list[str]:
-    kinds = ("let_through", "lost", "by_mistake")
+    kinds = ("let_through", "lost", "stored", "by_mistake")
     return [
         f"{one.message.id} {kind} {place.kind}: {_piece(one, place)!r} in {one.message.text!r}"
         for one in seen

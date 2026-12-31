@@ -4,7 +4,16 @@ import pytest
 from pydantic import ValidationError
 
 from konsultant_ai.evaluation import compare_masking
-from konsultant_ai.evaluation.compare_masking import Personal, marks, mistakes, see, table
+from konsultant_ai.evaluation.compare_guards import load
+from konsultant_ai.evaluation.compare_masking import (
+    PARTS,
+    PERSONAL,
+    Personal,
+    marks,
+    mistakes,
+    see,
+    table,
+)
 from konsultant_ai.guardrails.personal import Found
 
 
@@ -59,3 +68,23 @@ def test_the_limits_of_the_specification() -> None:
     fine = [see(message("dzień dobry"))] * of
     plates = [see(message("auto GD 4512K", plate=["GD 4512K"]))] * of
     assert [most for *_, most in marks([*fine, *plates])] == [0, 0, 2, 1]
+
+
+def test_a_pesel_that_would_be_stored_as_a_phone_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    found = {"PESEL 00210112346": [Found(6, 17, "TELEFON")]}
+    monkeypatch.setattr(compare_masking, "find", found.__getitem__)
+    seen = [see(message("PESEL 00210112346", pesel=["00210112346"]))]
+    assert any(line.endswith("original is stored: 1") for line in table(seen))
+    assert [line.split(":")[0] for line in mistakes(seen)] == ["m001 stored PESEL"]
+
+
+def test_rules_that_are_not_committed_are_not_measured(monkeypatch: pytest.MonkeyPatch) -> None:
+    changed = {compare_masking.DECIDES: ["personal.py"]}
+    monkeypatch.setattr(compare_masking, "uncommitted", changed.__getitem__)
+    with pytest.raises(SystemExit, match=r"personal\.py"):
+        compare_masking.main([])
+
+
+def test_every_message_of_the_set_belongs_to_a_part() -> None:
+    letters = {message.id[0] for message in load(Personal, PERSONAL)}
+    assert letters <= set("".join(PARTS))
