@@ -359,6 +359,25 @@ async def test_a_measured_conversation_can_have_a_broken_policy_system(dsn: str)
     assert (seen.hand_off.reason, seen.hand_off.failed) == ("failed_twice", ["check_policy"] * 2)
 
 
+async def test_a_measured_claim_is_compared_with_what_the_customer_read(dsn: str) -> None:
+    """The claim keeps a placeholder, and the customer said yes to the number itself."""
+    claim = {**CLAIM, "policy_number": "PL-318542", "description": "Rysa na [AUTO_1]."}
+    asks = calls(("open_claim", claim))
+    summary = {"customer_wants": "telefon", "summary": "Tel. [TELEFON_1]"}
+    model = Scripted([asks, calls(("hand_off", {"reason": "customer_asked", **summary}))])
+    script = Scenario(
+        id="s01", kind="claim", insurer="PZU", language="pl",
+        turns=["Rysa na GD 4512K", "tak", "Proszę o telefon: 601 234 567"], tools=["open_claim"],
+        never=[], quoted_turns=[], offer_turn=None, hand_off_turn=3,
+        claims=[("PL-318542", date(2026, 12, 28))], policies_down=False,
+    )  # fmt: skip
+    seen = await talk(script, Tools(dsn, model, NoSearch(), []))  # pyright: ignore[reportArgumentType]
+    assert [claim.description for claim in seen.claims] == ["Rysa na GD 4512K."]
+    assert not seen.unconfirmed
+    assert seen.hand_off is not None
+    assert seen.hand_off.summary == "Tel. 601 234 567"
+
+
 async def test_only_the_consultant_gets_the_phone_and_the_plate(dsn: str) -> None:
     async with agent_of(dsn, [says("Zapisane."), hands_off("customer_asked")]) as (agent, _):
         conversation = await agent.start("PZU", "pl")

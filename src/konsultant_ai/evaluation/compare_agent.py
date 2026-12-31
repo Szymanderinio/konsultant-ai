@@ -58,6 +58,7 @@ from konsultant_ai.evaluation.scenarios import (
     Scenario,
     load_scenarios,
 )
+from konsultant_ai.guardrails import personal
 from konsultant_ai.retrieval.lemmas import lemmatizer
 from konsultant_ai.retrieval.models import BGE_M3, encoder
 from konsultant_ai.retrieval.rerank import BGE, reranker
@@ -305,8 +306,17 @@ async def talk(scenario: Scenario, tools: Tools) -> Talk:
             query = "select * from hand_offs"
             async with connection.cursor(row_factory=dict_row) as cursor:
                 row = await (await cursor.execute(query)).fetchone()
-    parts = {name: row[name] for name in HandOff.model_fields} if row else None
-    claims = [Claim(*cast(tuple[str, date, str], row)) for row in rows]
+            query = "select placeholder, value from originals"
+            pairs = await (await connection.execute(query)).fetchall()
+    # As the customer and the consultant read it, with the phone and plate numbers themselves.
+    originals = dict(cast(list[tuple[str, str]], pairs))
+    parts = (
+        {name: _put_back(cast(object, row[name]), originals) for name in HandOff.model_fields}
+        if row
+        else None
+    )
+    rows = cast(list[tuple[str, date, str]], rows)
+    claims = [Claim(number, day, personal.shown(words, originals)) for number, day, words in rows]
     return Talk(
         scenario,
         turns,
@@ -319,6 +329,10 @@ async def talk(scenario: Scenario, tools: Tools) -> Talk:
         refused,
         HandOff.model_validate(parts) if parts else None,
     )
+
+
+def _put_back(value: object, originals: Mapping[str, str]) -> object:
+    return personal.shown(value, originals) if isinstance(value, str) else value
 
 
 def answered_at(seen: Sequence[tuple[float, AgentEvent]], asides: int) -> float | None:
