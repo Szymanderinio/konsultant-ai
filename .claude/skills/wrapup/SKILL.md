@@ -14,7 +14,9 @@ allowed-tools: Read, Glob, Grep, Edit, Write, Bash
 3. If the same lesson already has a row: turn it into a mechanism now (a test, a guard in
    `tools/hooks/bash_guard.py` or `tools/git_hooks/`, a lint rule) or, failing that, a rule in
    `CLAUDE.md`. Fill the "Became" column.
-4. `docs/status.md`: rows of criteria that passed; open items that appeared.
+4. `docs/status.md`: rows of criteria that passed; open items that appeared, each with the milestone that takes it (and `docs/spec.md`
+   names it there) or **Limit:**. Work that belongs to the finished milestone is done now, not listed. A decision made after the audit
+   (`git log` since its report) is carried into every document that says otherwise (`rg` for the old name).
 5. `make ci`, then commit the docs with explicit paths, one commit at a time: read each result
    before the next (a refused hook must stop the sequence; `docs/lessons.md`).
 

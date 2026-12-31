@@ -38,7 +38,8 @@ has written nothing for ten minutes, look at its last command.
    read next to the picture of its page. "The same is in § 12" is checked row by row.
 7. **Docs truth:** every number in README and `docs/` has a command and a date; every claim about
    what a guard does names the cases, and each case is a test; `docs/status.md`
-   matches the code; `CLAUDE.md` rules still describe how work is done; module docstrings match.
+   matches the code; `CLAUDE.md` rules still describe how work is done; module docstrings match. A number from somebody else's
+   page is read there again: the text says what it counts, and on which data.
    Cold start: give a fresh agent only the repository and ask it to plan the next milestone (files,
    layer, criteria, commands, cost, how it reaches `main`). Each wrong or missing answer is a defect of
    the docs.
@@ -50,8 +51,11 @@ has written nothing for ten minutes, look at its last command.
 
 ## Output
 
-`docs/audits/YYYY-MM-DD.md` (a second audit that day: `YYYY-MM-DD-2.md`): findings, each with its fix (the commit) or its row in
-`docs/status.md` "Open items". Commit the report: that resets the clock in `tools/audit_due.py`.
+`docs/audits/YYYY-MM-DD.md` (a second audit that day: `YYYY-MM-DD-2.md`): findings, each with its fix (the commit). "Can wait" is
+not a reason to leave one: what can be fixed in the milestone is fixed before it is called done. A finding stays open only when a coming
+milestone takes it, and then `docs/spec.md` names it there, or when nobody will remove it (a **Limit:**). Both are rows in `docs/status.md`
+"Open items"; the owner is told about each new one. After the fixes one agent reads their diff, and what it finds is fixed too. Another
+round is for the owner to decide: a new reader always finds something. Commit the report: that resets the clock in `tools/audit_due.py`.
 
 ## Stop
 

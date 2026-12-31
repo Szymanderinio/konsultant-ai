@@ -9,6 +9,8 @@
 - a test count in docs/testing.md differs from what pytest collects in that folder;
 - a milestone is `done` in docs/status.md without a link to its audit, or the Status block at the
   top of the README does not name the last one done;
+- a line of "Open items" in docs/status.md begins with neither `- **Limit:** ` nor a milestone that
+  is not done yet (`- **M11:** `): a finished milestone leaves nothing that nobody takes;
 - a result that the README quotes differs from docs/measurements.md, or the README lost it.
 Stdlib only.
 """
@@ -158,6 +160,10 @@ def test_counts(repo: Path) -> list[str]:
 
 
 MILESTONE_DONE = re.compile(r"^\| (M\d+) [^|]*\| done \|(.*)$", re.MULTILINE)
+MILESTONE = re.compile(r"^\| (M\d+) [^|]*\| ([^|]+) \|", re.MULTILINE)
+STATES = ("done", "in progress", "not started")
+OPEN_ITEMS = re.compile(r"^## Open items *\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+OPEN_ITEM = re.compile(r"- \*\*(M\d+|Limit):\*\* ")
 README_STATUS = re.compile(r"^> \*\*Status:\*\*.*(?:\n>.*)*", re.MULTILINE)
 
 
@@ -177,6 +183,34 @@ def milestones(repo: Path) -> list[str]:
         if block is None or not re.search(rf"\b{last}\b", block.group(0)):
             said = f"does not name {last}, the last milestone done in docs/status.md"
             found.append(f"README.md: the Status block {said}")
+    return found
+
+
+def open_items(repo: Path) -> list[str]:
+    status = repo / "docs" / "status.md"
+    if not status.exists():
+        return []
+    text = status.read_text(encoding="utf-8")
+    states = {row.group(1): row.group(2).strip() for row in MILESTONE.finditer(text)}
+    found = [
+        f'docs/status.md: the state of {name} is "{state}", not done, in progress or not started'
+        for name, state in states.items()
+        if state not in STATES
+    ]
+    section = OPEN_ITEMS.search(text)
+    if section is None:
+        return [*found, 'docs/status.md: no section "## Open items"']
+    for line in section.group(1).splitlines():
+        if not line.strip() or line.startswith("  "):  # the rest of an item
+            continue
+        item = OPEN_ITEM.match(line)
+        said = f'docs/status.md: "{line.strip()}"'
+        if item is None:
+            found.append(f"{said} is an open item without **Limit:** or a milestone")
+        elif item.group(1) != "Limit" and item.group(1) not in states:
+            found.append(f"{said} waits for {item.group(1)}, which the table does not have")
+        elif states.get(item.group(1)) == "done":
+            found.append(f"{said} waits for {item.group(1)}, which is done")
     return found
 
 
@@ -300,7 +334,7 @@ def main(repo: Path | None = None) -> int:
     repo = repo or Path.cwd()
     found = broken_links(repo, tracked_markdown(repo))
     found += claude_md_budget(repo) + readme_budget(repo) + decision_records(repo)
-    found += test_counts(repo) + milestones(repo) + quoted_results(repo)
+    found += test_counts(repo) + milestones(repo) + open_items(repo) + quoted_results(repo)
     for problem in found:
         print(f"docs: {problem}", file=sys.stderr)
     return 1 if found else 0

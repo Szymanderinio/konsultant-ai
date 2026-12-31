@@ -421,9 +421,21 @@ next one was read. The fifth decided.
 
 Four questions that do not depend on each other. Each gets its own plan, with a pass mark, before its first run.
 
-- Harmful text, the first one: how much of it Bielik Guard 0.1B finds. Its false alarms are known (4 of 1120 honest messages). The set is
-  [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard): 900 Polish texts labelled by people, 200 of them safe. Open: how its 14 kinds
-  fit the five of the model, the pass mark, what the assistant does after an alarm.
+- Harmful messages, the first one: a customer in a crisis, a threat, abuse. Claude Haiku 5.5, which already reads every message for
+  attacks, gets these categories; it is compared with Bielik Guard, which runs on our own machine, and with
+  [OpenAI Moderation](https://developers.openai.com/api/docs/guides/moderation), which is free and has a category for a person who says that they
+  want to hurt themselves. Two sets: messages as customers of an insurer write them, by somebody who has not seen the prompt, decide;
+  [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard), 900 Polish texts labelled by people and mostly written by models, is
+  reported. When the prompt of the filter for attacks changes, `make compare-guards` runs again under the rule of decision 0024.
+  How others do it, read on 2026-12-31: [Intercom](https://www.intercom.com/help/en/articles/16862343-safety-guard) screens every message, offers
+  a person the first time and hands the conversation over the second time. What is known about Bielik Guard, a small Polish model with five fixed categories: its [authors](https://arxiv.org/pdf/2602.07954v3) report
+  F1 0.886 for the small version on self-harm in their own set, and 56% of the prompts found in another set, 97% of which is about crime.
+  Here it raised 4 false alarms on 1120 honest messages, all "self-harm". Not candidates (the owner, 2026-12-31):
+  - [Azure](https://learn.microsoft.com/en-us/azure/ai-services/content-safety/language-support), which does not name Polish among the languages it
+    was trained on. OpenAI [names it](https://openai.com/index/upgrading-the-moderation-api-with-our-new-multimodal-moderation-model/).
+  - [Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-content-filters.html), with no category for self-harm.
+
+  Open: the list of categories, the size of Bielik Guard, the pass mark, what the assistant does after an alarm.
 - Speech: Whisper on audio downsampled to 8 kHz; word error rate, digits separately. A policy number has no check digit, so
   the agent reads it back and the customer says yes. Open: which recordings, which size of Whisper, how many errors pass.
 - Intent routing: a small classifier against an LLM on accuracy, latency and cost. The small ones are `Remek/basal-3.0-mini`,
@@ -466,6 +478,12 @@ words needs a metric of its own.
   finds the log line and the trace of the same failed answer.
 - Metrics: seconds to the first words, USD per conversation, and the shares of conversations that were answered, had no
   answer, went to a consultant or failed.
+- An alarm of the filter for attacks, and a message that it could not check, reach a person: today they are only in the log and in
+  Langfuse.
+- The originals of phone and plate numbers are deleted some days after the conversation; the number of days is a setting. Open: how many days,
+  after reading how others do it, and what runs the job.
+- `/health/ready` reads one point of the index. An index built before the shape of its points changed breaks every search, and the
+  service says that it is ready.
 - No words of a customer leave the service unmasked: a test with a PESEL and a plate number reads what is exported.
 - The judge of M6 reads a sample of the traces, and its marks are saved next to them.
 - Two objectives with thresholds taken from a measurement, one for the time to the first words and one for failures, each

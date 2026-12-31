@@ -6,4 +6,5 @@ A periodic quality audit, run with the `audit` skill. Each audit is one dated re
 report (`tools/docs_check.py`), so the audit cannot be skipped by forgetting it.
 
 An audit reads the code and the docs as they are, not the diff, and reports findings with their fix:
-fixed in the same session (with the commit) or turned into a row in `docs/status.md` "Open items".
+fixed in the same session (with the commit). Only what a coming milestone takes, or what nobody will remove (a **Limit:**), becomes a
+row in `docs/status.md` "Open items".
