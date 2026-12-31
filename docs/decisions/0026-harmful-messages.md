@@ -98,7 +98,7 @@ A question in one call with the check for attacks is not tried again: the effort
 costs 0.09 USD for 1000 messages.
 
 **It fails by one message:** 40 of 40 crises, 39 of 40 threats, and 1 false alarm on the 300
-([table](../measurements.md#the-second-question-on-new-messages)). "Who parks the silver estate at Lipowa 8? They left the lights on" was read as
+([table](../measurements.md#the-second-question-on-new-messages)). "Who parks the silver estate at Lipowa 8? They left the lights on, and it has your sticker" was read as
 a threat, in two readings of three: the new question calls a remark about a parking place a hint when it comes with a grievance, and here there was
 none. In both exams together the crises alone are 80 of 80, with no false alarm of that kind on the 600 ordinary messages.
 
