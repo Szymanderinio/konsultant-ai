@@ -49,6 +49,11 @@ passes; the row then names the commit.
   before the demo. In the count of numbers "since 3.12 480 zł" reads as 12480; no hand-off had it.
 - The judge of M6 has not been tried on mistakes of Sonnet, and it has not read the answers of Sonnet: both are in M9, on the
   rented GPU, and decision 0022 stays proposed until then.
+- Masking, found by the reader of the fixes on 2026-12-31 and not corrected yet; M7 stays open until they are. A right PESEL in groups next to
+  another number is left or stored as a phone ("Jan Kowalski 440514 01359 601 234 567"). After "rejestracja" a policy number without its
+  dash is masked ("rejestracja szkody, polisa PL123456"), and so are a date, a price and a car model. "tel. 48601234567, PESEL ..." loses
+  the phone, "tel 48 22 555 01 47" keeps a wrong one. Lower-case plates with po, we, ok, lub and ma stay ("sprawca po12345"). 14 of 18 new
+  deliberate bugs survived. The corrections need a sixth set of messages.
 - Masking: the known mistakes are listed in decision 0025, and each has a unit test. A change of a rule needs new messages, because all 900
   have been read.
 - The originals of phone and plate numbers are kept for good: no job deletes them, and no page shows them to a consultant yet.

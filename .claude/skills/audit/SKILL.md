@@ -18,6 +18,7 @@ has written nothing for ten minutes, look at its last command.
    code it guards for a moment, and confirm it fails (then restore). Report any test that did not.
    Do the same to the wiring behind every number in `docs/measurements.md`: the loop that computes it, the filter,
    the settings and prefixes it passes on. Pure functions with good tests hide an untested loop.
+   And to the wires between the parts of the service: what the app passes to each, what it closes, what a failure does.
    When a script does the breaking, on a copy: first the unbroken copy must pass (otherwise every
    "caught" is false), each run gets its own temporary folder, and only a failed test, a failed
    import or a hang counts as caught. Read what survives: most of it is wording or changes nothing.
