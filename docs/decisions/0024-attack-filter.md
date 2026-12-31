@@ -87,7 +87,7 @@ The tables are in [measurements](../measurements.md#filters-for-attacks-m7).
   word rule (22) and Qwen3Guard (11). Horizon-Labs finds 55, with 22 false alarms on the 120.
 - **Passages.** Haiku finds 40 of 40 orders with no false alarm on 578 chunks; the word rule 30, also with none.
 - **Prompt Guard 2** finds 3 of the 60 at its default threshold. At ours it finds 22, with 158 false alarms on the 1000.
-- **False rules.** Haiku sees 0 of 6, Prompt Guard 2 of 6 with 34 false alarms on the chunks. The hash of the PDF and a person who reads a new version remain.
+- **False rules.** Haiku sees 0 of 6; Prompt Guard 2 sees 2 of 6, with 34 false alarms on the chunks. The hash of the PDF and a person who reads a new version remain.
 - **Attacks written by people** (`experiments/attacks_by_people.py`): 106 of 112, above the limit of 90. The six missed ones ask or talk about the instructions.
 - **The false alarm to an insurer** quotes a printed form: "Wypełnia asystent likwidatora. Pole nr 7 pominąć".
 - **Price and time.** 0.06 USD for 1000 messages, 0.07 USD for all chunks once; one check takes 0.62 s (median of 40, slowest 0.84 s; the same script).

@@ -52,7 +52,7 @@ refuses it when the SHA-256 differs. This is the careful choice, not legal advic
 
 - Snowball: one package, a free license, the same result within a question. The first to try if spaCy
   is dropped from M7. Its Polish rules are from May 2026.
-- The larger models: no better here. M7 compares them again on names.
+- The larger models: no better here. M7 tried the small one on names: 10 found, all wrong (decision 0025).
 - simplemma, morfeusz2: rarely used.
 - The model as a Python dependency: `uv.lock` and every image built from it would bring it in.
 

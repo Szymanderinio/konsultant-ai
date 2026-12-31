@@ -1,6 +1,6 @@
 # Architecture
 
-## Target flow
+## Flow
 
 Everything here is built. The README has a shorter diagram.
 

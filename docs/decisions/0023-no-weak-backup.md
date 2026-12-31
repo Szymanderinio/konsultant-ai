@@ -20,7 +20,7 @@ capable" model.
 2. The loop that asks the next model, and the breaker in front of each, stay (decision 0019). A backup is one more item in
    the list in `open_answerer`.
 3. Bielik does not answer customers. It is tried where a model picks from a closed list: sorting what a customer wants
-   (M8), and its relative Bielik Guard for harmful text (M7). Neither is measured yet.
+   and its relative Bielik Guard for harmful text (both M8). Neither was measured then.
 
 ## Evidence
 

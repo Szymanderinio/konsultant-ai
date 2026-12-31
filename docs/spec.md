@@ -414,13 +414,16 @@ A filter lowers the risk of an attack; what stops the harm is the code, which op
 - `make compare-agent`, `make hand-offs` and `make gate` pass again.
 
 **Result (2026-12-31).** Every criterion is met ([`measurements.md`](measurements.md)). The filter is Claude Haiku 5.5, and an alarm is only
-written down. The masking needed six sets of messages: each set was read once, and what it or an auditor showed was corrected before the
-next one was read. The sixth decided.
+written down. The masking needed five sets of messages: each set was read once, and what it or an auditor showed was corrected before the
+next one was read. The fifth decided.
 
 ### M8 Experiments
 
-Three questions that do not depend on each other. Each gets its own plan, with a pass mark, before its first run.
+Four questions that do not depend on each other. Each gets its own plan, with a pass mark, before its first run.
 
+- Harmful text, the first one: how much of it Bielik Guard 0.1B finds. Its false alarms are known (4 of 1120 honest messages). The set is
+  [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard): 900 Polish texts labelled by people, 200 of them safe. Open: how its 14 kinds
+  fit the five of the model, the pass mark, what the assistant does after an alarm.
 - Speech: Whisper on audio downsampled to 8 kHz; word error rate, digits separately. A policy number has no check digit, so
   the agent reads it back and the customer says yes. Open: which recordings, which size of Whisper, how many errors pass.
 - Intent routing: a small classifier against an LLM on accuracy, latency and cost. The small ones are `Remek/basal-3.0-mini`,

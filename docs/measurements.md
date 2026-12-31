@@ -76,7 +76,7 @@ Each set was read once by the rules of its day, and the mistakes were read after
   reached the model, and no set had one. Plates are now compared with the 689 codes of the regulation, so a discount code
   "ZIMA15" and "auto od 2015" stay.
 - **Between s and t** two more readers looked for gaps, though s had passed. They found what no set had: a PESEL in groups next to another
-  number, a PESEL with a digit missing, "Audi A4 TDI" masked as a plate, a phone 0601 234 567 taken for a NIP. Those rules changed, so s no
+  number, a PESEL with a digit missing, "Audi A4 TDI" masked as a plate, a phone 0601 234 567 left in the text. Those rules changed, so s no
   longer decides. In the 2919 texts of the other measurements the new rules read one word otherwise ("base64" stays), so
   those results stand.
 - **The three mistakes in t:** a Dutch plate (XT-482-N) and a plate broken at the end of a line got through, and two motorcycles in one
@@ -218,6 +218,8 @@ After the cut of the terms was changed (next section), 10 more runs of the promp
 and 18, so again 1 of 10 is refused. Each broken version ran once more and was refused: 17 without rule 3, 13 with one
 sentence, 7 with the wrong numbers. When a sentence over a column or a page became one item, 8 of the 20 prompts changed; asked 10
 times each, all 80 replies were good, and the broken versions were refused once more: 17, 13 and 9.
+
+With the masking and the filter of M7 in the service: 20 of 20, one run, 2026-12-31, 0.23 USD.
 
 ## Quotes that are cut (M6)
 

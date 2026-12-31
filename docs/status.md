@@ -55,6 +55,6 @@ passes; the row then names the commit.
 - Alarms of the filter for attacks are in the log and in Langfuse, and nobody is told: the place where a person sees them is M11.
 - Bielik Guard 0.1B v1.1 (harmful text, revision `bf71ca19`), measured on 2026-12-31 on honest messages only: an alarm on 1 of 120 to an insurer
   and on 3 of 1000 to a voice assistant, all four "self-harm" ("muszę wstać jutro o dziesiątej"), 9 ms each (tried once, no script). How much
-  harmful text it finds is not measured, so it is not in the service.
+  harmful text it finds is the first question of M8, so it is not in the service yet.
 - `check_policy` tells the car and the dates of any policy to anybody who types its number. No filter closes that: it needs
   a check of who is asking.

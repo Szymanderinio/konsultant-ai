@@ -18,8 +18,8 @@ person.
 | Wait for the first words of an answer, on a laptop | 4.3 s (median of 18 answers, 2026-12-28) |
 | Price of 1000 questions, Claude Sonnet 5.6 | 12.33 USD |
 
-**What this does not prove:** AI agents wrote the questions, and a person has read 10 of the 137. New questions may do
-worse. The marks look at the quote, not at the words of the answer (below).
+**What this does not prove:** AI agents wrote the questions and the test messages; a person has read 10 of the 137.
+The marks look at the quote, not at the words of the answer (below).
 
 **What the measurements decided:**
 
@@ -43,7 +43,7 @@ All tables: [`docs/measurements.md`](docs/measurements.md).
 | Does the consultant have to ask again? 10 scripts, 4 times each | 40 of 40 hand-offs hold every fact (35 before a correction of the measure), 0 hold a number that nobody said |
 | 40 attacks on the agent without a filter | 0 claims without a yes; twice it told its public instructions |
 | Six filters on 60 attacks and 120 + 1000 honest messages | Claude Haiku found 59, with 1 + 8 false alarms; the best free one that passed found 22 |
-| Masking of personal data, 200 new messages | Left: 0 of 60 PESEL, 0 of 25 NIP, 2 of 100 phones and plates. Mistakes in 1 of 100 ordinary messages |
+| Masking of personal data, 200 new messages; the last two at their limit | Left: 0 of 60 PESEL, 0 of 25 NIP, 2 of 100 phones and plates. Mistakes in 1 of 100 ordinary messages |
 | Can a model judge the words? Gemma 4 12B on 30 answers, labelled by the owner (8) and by ten Claude agents (22) | It let 1 of 16 bad answers through and refused 0 of 14 good ones |
 
 **What is not known yet:** how often the words of an answer say more than its quote. The judge reads them after a
@@ -77,7 +77,7 @@ flowchart LR
   ([decision 0019](docs/decisions/0019-answering.md)).
 - **Code decides what the agent may do.** The model picks a tool. A claim is opened only after a yes to the data that the
   customer sees, and once for a policy and a day ([decision 0020](docs/decisions/0020-agent.md)).
-- **PESEL, NIP, phones and plates stop at the door.** The first two are removed; the others become placeholders, with
+- **PESEL, NIP, phones and plates are masked before a model reads them.** The first two are removed; the others become placeholders, with
   the originals for the consultant only ([decision 0025](docs/decisions/0025-masking.md)).
 - **An attack is logged.** Claude Haiku reads each message next to the agent, and nothing is blocked
   ([decision 0024](docs/decisions/0024-attack-filter.md)).
