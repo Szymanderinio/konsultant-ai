@@ -309,14 +309,18 @@ class _Pipe(Protocol):
     def __call__(self, texts: list[str], **how: object) -> list[list[dict[str, object]]]: ...
 
 
+class _Transformers(Protocol):
+    def pipeline(self, task: str, *, model: str, revision: str, device: str) -> _Pipe: ...
+
+
 def bielik_guard() -> Ask:
     @cache
     def load_it() -> _Pipe:
-        make = cast(
-            Callable[..., _Pipe], importlib.import_module("transformers").__dict__["pipeline"]
-        )
+        library = cast(_Transformers, cast(object, importlib.import_module("transformers")))
         name, revision = BIELIK_GUARD
-        return make("text-classification", model=name, revision=revision, device=device())
+        return library.pipeline(
+            "text-classification", model=name, revision=revision, device=device()
+        )
 
     def ask(texts: Sequence[str]) -> list[Said]:
         # Each of its labels is a yes or no of its own, so a sigmoid and not a softmax.
