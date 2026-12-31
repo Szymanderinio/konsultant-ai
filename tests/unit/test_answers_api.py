@@ -3,7 +3,9 @@
 import asyncio
 import gc
 import json
-from collections.abc import AsyncGenerator, MutableMapping, Sequence
+import logging
+import uuid
+from collections.abc import AsyncGenerator, Mapping, MutableMapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import override
@@ -11,15 +13,18 @@ from typing import override
 import httpx
 import pytest
 
+from konsultant_ai.agent import agent as agent_module
 from konsultant_ai.answering.answer import Answerer
 from konsultant_ai.answering.gateway import Call
+from konsultant_ai.answering.guard import Guard
 from konsultant_ai.answering.prompt import Message
 from konsultant_ai.api.answers import get_answerer, open_traces
 from konsultant_ai.api.app import create_app
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.sources import Disputed, Source
+from konsultant_ai.guardrails import personal
 from konsultant_ai.retrieval.chunking import Chunk
-from tests.fakes import NO_TRACES
+from tests.fakes import NO_TRACES, Traces
 
 PASSAGE = Chunk("pzu", "Masz 7 dni na zgłoszenie szkody.", "Max", ((0, 3),))
 GOOD = json.dumps({"sentences": [1], "answer": "Masz 7 dni."})
@@ -45,9 +50,11 @@ SOURCES = [source("pzu", "PZU", "ac"), source("uniqa", "UNIQA", "ac"), source("o
 class Search:
     def __init__(self) -> None:
         self.documents: set[str] = set()
+        self.asked: list[str] = []
 
     async def chunks(self, question: str, documents: set[str]) -> list[Chunk]:
         self.documents = documents
+        self.asked.append(question)
         return [PASSAGE] if question else []
 
 
@@ -227,3 +234,93 @@ async def test_the_lifespan_opens_the_answerer_and_closes_it() -> None:
         assert [name for name, _ in await ask(client, insurer="PZU")] == ["text", "done"]
         assert steps == ["opened"]
     assert steps == ["opened", "closed"]
+
+
+async def test_the_agent_watches_its_messages_with_the_filter_of_the_service(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    built: list[tuple[object, ...]] = []
+
+    def agent(*parts: object) -> object:
+        built.append(parts)
+        return object()
+
+    guard = Guard(None, NO_TRACES)
+
+    @asynccontextmanager
+    async def opened(_settings: Settings) -> AsyncGenerator[Answerer]:
+        yield Answerer(Search(), [], SOURCES, NO_TRACES, guard)
+
+    monkeypatch.setattr(agent_module, "Agent", agent)
+    app = create_app(Settings(), opened)
+    async with app.router.lifespan_context(app):
+        [parts] = built
+    assert guard in parts
+
+
+async def test_a_phone_number_goes_no_further_than_the_endpoint() -> None:
+    search, reply = Search(), json.dumps({"sentences": [1], "answer": "[TELEFON_1]: masz 7 dni."})
+    [text, _] = await ask(
+        client_for(reply, search), insurer="PZU", question="601 234 567, ile mam dni?"
+    )
+    assert search.asked == ["[TELEFON_1], ile mam dni?"]
+    assert text == ("text", {"text": "601 234 567: masz 7 dni."})
+
+
+async def test_personal_data_of_a_question_reaches_no_model_trace_or_log(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    numbers = ("601 234 567", "44051401359", "526-000-12-46", "GD 4512K")
+    traces, search, asked = Traces(), Search(), list[Sequence[Message]]()
+
+    class Reads(Writes):
+        @override
+        async def reply(self, messages: Sequence[Message], call: Call) -> AsyncGenerator[str]:
+            asked.append(messages)
+            yield self.text
+
+    app = create_app(Settings())
+    answerer = Answerer(search, [Reads(GOOD)], SOURCES, traces.client)
+    app.dependency_overrides[get_answerer] = lambda: answerer
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+    question = "Tel. {}, PESEL {}, NIP {}, auto {}: ile mam dni?".format(*numbers)
+    assert [name for name, _ in await ask(client, insurer="PZU", question=question)] == [
+        *("text", "done")
+    ]
+    read = "Tel. [TELEFON_1], PESEL [PESEL], NIP [NIP], auto [AUTO_1]: ile mam dni?"
+    assert search.asked == [read]
+    assert read in str(asked)
+    for place in (str(asked), str(traces.steps()), caplog.text):
+        assert not [number for number in numbers if number in place]
+
+
+async def test_a_question_that_cannot_be_masked_is_not_asked(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def fails(text: str, _originals: Mapping[str, str]) -> personal.Masked:
+        raise ValueError(text)
+
+    monkeypatch.setattr(personal, "mask", fails)
+    search = Search()
+    [(name, data)] = await ask(client_for(GOOD, search), insurer="PZU", question="601 234 567?")
+    assert (name, search.asked) == ("failed", [])
+    assert "the masking failed: ValueError" in caplog.text
+    assert "601 234 567" not in caplog.text
+    assert "Czy połączyć Cię z konsultantem?" in str(data)
+
+
+async def test_the_filter_reads_the_question_that_was_masked() -> None:
+    seen: list[str] = []
+
+    class Watched:
+        def watch(self, said: str, conversation: uuid.UUID | None = None) -> None:
+            assert conversation is None
+            seen.append(said)
+
+    app = create_app(Settings())
+    answerer = Answerer(Search(), [Writes(GOOD)], SOURCES, NO_TRACES, Watched())
+    app.dependency_overrides[get_answerer] = lambda: answerer
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+    await ask(client, insurer="PZU", question="601 234 567, ile mam dni?")
+    assert seen == ["[TELEFON_1], ile mam dni?"]

@@ -1,5 +1,6 @@
 """What the lifespan opens: the parts of the service, in their order."""
 
+import asyncio
 from collections.abc import AsyncGenerator
 from typing import override
 
@@ -8,6 +9,7 @@ from langfuse import Langfuse
 from pydantic import SecretStr
 
 from konsultant_ai.answering import gateway
+from konsultant_ai.answering import guard as guard_module
 from konsultant_ai.answering.answer import Failed
 from konsultant_ai.answering.gateway import HAIKU, AnswerModel
 from konsultant_ai.api import answers as service
@@ -93,6 +95,23 @@ async def test_the_models_are_loaded_before_a_customer_and_only_the_chosen_one_i
         given = [event async for event in answerer.answer("Ile mam dni?", "PZU")]
         assert given == [Failed(after_words=False)]
     assert steps == ["read", "read", f"{HAIKU.name} with the-key", *CLOSED]
+
+
+async def test_the_traces_wait_for_a_message_that_is_still_being_checked(
+    steps: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def pieces(
+        _model: AnswerModel, _messages: object, key: SecretStr | None, *_: object
+    ) -> AsyncGenerator[str]:
+        await asyncio.sleep(0.01)
+        steps.append(f"checked with {key.get_secret_value() if key else 'no key'}")
+        yield '{"attack": false}'
+
+    monkeypatch.setattr(guard_module, "reply_pieces", pieces)
+    async with service.open_answerer(Settings(anthropic_api_key=SecretStr("the-key"))) as answerer:
+        assert answerer.guard is not None
+        answerer.guard.watch("Ile mam dni?")
+    assert steps == ["read", "checked with the-key", *CLOSED]
 
 
 async def test_everything_is_closed_when_the_app_fails(steps: list[str]) -> None:

@@ -31,3 +31,5 @@ commits a record names are in its pull request on GitHub (`gh pr view <number> -
 | [0021 A gate of 20 questions, marked by code, run in CI by a label](0021-gate-in-ci.md) | Accepted |
 | [0022 The judge of the answers: Gemma 4 12B with thinking, on the laptop](0022-judge.md) | Proposed |
 | [0023 When Claude fails, a consultant answers, not a weaker model](0023-no-weak-backup.md) | Accepted |
+| [0024 A filter for attacks: an alarm first, chosen by a measurement](0024-attack-filter.md) | Accepted |
+| [0025 Personal data is masked before anything reads a message, with Presidio](0025-masking.md) | Accepted |

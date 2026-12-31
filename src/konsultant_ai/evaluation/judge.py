@@ -227,9 +227,9 @@ async def marks(model: AnswerModel, cases: Sequence[Case], file: Path) -> list[M
     return found
 
 
-def uncommitted() -> list[str]:
+def uncommitted(files: Sequence[str] = ()) -> list[str]:
     """The files that decide a mark and differ from the last commit."""
-    command = ["git", "-C", str(ROOT), "status", "--porcelain", "--", *DECIDES]
+    command = ["git", "-C", str(ROOT), "status", "--porcelain", "--", *(files or DECIDES)]
     lines = subprocess.run(command, capture_output=True, text=True, check=True).stdout.splitlines()  # noqa: S603 -- fixed words
     return [line[3:] for line in lines]
 

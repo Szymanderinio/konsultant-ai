@@ -1,6 +1,7 @@
 """The order of the steps, as a LangGraph graph (decision 0020).
 
-enter -> model -> reads, draft or hand_off -> model -> ... until the turn is over
+enter -> model (or the end, for a message that nobody may read)
+         model -> reads, draft or hand_off -> model -> ... until the turn is over
                          draft -> confirm (waits for the customer) -> open_claim
 """
 # LangGraph has types for these only in part.
@@ -56,8 +57,7 @@ def build(steps: Steps, saver: BaseCheckpointSaver[str]) -> Graph:
     graph.add_node("open_claim", steps.open_claim)
     graph.add_node("hand_off", steps.hand_off)
     graph.add_edge(START, "enter")
-    graph.add_edge("enter", "model")
-    for name in ("model", "reads", "open_claim", "hand_off"):
+    for name in ("enter", "model", "reads", "open_claim", "hand_off"):
         graph.add_conditional_edges(name, onward)
     graph.add_conditional_edges("draft", after_draft)
     graph.add_conditional_edges("confirm", after_confirm)

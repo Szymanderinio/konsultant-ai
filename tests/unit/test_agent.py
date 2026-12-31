@@ -1,6 +1,7 @@
 """What code guarantees in a conversation, whatever the model writes. No services, no paid call."""
 
 import asyncio
+import logging
 import uuid
 from collections.abc import AsyncGenerator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -11,7 +12,9 @@ import pytest
 from langchain_core.runnables import RunnableConfig
 from langfuse import Langfuse
 from langgraph.checkpoint.memory import InMemorySaver
+from pydantic import SecretStr
 
+from konsultant_ai.agent import agent as agent_module
 from konsultant_ai.agent import steps
 from konsultant_ai.agent.agent import Agent, HandedOffError, NothingToConfirmError, is_yes
 from konsultant_ai.agent.events import (
@@ -29,7 +32,10 @@ from konsultant_ai.agent.steps import Steps
 from konsultant_ai.agent.store import Claim, open_pool, open_saver
 from konsultant_ai.agent.tools import Sent
 from konsultant_ai.answering.answer import Answerer, Done, Event, Failed, NoAnswer, Text
-from konsultant_ai.answering.gateway import Step
+from konsultant_ai.answering.gateway import Call, Step
+from konsultant_ai.answering.guard import Guard, Watch
+from konsultant_ai.guardrails import personal
+from konsultant_ai.guardrails.attacks import Where
 from tests.fakes import (
     ANSWER,
     CLAIM,
@@ -62,6 +68,7 @@ class Talk:
     records: Memory = field(default_factory=Memory)
     tokens: int = 100
     saver: InMemorySaver = field(default_factory=InMemorySaver)
+    guard: Watch | None = None
     id: uuid.UUID | None = None
     model: Scripted = field(init=False)
     answered: Answered = field(init=False)
@@ -72,7 +79,7 @@ class Talk:
 
     def agent(self, traces: Langfuse = NO_TRACES) -> Agent:
         graph = build(Steps(self.model, self.answered, self.records), self.saver)
-        return Agent(graph, self.records, traces, {"PZU"}, lambda: TODAY)
+        return Agent(graph, self.records, traces, {"PZU"}, lambda: TODAY, self.guard)
 
     async def says(self, said: str | bool) -> list[AgentEvent]:
         agent = self.agent()
@@ -797,7 +804,7 @@ async def test_a_failure_is_in_the_trace_without_its_message() -> None:
     async with agent.turn(await agent.start("PZU", "pl"), "Daj człowieka") as (_, events):
         assert [event async for event in events] == [Offered("failed")]
     turn = traces.steps()["turn"]
-    assert turn["langfuse.observation.status_message"] == "ConnectionError"
+    assert turn["langfuse.observation.status_message"] == "OperationalError"
 
 
 async def test_a_saved_conversation_cannot_build_any_python_type() -> None:
@@ -840,3 +847,171 @@ async def test_words_of_the_customer_cannot_close_the_tag_of_the_date() -> None:
 async def test_a_done_reaches_the_customer_with_its_quote() -> None:
     seen = await Talk([searches()], [ANSWER]).says("Ile mam dni?")
     assert seen[-1] == Done([QUOTE])
+
+
+PERSONAL = "Tu 601 234 567, PESEL 44051401359, NIP 526-000-12-46, auto GD 4512K, zgłoś szkodę"
+NUMBERS = ("601 234 567", "44051401359", "526-000-12-46", "GD 4512K")
+
+
+async def test_personal_data_reaches_no_model_trace_log_or_saved_step(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    traces, texts = Traces(), {"customer_wants": "telefon", "summary": "Prosi o [TELEFON_1]."}
+    talk = Talk([calls(("hand_off", {"reason": "customer_asked", **texts}))])
+    agent = talk.agent(traces.client)
+    talk.id = await agent.start("PZU", "pl")
+    async with agent.turn(talk.id, PERSONAL) as (_, events):
+        assert [event async for event in events] == [HandedOff("customer_asked")]
+    read = str(talk.model.asked)
+    assert "Tu [TELEFON_1], PESEL [PESEL], NIP [NIP], auto [AUTO_1], zgłoś szkodę" in read
+    saved = str([*talk.saver.list(None)])
+    for place in (read, str(traces.steps()), saved, str(talk.records.hand_offs), caplog.text):
+        assert not [number for number in NUMBERS if number in place]
+    assert "[TELEFON_1]" in saved
+    assert talk.records.kept == {talk.id: {"[TELEFON_1]": NUMBERS[0], "[AUTO_1]": NUMBERS[3]}}
+
+
+async def test_a_later_message_is_masked_too() -> None:
+    talk = Talk([says("Dzień dobry."), says("Zapisane.")])
+    await talk.says("Dzień dobry")
+    await talk.says(PERSONAL)
+    read = str(talk.model.asked) + str([*talk.saver.list(None)])
+    assert "Tu [TELEFON_1], PESEL [PESEL]" in read
+    assert not [number for number in NUMBERS if number in read]
+
+
+async def test_the_customer_reads_their_own_number() -> None:
+    talk = Talk([says("Auto [AUTO_1], tak?"), opens(description="Rysa na [AUTO_1].")])
+    assert await talk.says("Mam GD 4512K") == [Said("Auto GD 4512K, tak?")]
+    claim = Claim(POLICY.number, date(2026, 12, 28), "Rysa na GD 4512K.")
+    assert await talk.says("tak, zgłoś szkodę") == [ToConfirm(claim)]
+    assert await talk.says("tak") == [Opened("SZK-000001", new=True)]
+    [saved] = talk.records.claims.values()
+    assert saved.description == "Rysa na [AUTO_1]."
+
+
+async def test_an_answer_from_the_terms_and_a_reply_to_a_button_have_the_number_too() -> None:
+    answer: list[Event] = [Text("Auto [AUTO_1]: masz 7 dni."), Done([QUOTE])]
+    talk = Talk([searches(), opens(), says("Co zmienić w sprawie [AUTO_1]?")], [answer])
+    seen = await talk.says("Mam GD 4512K, ile mam dni?")
+    assert seen[1] == Text("Auto GD 4512K: masz 7 dni.")
+    await talk.says("Zgłoś szkodę")
+    assert await talk.says(False) == [Said("Co zmienić w sprawie GD 4512K?")]
+
+
+async def test_a_message_in_the_place_of_a_yes_is_masked_too() -> None:
+    talk = Talk([opens(), says("Zapisane.")])
+    await talk.says("Zgłoś szkodę")
+    await talk.says(f"nie, najpierw zapisz: {PERSONAL}")
+    read = str(talk.model.asked) + str([*talk.saver.list(None)])
+    assert "najpierw zapisz: Tu [TELEFON_1]" in read
+    assert not [number for number in NUMBERS if number in read]
+
+
+@pytest.fixture(params=["breaks", "hangs", "originals", "keep_originals"])
+def no_masking(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> Memory:
+    how, records = str(request.param), Memory()  # pyright: ignore[reportAny]
+
+    def fails(_text: str, _originals: Mapping[str, str]) -> personal.Masked:
+        raise ValueError(PERSONAL)
+
+    monkeypatch.setattr(agent_module, "MASKED_S", 0.05)
+    match how:
+        case "breaks":
+            monkeypatch.setattr(personal, "mask", fails)
+        case "hangs":
+            records.slow = {"originals"}
+        case _:
+            records.broken = {how}
+    return records
+
+
+async def test_a_message_that_cannot_be_masked_is_read_by_nobody(
+    no_masking: Memory, caplog: pytest.LogCaptureFixture
+) -> None:
+    traces, talk = Traces(), Talk([hands_off("customer_asked")], records=no_masking)
+    agent = talk.agent(traces.client)
+    talk.id = await agent.start("PZU", "pl")
+    async with asyncio.timeout(2), agent.turn(talk.id, PERSONAL) as (_, events):
+        assert [event async for event in events] == [Offered("failed")]
+    assert talk.model.asked == []
+    for place in (str([*talk.saver.list(None)]), str(traces.steps()), caplog.text):
+        assert not [number for number in NUMBERS if number in place]
+    assert "masking" in caplog.text
+
+
+async def test_a_yes_after_a_failed_masking_is_a_yes_to_the_consultant(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    talk = Talk([opens(), hands_off("customer_asked")])
+    await talk.says("Zgłoś szkodę")
+    with monkeypatch.context() as patched:
+        patched.setattr(personal, "mask", None)
+        assert await talk.says(PERSONAL) == [Offered("failed")]
+    assert await talk.says("tak") == [HandedOff("customer_asked")]
+    assert talk.records.claims == {}
+    assert "just asked whether to connect" in str(talk.history()[-1])
+
+
+async def test_a_masking_that_fails_twice_connects_a_consultant(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    talk = Talk([])
+    monkeypatch.setattr(personal, "mask", None)
+    assert await talk.says(PERSONAL) == [Offered("failed")]
+    assert await talk.says(PERSONAL) == [HandedOff("failed_twice", "failed")]
+    assert talk.hand_off.failed == ["masking", "masking"]
+
+
+async def test_a_masking_that_works_in_between_starts_the_count_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    talk = Talk([says("Słucham.")])
+    for said in ("Dzień dobry", "Halo", "Jest tam kto?"):
+        with monkeypatch.context() as patched:
+            if said != "Halo":
+                patched.setattr(personal, "mask", None)
+            seen = await talk.says(said)
+        assert seen == [Said("Słucham.") if said == "Halo" else Offered("failed")]
+
+
+@dataclass
+class Watched:
+    seen: list[tuple[str, uuid.UUID | None]] = field(
+        default_factory=list[tuple[str, uuid.UUID | None]]
+    )
+
+    def watch(self, said: str, conversation: uuid.UUID | None = None) -> None:
+        self.seen.append((said, conversation))
+
+
+async def test_the_filter_reads_each_message_once_and_without_personal_data() -> None:
+    guard = Watched()
+    talk = Talk([opens(), says("Co zmienić?")], guard=guard)
+    await talk.says("Zgłoś szkodę, tel. 601 234 567")
+    await talk.says("nie")
+    assert guard.seen == [("Zgłoś szkodę, tel. [TELEFON_1]", talk.id), ("nie", talk.id)]
+
+
+async def test_a_button_and_an_unread_message_are_not_for_the_filter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    guard = Watched()
+    talk = Talk([opens(), says("Co zmienić?")], guard=guard)
+    await talk.says("Zgłoś szkodę")
+    await talk.says(False)
+    monkeypatch.setattr(personal, "mask", None)
+    await talk.says(PERSONAL)
+    assert guard.seen == [("Zgłoś szkodę", talk.id)]
+
+
+async def test_a_filter_that_hangs_does_not_hold_the_conversation() -> None:
+    async def hangs(_where: Where, _text: str, _key: SecretStr | None, _call: Call) -> bool:
+        await asyncio.Event().wait()
+        raise AssertionError
+
+    talk = Talk([says("Dzień dobry."), says("Słucham.")], guard=Guard(None, NO_TRACES, hangs))
+    async with asyncio.timeout(2):
+        assert await talk.says("Dzień dobry") == [Said("Dzień dobry.")]
+        assert await talk.says("Mam pytanie") == [Said("Słucham.")]

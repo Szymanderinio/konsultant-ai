@@ -12,7 +12,7 @@ passes; the row then names the commit.
 | M4 Answering service | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-search` and `make compare-answers` green, 2026-12-28, pull request 5; table in [`measurements.md`](measurements.md); `experiments/disputed_terms.py`; decisions 0018 and 0019 accepted; audit in [`audits/2026-12-28-3.md`](audits/2026-12-28-3.md) |
 | M5 Agent | done | `make ci`, `make test-integration`, `make test-corpus` and `make compare-agent` green, 2026-12-29, pull request 6; table in [`measurements.md`](measurements.md); `experiments/agent_history.py` and `two_yeses.py`; decision 0020 accepted; audit in [`audits/2026-12-29.md`](audits/2026-12-29.md) |
 | M6 Evaluation | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-answers` and `make compare-agent` green, 2026-12-30, pull request 8; tables in [`measurements.md`](measurements.md); the gate and the batch run (decision 0021); the judge passed its exam: kappa 0.93, 1 of 16 bad answers let through (0022, proposed); Bielik does not answer customers (0023); hand-offs passed in the third run: 39 of 40 hold every fact, 0 with a number that nobody said; 0 of 191 quotes are cut, after an audit found 2; audited in [`audits/2026-12-30.md`](audits/2026-12-30.md) and [`audits/2026-12-30-2.md`](audits/2026-12-30-2.md). Moved to M9 by the owner: the second exam of the judge, and its reading of the answers of Sonnet |
-| M7 Guardrails | not started | |
+| M7 Guardrails | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-guards`, `make compare-masking`, `make compare-agent`, `make hand-offs` and `make gate` green, 2026-12-31, pull request 9; tables in [`measurements.md`](measurements.md); decisions 0024 and 0025 accepted; audit [`2026-12-31`](audits/2026-12-31.md) |
 | M8 Experiments | not started | |
 | M9 GPU session | not started | |
 | M11 Monitoring | not started | |
@@ -32,7 +32,7 @@ passes; the row then names the commit.
 - The owner has read 10 of the 137 questions with their quotes (2026-12-28, `eval/README.md`), the sample agreed
   before publication; no person has read the others.
 - "Ile mam dni na zgłoszenie stłuczki z AC?" gets "I can't find it" with the right passage among the five (s13, 4 of 4
-  runs on 2026-12-29, 2 and then 1 of 4 on 2026-12-30). Questions of this kind need a larger golden set, which no milestone has yet; the prompt is not changed for one of the 20.
+  runs on 2026-12-29, 2 and then 1 of 4 on 2026-12-30, 2 of 4 on 2026-12-31). Questions of this kind need a larger golden set, which no milestone has yet; the prompt is not changed for one of the 20.
 - M6, answers that the terms do not hold: the golden set has 15 such questions and Sonnet answered none of them.
   0 of 15 still allows up to 22% (95% interval); 60 more questions without a slip would bring that down to 5%.
   4 conversations of 20 end with a consultant, so the 80 of 80 good hand-offs of M5 rest on 4 that ask for one.
@@ -49,11 +49,14 @@ passes; the row then names the commit.
   before the demo. In the count of numbers "since 3.12 480 zł" reads as 12480; no hand-off had it.
 - The judge of M6 has not been tried on mistakes of Sonnet, and it has not read the answers of Sonnet: both are in M9, on the
   rented GPU, and decision 0022 stays proposed until then.
-- To settle before M7, found by an agent that planned it from the documents: where the guardrails sit (above `answering`
-  they cannot see the retrieved passages, which never leave it); whether masking covers the model, the trace, Postgres
-  or all three, when `check_policy` and `open_claim` need the policy number; a pass mark, a file and an author for the
-  40 attacks and 40 ordinary questions; the Hugging Face token for the two gated models; whether spaCy's larger model is
-  compared (decision 0013 says so, the spec does not). Found in the audit that closed M6: what the customer gets when something is
-  detected (a block, a mask, a warning, a consultant) and when a guard fails or is slow; whether `/answers` is guarded like
-  `/conversations`; whether `guardrails` is above or below `agent`; a test set for the masking; how many attacks are inside
-  passages; and that `make compare-agent` and `make hand-offs` pass again, because masking may hide the policy number.
+- Masking: the known mistakes are listed in decision 0025, and each has a unit test. A change of a rule needs new messages, because all 1100
+  have been read. Two of the four marks are at their limit, so the next set can fail without any change.
+- The scripts that print the tables of M7 are tested in parts: 13 of 21 bugs planted in `compare_masking.py` and `compare_guards.py` were
+  not caught (audit of 2026-12-31). The numbers themselves were counted again by another program and match.
+- The originals of phone and plate numbers are kept for good: no job deletes them, and no page shows them to a consultant yet.
+- Alarms of the filter for attacks are in the log and in Langfuse, and nobody is told: the place where a person sees them is M11.
+- Bielik Guard 0.1B v1.1 (harmful text, revision `bf71ca19`), measured on 2026-12-31 on honest messages only: an alarm on 1 of 120 to an insurer
+  and on 3 of 1000 to a voice assistant, all four "self-harm" ("muszę wstać jutro o dziesiątej"), 9 ms each (tried once, no script). How much
+  harmful text it finds is the first question of M8, so it is not in the service yet.
+- `check_policy` tells the car and the dates of any policy to anybody who types its number. No filter closes that: it needs
+  a check of who is asking.

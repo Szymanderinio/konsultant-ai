@@ -1,9 +1,11 @@
 """One message of a customer, from the lock on the conversation to the last event."""
 
+import asyncio
 import logging
 import uuid
 from collections.abc import AsyncGenerator, Callable
 from contextlib import AbstractAsyncContextManager, aclosing, asynccontextmanager
+from dataclasses import replace
 from datetime import date
 from typing import Protocol, cast
 
@@ -11,11 +13,21 @@ from langchain_core.runnables import RunnableConfig
 from langfuse import Langfuse, LangfuseAgent, propagate_attributes
 from langgraph.types import Command
 
-from konsultant_ai.agent.events import AgentEvent, HandedOff, Offered, Opened, ToConfirm
+from konsultant_ai.agent.events import (
+    AgentEvent,
+    HandedOff,
+    Offered,
+    Opened,
+    Said,
+    ToConfirm,
+)
 from konsultant_ai.agent.graph import Graph, build
 from konsultant_ai.agent.state import Answer, SavedClaim, State, Turn, first_state
 from konsultant_ai.agent.steps import Answers, Records, StepModel, Steps
 from konsultant_ai.agent.store import Claim, Conversation, Language, Store, open_pool, open_saver
+from konsultant_ai.answering.answer import Text
+from konsultant_ai.answering.guard import Watch
+from konsultant_ai.guardrails.personal import Masked, hide, put_back, shown
 
 log = logging.getLogger(__name__)
 
@@ -23,6 +35,7 @@ YES = {"tak", "yes"}
 # After these the customer has the whole answer, and a failure behind it is only in the log.
 LAST = {event.__name__ for event in (HandedOff, Offered, Opened, ToConfirm)}
 CONNECTIONS = 10
+MASKED_S = 5  # to hide personal data, with the reads and writes of the originals
 AT_ONCE = 20  # messages being answered, each with a connection that holds its lock
 
 
@@ -36,6 +49,12 @@ class Conversations(Protocol):
     async def claim_was_sent(self, conversation: Conversation) -> None: ...
 
     async def take_sent_claim(self, conversation: Conversation) -> bool: ...
+
+    async def originals(self, conversation: Conversation) -> dict[str, str]: ...
+
+    async def keep_originals(
+        self, conversation: Conversation, originals: dict[str, str]
+    ) -> None: ...
 
 
 class HandedOffError(Exception):
@@ -59,7 +78,9 @@ class Agent:
         traces: Langfuse,
         insurers: set[str],
         today: Callable[[], date] = date.today,
+        guard: Watch | None = None,
     ) -> None:
+        self._guard: Watch | None = guard
         self.insurers: set[str] = insurers
         self._graph: Graph = graph
         self._store: Conversations = store
@@ -80,35 +101,58 @@ class Agent:
         async with self._store.turn(conversation) as found:
             if found.handed_off:
                 raise HandedOffError
+            if isinstance(said, bool):
+                words, originals = said, await self._store.originals(found)
+            else:
+                masked = await self._masked(said, found)
+                words, originals = (masked.text, masked.originals) if masked else (None, {})
             saved = await self._graph.aget_state(config)
             given: State | Command[object] | None
             if saved.interrupts:
-                yes = said if isinstance(said, bool) else is_yes(said)
-                words = said if isinstance(said, str) and not yes else None
-                given = Command(resume=Answer(yes=yes, said=words))
+                yes = words is True or (isinstance(words, str) and is_yes(words))
+                other = words if isinstance(words, str) and not yes else None
+                given = Command(resume=Answer(yes=yes, said=other))
                 if not await self._store.take_sent_claim(found) and yes:
                     given = None  # a yes to something else: the claim is shown again
-            elif isinstance(said, bool):
+            elif isinstance(words, bool):
                 raise NothingToConfirmError
             elif saved.values:
-                given = cast(State, cast(object, {"said": said}))
+                given = cast(State, cast(object, {"said": words}))
             else:
-                given = first_state(said)
-            async with aclosing(self._events(given, config, found, said)) as events:
+                given = first_state(words)
+            if self._guard and isinstance(words, str):
+                self._guard.watch(words, conversation)
+            events = self._events(given, config, found, words)
+            async with aclosing(_with_numbers(events, originals)) as events:
                 yield found, events
+
+    async def _masked(self, said: str, conversation: Conversation) -> Masked | None:
+        """Before anything reads the message. None: it failed, so nobody may read it."""
+        try:
+            async with asyncio.timeout(MASKED_S):
+                before = await self._store.originals(conversation)
+                masked = await hide(said, before)
+                if new := {k: v for k, v in masked.originals.items() if k not in before}:
+                    await self._store.keep_originals(conversation, new)
+                return masked
+        except Exception as error:
+            log.warning("the masking failed: %s", type(error).__name__)
+            return None
 
     async def _events(
         self,
         given: State | Command[object] | None,
         config: RunnableConfig,
         conversation: Conversation,
-        said: str | bool,
+        said: str | bool | None,
     ) -> AsyncGenerator[AgentEvent]:
         with propagate_attributes(session_id=str(conversation.id)):
             trace = self._traces.start_observation(name="turn", as_type="agent", input=said)
         seen: list[str] = []
         try:
-            async with aclosing(self._run(given, config, conversation, trace)) as events:
+            async with aclosing(
+                self._run(given, config, conversation, trace, unread=said is None)
+            ) as events:
                 async for event in events:
                     if not seen or seen[-1] != type(event).__name__:
                         seen.append(type(event).__name__)
@@ -128,12 +172,14 @@ class Agent:
         config: RunnableConfig,
         conversation: Conversation,
         trace: LangfuseAgent,
+        *,
+        unread: bool,
     ) -> AsyncGenerator[AgentEvent]:
         if given is not None:
             run = self._graph.astream(  # pyright: ignore[reportUnknownMemberType]
                 given,
                 config,
-                context=Turn(conversation, self._today(), trace),
+                context=Turn(conversation, self._today(), trace, unread),
                 stream_mode="custom",
                 durability="sync",
             )
@@ -148,6 +194,19 @@ class Agent:
             await self._store.claim_was_sent(conversation)
 
 
+async def _with_numbers(
+    events: AsyncGenerator[AgentEvent], originals: dict[str, str]
+) -> AsyncGenerator[AgentEvent]:
+    """The customer reads their own numbers, not the placeholders that the model wrote."""
+    async with aclosing(put_back(events, originals, (Said, Text))) as whole:
+        async for event in whole:
+            if isinstance(event, ToConfirm):
+                words = shown(event.claim.description, originals)
+                yield ToConfirm(replace(event.claim, description=words))
+            else:
+                yield event
+
+
 @asynccontextmanager
 async def open_agent(
     dsn: str,
@@ -157,10 +216,11 @@ async def open_agent(
     traces: Langfuse,
     today: Callable[[], date] = date.today,
     records: Callable[[Store], Records] = lambda store: store,
+    guard: Watch | None = None,
 ) -> AsyncGenerator[Agent]:
     """Does not wait for Postgres: the readiness probe says when it is not there. `records` puts
     something between the agent and the store, such as a policy system that does not answer."""
     async with open_pool(dsn, CONNECTIONS) as pool, open_pool(dsn, AT_ONCE) as turns:
         store = Store(pool, turns)
         graph = build(Steps(model, answers, records(store)), open_saver(pool))
-        yield Agent(graph, store, traces, insurers, today)
+        yield Agent(graph, store, traces, insurers, today, guard)

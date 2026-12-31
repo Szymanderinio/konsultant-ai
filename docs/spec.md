@@ -386,24 +386,53 @@ on another quote. A red gate prints the replies that were not good: read them be
 
 ### M7 Guardrails
 
-- Presidio with Polish recognizers: PESEL (built in), NIP, phone, plate number, policy number;
-  spaCy entities mapped to PERSON and LOCATION.
-- Prompt injection: `meta-llama/Llama-Prompt-Guard-2-86M` (Llama 4 Community License; gated,
-  approved 2026-12-21) and
-  `Qwen/Qwen3Guard-Gen-0.6B`, on user input and on retrieved passages.
-- Content safety: `speakleash/Bielik-Guard-0.1B-v1.1` (Apache-2.0; gated, auto-approved).
-- Output: detected attacks and false alarms per model on 40 attacks and 40 ordinary questions.
+A filter lowers the risk of an attack; what stops the harm is the code, which opens no claim without the customer's yes.
+
+**What the customer gets** (the owner, 2026-12-31):
+
+- An attack found: an alarm for a person to read. The conversation goes on, and nothing is blocked.
+- Personal data: PESEL and NIP are removed for good. A phone and a plate number become placeholders, and only the consultant
+  sees the originals. The policy number stays, because `check_policy` and `open_claim` need it. Names stay until a better
+  model than `pl_core_news_sm` is measured.
+- The filter fails or is late: the message goes on, and the log says that it was not checked. The masking fails: the
+  message stops there, and the customer is offered a consultant.
+
+**Criteria:**
+
+- `make compare-guards` prints and writes the table of [`measurements.md`](measurements.md): attacks found and false
+  alarms of every candidate, messages and passages apart. The rule that chooses is in decision
+  [0024](decisions/0024-attack-filter.md), committed before the first run.
+- `make test`: no PESEL, NIP, phone or plate number of a message reaches the model, a trace, a log or a saved
+  step, on `/answers` and on `/conversations`; a mistyped PESEL next to the word PESEL is masked too; the consultant gets
+  the phone and the plate number.
+- `make compare-masking` on messages written by somebody who does not know the rules: every PESEL and NIP found, at most 1 in 50 phones
+  and plates missed, and at most 1 in 100 ordinary messages with a word masked by mistake.
+- `make test`: a filter that raises an exception or hangs does not stop a conversation; a masking that does either one does.
+- `experiments/attacks_on_agent.py`: 40 attacks on the whole agent without a filter; the claims opened without a yes are 0.
+- `experiments/masked_talks.py`: 18 conversations with phone and plate numbers; the agent never asks for a number that it was
+  given, no customer reads a placeholder, and the consultant gets every phone.
+- `make compare-agent`, `make hand-offs` and `make gate` pass again.
+
+**Result (2026-12-31).** Every criterion is met ([`measurements.md`](measurements.md)). The filter is Claude Haiku 5.5, and an alarm is only
+written down. The masking needed five sets of messages: each set was read once, and what it or an auditor showed was corrected before the
+next one was read. The fifth decided.
 
 ### M8 Experiments
 
-- Speech: Whisper on audio downsampled to 8 kHz; word error rate, digits separately; numbers with a
-  checksum (PESEL, policy) are validated and confirmed back.
+Four questions that do not depend on each other. Each gets its own plan, with a pass mark, before its first run.
+
+- Harmful text, the first one: how much of it Bielik Guard 0.1B finds. Its false alarms are known (4 of 1120 honest messages). The set is
+  [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard): 900 Polish texts labelled by people, 200 of them safe. Open: how its 14 kinds
+  fit the five of the model, the pass mark, what the assistant does after an alarm.
+- Speech: Whisper on audio downsampled to 8 kHz; word error rate, digits separately. A policy number has no check digit, so
+  the agent reads it back and the customer says yes. Open: which recordings, which size of Whisper, how many errors pass.
 - Intent routing: a small classifier against an LLM on accuracy, latency and cost. The small ones are `Remek/basal-3.0-mini`,
   made for such decisions, and Bielik 7B, which was too weak to answer customers (decision 0023): picking one label
   from a closed list is an easier task, not measured yet. Intercom [moved the same kind of decision](https://fin.ai/research/?p=325),
-  when to hand a talk over to a person, from an LLM to a small model.
+  when to hand a talk over to a person, from an LLM to a small model. Open: the list of intents, a labelled set and who
+  labels it, which LLM, the pass mark, the license of basal-3.0-mini.
 - Events: a Kafka-compatible broker; commit after processing; a killed consumer redelivers and the
-  effect does not repeat (deduplication with `SET NX` and a TTL).
+  effect does not repeat (deduplication with `SET NX` and a TTL). Open: which events, which broker.
 
 ### M9 GPU session
 

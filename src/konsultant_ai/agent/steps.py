@@ -132,6 +132,13 @@ class Steps:
         if not state["messages"]:
             rules = [{"role": "system", "content": prompt.SYSTEM}]
         update = next_turn(state)
+        if runtime.context.unread:
+            failures = counted(state, "masking", broken=True)
+            update |= Update(messages=[*rules, *late], over=True)
+            update |= Update(failures=failures, failed=["masking"])
+            return update | await self._settle(later(state, update), runtime, "failed")
+        if state["failures"].get("masking"):
+            update["failures"] = counted(state, "masking", broken=False)
         notes = [prompt.JUST_OFFERED] if state["offered"] else []
         if state["tokens"] >= TOKENS or state["heard"] >= HEARD:
             update |= await self._connect(state, runtime, "too_long")
