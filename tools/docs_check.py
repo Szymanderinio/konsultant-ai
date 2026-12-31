@@ -9,8 +9,8 @@
 - a test count in docs/testing.md differs from what pytest collects in that folder;
 - a milestone is `done` in docs/status.md without a link to its audit, or the Status block at the
   top of the README does not name the last one done;
-- an open item in docs/status.md begins with neither `**Limit:**` nor a milestone that is not done
-  yet (`**M11:**`): a finished milestone leaves nothing behind that nobody takes;
+- a line of "Open items" in docs/status.md begins with neither `- **Limit:** ` nor a milestone that
+  is not done yet (`- **M11:** `): a finished milestone leaves nothing that nobody takes;
 - a result that the README quotes differs from docs/measurements.md, or the README lost it.
 Stdlib only.
 """
@@ -161,8 +161,9 @@ def test_counts(repo: Path) -> list[str]:
 
 MILESTONE_DONE = re.compile(r"^\| (M\d+) [^|]*\| done \|(.*)$", re.MULTILINE)
 MILESTONE = re.compile(r"^\| (M\d+) [^|]*\| ([^|]+) \|", re.MULTILINE)
-OPEN_ITEMS = re.compile(r"^## Open items\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
-OPEN_ITEM = re.compile(r"^- (?=(?:\*\*(M\d+|Limit):\*\* )?)(.*)$", re.MULTILINE)
+STATES = ("done", "in progress", "not started")
+OPEN_ITEMS = re.compile(r"^## Open items *\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+OPEN_ITEM = re.compile(r"- \*\*(M\d+|Limit):\*\* ")
 README_STATUS = re.compile(r"^> \*\*Status:\*\*.*(?:\n>.*)*", re.MULTILINE)
 
 
@@ -190,22 +191,26 @@ def open_items(repo: Path) -> list[str]:
     if not status.exists():
         return []
     text = status.read_text(encoding="utf-8")
-    states = {row.group(1): row.group(2) for row in MILESTONE.finditer(text)}
+    states = {row.group(1): row.group(2).strip() for row in MILESTONE.finditer(text)}
+    found = [
+        f'docs/status.md: the state of {name} is "{state}", not done, in progress or not started'
+        for name, state in states.items()
+        if state not in STATES
+    ]
     section = OPEN_ITEMS.search(text)
-    found: list[str] = []
-    for item in OPEN_ITEM.finditer(section.group(1) if section else ""):
-        taker, said = item.groups()
-        if taker is None:
-            problem = "names no milestone and is not a **Limit:**"
-        elif taker == "Limit":
+    if section is None:
+        return [*found, 'docs/status.md: no section "## Open items"']
+    for line in section.group(1).splitlines():
+        if not line.strip() or line.startswith("  "):  # the rest of an item
             continue
-        elif taker not in states:
-            problem = f"waits for {taker}, which the table does not have"
-        elif states[taker] == "done":
-            problem = f"waits for {taker}, which is done"
-        else:
-            continue
-        found.append(f'docs/status.md: "{said}" {problem}')
+        item = OPEN_ITEM.match(line)
+        said = f'docs/status.md: "{line.strip()}"'
+        if item is None:
+            found.append(f"{said} is an open item without **Limit:** or a milestone")
+        elif item.group(1) != "Limit" and item.group(1) not in states:
+            found.append(f"{said} waits for {item.group(1)}, which the table does not have")
+        elif states.get(item.group(1)) == "done":
+            found.append(f"{said} waits for {item.group(1)}, which is done")
     return found
 
 

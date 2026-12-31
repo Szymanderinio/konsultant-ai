@@ -250,34 +250,61 @@ def test_a_done_milestone_links_its_audit(repo: Path) -> None:
     assert docs_check.milestones(repo) == ["docs/status.md: M1 is done without a link to its audit"]
 
 
+OPEN = STATUS.format(m1=AUDITED) + "\n## Open items\n\n"
+
+
 def test_an_open_item_waits_for_a_milestone_that_is_not_done(repo: Path) -> None:
-    items = """
-## Open items
+    fine = (
+        "- **M2:** the second page.\n- **Limit:** no question names a paragraph,\n  hardly ever.\n"
+    )
+    commit(repo, "docs/status.md", f"{OPEN}{fine}\n## Later\n\n- Not an open item.\n")
+    assert docs_check.open_items(repo) == []
 
-- **M2:** the chunks of the second page.
-- **Limit:** no question names a paragraph,
-  and hardly any customer does.
-- **M1:** the wiring of a script has no test.
-- **M7:** a milestone that the table does not have.
-- Somebody should look at this.
-
-## Later
-
-- Not an open item.
-"""
-    commit(repo, "docs/status.md", STATUS.format(m1=AUDITED) + items)
+    commit(repo, "docs/status.md", f"{OPEN}{fine}- **M1:** a script.\n- **M7:** a page.\n")
     assert docs_check.open_items(repo) == [
-        'docs/status.md: "**M1:** the wiring of a script has no test." waits for M1, which is done',
-        'docs/status.md: "**M7:** a milestone that the table does not have." waits for M7, '
-        + "which the table does not have",
-        'docs/status.md: "Somebody should look at this." names no milestone '
-        + "and is not a **Limit:**",
+        'docs/status.md: "- **M1:** a script." waits for M1, which is done',
+        'docs/status.md: "- **M7:** a page." waits for M7, which the table does not have',
     ]
 
 
-def test_a_repository_without_open_items_passes(repo: Path) -> None:
-    assert docs_check.open_items(repo) == []
-    commit(repo, "docs/status.md", STATUS.format(m1=AUDITED))
+@pytest.mark.parametrize(
+    "line",
+    [
+        "- Later.",
+        "* Later.",
+        "+ Later.",
+        "1. Later.",
+        " - Later.",
+        "-\tLater.",
+        "Later.",
+        "### Later",
+    ],
+)
+def test_an_open_item_without_a_label_is_refused_however_it_is_written(
+    repo: Path, line: str
+) -> None:
+    commit(repo, "docs/status.md", f"{OPEN}- **M2:** the second page.\n{line}\n")
+    assert docs_check.open_items(repo) == [
+        f'docs/status.md: "{line.strip()}" is an open item without **Limit:** or a milestone'
+    ]
+
+
+@pytest.mark.parametrize("heading", ["## Open Items", "## Open items:", "## Known gaps", ""])
+def test_open_items_under_another_heading_are_not_lost(repo: Path, heading: str) -> None:
+    commit(repo, "docs/status.md", STATUS.format(m1=AUDITED) + f"\n{heading}\n\n- Later.\n")
+    assert docs_check.open_items(repo) == ['docs/status.md: no section "## Open items"']
+
+
+@pytest.mark.parametrize("state", ["Done", "**done**", "done (2026-12-31)", "closed"])
+def test_a_milestone_has_one_of_three_states(repo: Path, state: str) -> None:
+    row = f"| M5 Agent | {state} | |\n"
+    commit(repo, "docs/status.md", f"{row}\n## Open items\n")
+    assert docs_check.open_items(repo) == [
+        f'docs/status.md: the state of M5 is "{state}", not done, in progress or not started'
+    ]
+
+
+def test_a_repository_without_a_status_page_has_no_open_items(repo: Path) -> None:
     assert docs_check.open_items(repo) == []
 
 

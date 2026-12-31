@@ -1,7 +1,8 @@
 # Status
 
 One row per milestone of [`spec.md`](spec.md). A milestone is done when every acceptance criterion
-passes; the row then names the commit.
+passes; the row then names the commit. An open item waits for the milestone in front of it, or is a **Limit:** a
+known weakness that no milestone removes.
 
 | Milestone | State | Evidence |
 |---|---|---|
@@ -19,8 +20,6 @@ passes; the row then names the commit.
 | M10 Demo | not started | |
 
 ## Open items
-
-Each waits for the milestone in front of it, or is a **Limit:** a known weakness that no milestone removes.
 
 - **Limit:** No question names a paragraph or a point ("§ 12 ust. 3"). Customers hardly ever do: 2 of 14,698
   questions in [InsuranceQA](https://huggingface.co/datasets/rvpierre/insurance-qa-en), read on

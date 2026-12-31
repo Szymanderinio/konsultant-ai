@@ -428,10 +428,15 @@ Four questions that do not depend on each other. Each gets its own plan, with a 
   [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard), 900 Polish texts labelled by people and mostly written by models, is
   reported. When the prompt of the filter for attacks changes, `make compare-guards` runs again under the rule of decision 0024.
   How others do it, read on 2026-12-31: [Intercom](https://www.intercom.com/help/en/articles/16862343-safety-guard) screens every message, offers
-  a person the first time and hands the conversation over the second time. Not candidates (the owner, 2026-12-31): Bielik Guard, whose
-  small version found 56% of the harmful prompts in a [test by its authors](https://arxiv.org/pdf/2602.07954v3); Azure, which does not name
-  Polish among the languages it was trained on; Amazon Bedrock, with no category for self-harm. Open: the list of categories, the pass
-  mark, what the assistant does after an alarm.
+  a person the first time and hands the conversation over the second time. Not candidates (the owner, 2026-12-31):
+  - Bielik Guard, a small Polish model with five fixed categories. Its [authors](https://arxiv.org/pdf/2602.07954v3) report F1 0.886 for the
+    small version on self-harm in their own set, and 56% of the prompts found in another set, 97% of which is about crime. Tried here on
+    1120 honest messages: 4 false alarms, all "self-harm".
+  - [Azure](https://learn.microsoft.com/en-us/azure/ai-services/content-safety/language-support), which does not name Polish among the languages it
+    was trained on. OpenAI [names it](https://openai.com/index/upgrading-the-moderation-api-with-our-new-multimodal-moderation-model/).
+  - [Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-content-filters.html), with no category for self-harm.
+
+  Open: the list of categories, the pass mark, what the assistant does after an alarm.
 - Speech: Whisper on audio downsampled to 8 kHz; word error rate, digits separately. A policy number has no check digit, so
   the agent reads it back and the customer says yes. Open: which recordings, which size of Whisper, how many errors pass.
 - Intent routing: a small classifier against an LLM on accuracy, latency and cost. The small ones are `Remek/basal-3.0-mini`,
