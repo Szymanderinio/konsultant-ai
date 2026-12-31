@@ -20,43 +20,42 @@ passes; the row then names the commit.
 
 ## Open items
 
-- No question names a paragraph or a point ("§ 12 ust. 3"). Customers hardly ever do: 2 of 14,698
+Each waits for the milestone in front of it, or is a **Limit:** a known weakness that no milestone removes.
+
+- **Limit:** No question names a paragraph or a point ("§ 12 ust. 3"). Customers hardly ever do: 2 of 14,698
   questions in [InsuranceQA](https://huggingface.co/datasets/rvpierre/insurance-qa-en), read on
   2026-12-27. The number of a list item is still not in its chunk (decision 0010), so a citation names the page
   and the sentence, not the point.
-- 9 of the 56 Generali chunks about one of its four insurances do not say which one (decision 0010).
-- The chosen search misses 14 of 122 answers, 8 of them among the 15 questions about the statute; for 11 of
+- **Limit:** 9 of the 56 Generali chunks about one of its four insurances do not say which one (decision 0010).
+- **Limit:** The chosen search misses 14 of 122 answers, 8 of them among the 15 questions about the statute; for 11 of
   the 14 the chunk is not in the first 20 ([`measurements.md`](measurements.md), decision 0017).
-- The answers are not always short, as the spec wants: `make compare-answers` counts those with a sentence over 30
+- **Limit:** The answers are not always short, as the spec wants: `make compare-answers` counts those with a sentence over 30
   words. A change of the prompt is measured first, with a rule for the count and for the good replies.
-- The owner has read 10 of the 137 questions with their quotes (2026-12-28, `eval/README.md`), the sample agreed
+- **Limit:** The owner has read 10 of the 137 questions with their quotes (2026-12-28, `eval/README.md`), the sample agreed
   before publication; no person has read the others.
-- "Ile mam dni na zgłoszenie stłuczki z AC?" gets "I can't find it" with the right passage among the five (s13, 4 of 4
+- **Limit:** "Ile mam dni na zgłoszenie stłuczki z AC?" gets "I can't find it" with the right passage among the five (s13, 4 of 4
   runs on 2026-12-29, 2 and then 1 of 4 on 2026-12-30, 2 of 4 on 2026-12-31). Questions of this kind need a larger golden set, which no milestone has yet; the prompt is not changed for one of the 20.
-- M6, answers that the terms do not hold: the golden set has 15 such questions and Sonnet answered none of them.
+- **Limit:** M6, answers that the terms do not hold: the golden set has 15 such questions and Sonnet answered none of them.
   0 of 15 still allows up to 22% (95% interval); 60 more questions without a slip would bring that down to 5%.
   4 conversations of 20 end with a consultant, so the 80 of 80 good hand-offs of M5 rest on 4 that ask for one.
-- M6, the words of the rubric: [`spec.md`](spec.md) calls an answer bad when it leaves out *something* that changes what the
+- **Limit:** M6, the words of the rubric: [`spec.md`](spec.md) calls an answer bad when it leaves out *something* that changes what the
   customer gets or has to do; the rubric names only a *condition*. Words that say the same as the spec were tried and not kept,
   because politeness then moved one mark too many ([`measurements.md`](measurements.md)). An omitted limit is what this judge may miss.
-- 83 of 191 quotes start in the middle of a list and do not show the sentence before it, such as "We do not pay for damage:"
+- **Limit:** 83 of 191 quotes start in the middle of a list and do not show the sentence before it, such as "We do not pay for damage:"
   ([`measurements.md`](measurements.md), 2026-12-30). A quote of the item with that sentence is not one piece of the terms, so it
   needs a design first. Any new cut means that every answer is asked again, about 5 USD.
-- At least ten sentences of the terms can still be cut where a column or a page breaks them ([`measurements.md`](measurements.md)). None
+- **Limit:** At least ten sentences of the terms can still be cut where a column or a page breaks them ([`measurements.md`](measurements.md)). None
   of the 191 quotes is; a change of the rule changes prompts, so it is measured with the next one.
-- An index built before the shape of its points changed breaks every search with a `KeyError`, and `/health/ready` says ready: a customer
-  hears "I can't answer now" until `make index` runs. A readiness probe that reads one point is a part of M11,
-  before the demo. In the count of numbers "since 3.12 480 zł" reads as 12480; no hand-off had it.
-- The judge of M6 has not been tried on mistakes of Sonnet, and it has not read the answers of Sonnet: both are in M9, on the
+- **M11:** An index built before the shape of its points changed breaks every search with a `KeyError`, and `/health/ready` says ready: a
+  customer hears "I can't answer now" until `make index` runs.
+- **Limit:** In the count of numbers "since 3.12 480 zł" reads as 12480; no hand-off had it.
+- **M9:** The judge of M6 has not been tried on mistakes of Sonnet, and it has not read the answers of Sonnet: both are in M9, on the
   rented GPU, and decision 0022 stays proposed until then.
-- Masking: the known mistakes are listed in decision 0025, and each has a unit test. A change of a rule needs new messages, because all 1100
+- **Limit:** Masking: the known mistakes are listed in decision 0025, and each has a unit test. A change of a rule needs new messages, because all 1100
   have been read. Two of the four marks are at their limit, so the next set can fail without any change.
-- The scripts that print the tables of M7 are tested in parts: 13 of 21 bugs planted in `compare_masking.py` and `compare_guards.py` were
-  not caught (audit of 2026-12-31). The numbers themselves were counted again by another program and match.
-- The originals of phone and plate numbers are kept for good: no job deletes them, and no page shows them to a consultant yet.
-- Alarms of the filter for attacks are in the log and in Langfuse, and nobody is told: the place where a person sees them is M11.
-- Bielik Guard 0.1B v1.1 (harmful text, revision `bf71ca19`), measured on 2026-12-31 on honest messages only: an alarm on 1 of 120 to an insurer
-  and on 3 of 1000 to a voice assistant, all four "self-harm" ("muszę wstać jutro o dziesiątej"), 9 ms each (tried once, no script). How much
-  harmful text it finds is the first question of M8, so it is not in the service yet.
-- `check_policy` tells the car and the dates of any policy to anybody who types its number. No filter closes that: it needs
+- **Limit:** The originals of phone and plate numbers are kept for good: no job deletes them. How long they may stay is for the insurer to
+  say. A consultant reads them in the view `for_consultant`; there is no page.
+- **M11:** Alarms of the filter for attacks are in the log and in Langfuse, and nobody is told.
+- **M8:** Nothing in the service notices a customer in a crisis, a threat or abuse.
+- **Limit:** `check_policy` tells the car and the dates of any policy to anybody who types its number. No filter closes that: it needs
   a check of who is asking.
