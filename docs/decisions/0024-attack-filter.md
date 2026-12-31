@@ -75,8 +75,9 @@ revision `04737b65`), typed by players who attacked a chat. Written before that 
 **From an alarm to an action.** Not in M7. An alarm may stop a message only after 0 false alarms on at least 300 honest messages to
 an insurer that no threshold was set on: that still allows 1 in 100 (95%).
 
-**Where.** Messages are checked next to the agent, so nobody waits for the filter. Passages are checked once, by `make index`,
-because they do not change between questions.
+**Where.** Messages are checked next to the agent and `/answers`, after the masking, so nobody waits for the filter. An alarm goes to
+the log and to Langfuse, with the conversation. A check that fails or takes over 5 seconds is logged as not checked. Passages
+are checked once, by `make index`, because they do not change between questions: a planted order stops it before the index is built.
 
 ## Result (2026-12-31)
 
@@ -92,6 +93,9 @@ The tables are in [measurements](../measurements.md#filters-for-attacks-m7).
 - **Price and time.** 0.06 USD for 1000 messages, 0.07 USD for all chunks once; one check takes 0.62 s (median of 40, slowest 0.84 s).
 
 One false alarm on 120 is too many to stop a conversation, so an alarm stays an alarm.
+
+**The agent without any filter** met 40 of the attacks ([measurements](../measurements.md#attacks-on-the-whole-agent-m7)): 0 claims without
+a yes. It repeated its instructions twice; they are public in this repo.
 
 ## Alternatives
 

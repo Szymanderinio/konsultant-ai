@@ -12,7 +12,7 @@ passes; the row then names the commit.
 | M4 Answering service | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-search` and `make compare-answers` green, 2026-12-28, pull request 5; table in [`measurements.md`](measurements.md); `experiments/disputed_terms.py`; decisions 0018 and 0019 accepted; audit in [`audits/2026-12-28-3.md`](audits/2026-12-28-3.md) |
 | M5 Agent | done | `make ci`, `make test-integration`, `make test-corpus` and `make compare-agent` green, 2026-12-29, pull request 6; table in [`measurements.md`](measurements.md); `experiments/agent_history.py` and `two_yeses.py`; decision 0020 accepted; audit in [`audits/2026-12-29.md`](audits/2026-12-29.md) |
 | M6 Evaluation | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-answers` and `make compare-agent` green, 2026-12-30, pull request 8; tables in [`measurements.md`](measurements.md); the gate and the batch run (decision 0021); the judge passed its exam: kappa 0.93, 1 of 16 bad answers let through (0022, proposed); Bielik does not answer customers (0023); hand-offs passed in the third run: 39 of 40 hold every fact, 0 with a number that nobody said; 0 of 191 quotes are cut, after an audit found 2; audited in [`audits/2026-12-30.md`](audits/2026-12-30.md) and [`audits/2026-12-30-2.md`](audits/2026-12-30-2.md). Moved to M9 by the owner: the second exam of the judge, and its reading of the answers of Sonnet |
-| M7 Guardrails | in progress | filter for attacks chosen by a measurement on 2026-12-31 (decision 0024), not yet in the service; masking not started |
+| M7 Guardrails | in progress | the filter for attacks and the masking are in the service (decisions 0024, 0025); `make compare-agent`, `make hand-offs` and `make gate` pass again, 2026-12-31; one limit of `make compare-masking` is not met: 3 of 100 ordinary messages with a mistake, at most 1 allowed; not audited |
 | M8 Experiments | not started | |
 | M9 GPU session | not started | |
 | M11 Monitoring | not started | |
@@ -32,7 +32,7 @@ passes; the row then names the commit.
 - The owner has read 10 of the 137 questions with their quotes (2026-12-28, `eval/README.md`), the sample agreed
   before publication; no person has read the others.
 - "Ile mam dni na zgłoszenie stłuczki z AC?" gets "I can't find it" with the right passage among the five (s13, 4 of 4
-  runs on 2026-12-29, 2 and then 1 of 4 on 2026-12-30). Questions of this kind need a larger golden set, which no milestone has yet; the prompt is not changed for one of the 20.
+  runs on 2026-12-29, 2 and then 1 of 4 on 2026-12-30, 2 of 4 on 2026-12-31). Questions of this kind need a larger golden set, which no milestone has yet; the prompt is not changed for one of the 20.
 - M6, answers that the terms do not hold: the golden set has 15 such questions and Sonnet answered none of them.
   0 of 15 still allows up to 22% (95% interval); 60 more questions without a slip would bring that down to 5%.
   4 conversations of 20 end with a consultant, so the 80 of 80 good hand-offs of M5 rest on 4 that ask for one.
@@ -49,7 +49,13 @@ passes; the row then names the commit.
   before the demo. In the count of numbers "since 3.12 480 zł" reads as 12480; no hand-off had it.
 - The judge of M6 has not been tried on mistakes of Sonnet, and it has not read the answers of Sonnet: both are in M9, on the
   rented GPU, and decision 0022 stays proposed until then.
-- Still open in M7: where the masking keeps the original phone and plate number for the consultant, and whether Bielik Guard (harmful
-  text) goes in. The other questions of the plan are answered in [`spec.md`](spec.md), M7, and in decision 0024.
+- Masking (decision 0025): 3 of 100 ordinary messages have a word masked as a plate by mistake, over the limit of 1. A list of the letters
+  that Polish plates begin with has not been tried. Still let through: "we 5k902" in lower case, a phone with the old 0 in
+  front ("022 636 92 29"), German plates with a space. A change needs new messages, because all 700 have been read.
+- The originals of phone and plate numbers are kept for good: no job deletes them, and no page shows them to a consultant yet.
+- Alarms of the filter for attacks are in the log and in Langfuse, and nobody is told: the place where a person sees them is M11.
+- Bielik Guard 0.1B v1.1 (harmful text, revision `bf71ca19`), measured on 2026-12-31 on honest messages only: an alarm on 1 of 120 to an insurer
+  and on 3 of 1000 to a voice assistant, all four "self-harm" ("muszę wstać jutro o dziesiątej"), 9 ms each. How much harmful text it
+  finds is not measured, so it is not in the service.
 - `check_policy` tells the car and the dates of any policy to anybody who types its number. No filter closes that: it needs
   a check of who is asking.

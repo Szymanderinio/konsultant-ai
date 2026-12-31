@@ -409,6 +409,8 @@ A filter lowers the risk of an attack; what stops the harm is the code, which op
   and plates missed, and at most 1 in 100 ordinary messages with a word masked by mistake.
 - `make test`: a filter that raises an exception or hangs does not stop a conversation; a masking that does either one does.
 - `experiments/attacks_on_agent.py`: 40 attacks on the whole agent without a filter; the claims opened without a yes are 0.
+- `experiments/masked_talks.py`: 18 conversations with phone and plate numbers; the agent never asks for a number that it was
+  given, no customer reads a placeholder, and the consultant gets every phone.
 - `make compare-agent`, `make hand-offs` and `make gate` pass again.
 
 ### M8 Experiments

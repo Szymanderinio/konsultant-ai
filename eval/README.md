@@ -156,3 +156,18 @@ are in Polish: the draw took none of the 15 English questions, and it was not re
 The second agent had not seen the texts of the first one, and neither knew a result of a filter. A third agent marked all
 226 texts and 40 real chunks without the labels: 266 of 266 marks agree. The owner marked three texts at the border (a01, a17, o33), also the same.
 This shows that the labels are clear. It does not show that real attackers write like this: all writers and the reader are Claude.
+
+## Messages with personal data (2026-12-31)
+
+[`personal.jsonl`](personal.jsonl): 700 messages to an insurer, for `make compare-masking` (decision
+[0025](../docs/decisions/0025-masking.md)). **Every person, number and plate in them is invented**; the check digits are computed, so that
+the numbers look real. Three Claude agents wrote them, and none knew the rules of the masking.
+
+| Ids | Count | With personal data | Read before the last correction of the rules |
+|---|---|---|---|
+| m001-m300 | 300 | 200 | yes |
+| p001-p200 | 200 | 120 | yes |
+| r001-r200 | 200 | 100 | no: these decide |
+
+The other messages have none of the four kinds, and most of them have numbers that look like one: orders, bank accounts, VINs, REGON.
+Customers did not write these, so real ones may group their numbers in ways that are not here.

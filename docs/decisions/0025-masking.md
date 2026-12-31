@@ -29,8 +29,9 @@ How others do it, read on 2026-12-31:
 | Phone, plate number | `[TELEFON_1]`, `[AUTO_1]`: the same number keeps its placeholder in the whole conversation | table `originals` |
 | Policy number, names, addresses | as written | - |
 
-A mistyped PESEL or NIP next to its name is masked too: it is somebody's data. Elsewhere the check digit decides, so that an order
-number of eleven digits stays.
+A mistyped PESEL or NIP is somebody's data too. With the word PESEL anywhere in the message, each eleven digits count as one; a NIP needs
+its name next to it. Elsewhere the check digit decides, so that an order number of eleven digits stays. Policy and claim
+numbers, VINs and bank accounts are never masked.
 
 **Where.** At the entrance of `Agent.turn` and of `/answers`, before the model, the trace, the log and the saved step. The
 customer reads their own numbers: the placeholders in a reply are changed back on the way out, also when one is cut
@@ -62,6 +63,13 @@ own rules: NIP, Polish plates, mistyped numbers. Its rules run without a languag
   3.0.14, so both went back one version.
 - Presidio skips a pattern that takes too long and only logs it. That would let data through, so `find` raises an error
   when the time is over.
-- `make compare-masking` counts what gets through, on 300 messages by a writer who did not know the rules
-  ([`measurements.md`](../measurements.md)). The first version of the rules was corrected on another 150, which are not in the repo.
+- `make compare-masking` counts what gets through, on messages by writers who did not know the rules
+  ([`measurements.md`](../measurements.md)). The rules were corrected on 650 messages, 500 of them in the repo, and then read 200 new
+  ones once. Three limits of four are met: no PESEL of 60 and no NIP of 25 got through, and 2 of 102 phones and plates did (limit 2).
+- **The fourth limit is not met:** 3 of 100 ordinary messages have a word masked by mistake, and the limit is 1. All three
+  words have the shape of a plate: a motorcycle (cb500f), a discount code (ZIMA15) and a parcel locker (WAW204M). The agent reads
+  `[AUTO_1]` there; the customer and the consultant read the word itself.
+- What an example shows once, a random draw shows as a class: 3000 random numbers of each kind showed that 7 policy numbers in 1000
+  were masked as phones. The draw is a test now.
+- The claim keeps a placeholder too, so a program that reads claims has to join `originals`, as `for_consultant` does for hand-offs.
 - A name with an address stays in the text. Nothing here makes a conversation anonymous.

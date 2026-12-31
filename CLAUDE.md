@@ -63,7 +63,7 @@ src/konsultant_ai/
   answering/  numbered sentences, the prompt, the call through LiteLLM, the check of the streamed reply, the breaker (M4)
   agent/      a conversation in LangGraph: steps, four tools, the yes before a claim, tables in Postgres (M5)
   evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the agent on scripts (M5); from M6 the judge
-  guardrails/ filters for attacks (M7) · config.py: Settings from the environment and `.env`
+  guardrails/ masking of personal data, filters for attacks (M7) · config.py: Settings from the environment and `.env`
 tests/
   unit/         fast, no services
   integration/  against compose.yaml (`-m integration`)
@@ -81,7 +81,7 @@ Imports go down only; import-linter checks the layers (`docs/architecture.md`).
 
 - `make install` (uv sync + git hooks) · `make up` / `make down` (Qdrant, Redis, Postgres)
 - `make ci`: lint (ruff, format, basedpyright, import-linter), docs check, audit clock, tests
-- `make corpus` · `make lemma-model` · `make index` (what the service searches) · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers) · `make compare-answers` (answering models; costs about 2 USD, `BATCH=1` half) · `make gate` (after a change of the answering prompt or `ANSWERS_WITH`, not for the agent; about 0.25 USD) · `make compare-guards` (filters for attacks; about 0.15 USD) · `make judge` (needs Ollama; free) · `make tables` (Postgres, for the agent) · `make compare-agent` (the 20 conversations; about 1.25 USD) · `make hand-offs` (what a consultant gets; about 1 USD)
+- `make corpus` · `make lemma-model` · `make index` (what the service searches; Haiku reads the terms first, 0.07 USD) · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers) · `make compare-answers` (answering models; costs about 2 USD, `BATCH=1` half) · `make gate` (after a change of the answering prompt or `ANSWERS_WITH`, not for the agent; about 0.25 USD) · `make compare-guards` (filters for attacks; about 0.15 USD) · `make compare-masking` (what the masking lets through; free) · `make judge` (needs Ollama; free) · `make tables` (Postgres, for the agent) · `make compare-agent` (the 20 conversations; about 1.25 USD) · `make hand-offs` (what a consultant gets; about 1 USD)
 - `make test` (no services) · `make test-integration` (starts the services) · `make dev` (API :8000)
 
 ## Skills
