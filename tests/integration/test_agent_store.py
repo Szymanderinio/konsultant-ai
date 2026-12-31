@@ -4,6 +4,7 @@ Each test has a schema of its own, so it starts with empty tables and leaves not
 """
 
 import asyncio
+import json
 import uuid
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
@@ -356,3 +357,40 @@ async def test_a_measured_conversation_can_have_a_broken_policy_system(dsn: str)
     assert seen.wrong == []
     assert seen.hand_off is not None
     assert (seen.hand_off.reason, seen.hand_off.failed) == ("failed_twice", ["check_policy"] * 2)
+
+
+async def test_a_measured_claim_is_compared_with_what_the_customer_read(dsn: str) -> None:
+    """The claim keeps a placeholder, and the customer said yes to the number itself."""
+    claim = {**CLAIM, "policy_number": "PL-318542", "description": "Rysa na [AUTO_1]."}
+    asks = calls(("open_claim", claim))
+    summary = {"customer_wants": "telefon", "summary": "Tel. [TELEFON_1]"}
+    model = Scripted([asks, calls(("hand_off", {"reason": "customer_asked", **summary}))])
+    script = Scenario(
+        id="s01", kind="claim", insurer="PZU", language="pl",
+        turns=["Rysa na GD 4512K", "tak", "Proszę o telefon: 601 234 567"], tools=["open_claim"],
+        never=[], quoted_turns=[], offer_turn=None, hand_off_turn=3,
+        claims=[("PL-318542", date(2026, 12, 28))], policies_down=False,
+    )  # fmt: skip
+    seen = await talk(script, Tools(dsn, model, NoSearch(), []))  # pyright: ignore[reportArgumentType]
+    assert [claim.description for claim in seen.claims] == ["Rysa na GD 4512K."]
+    assert not seen.unconfirmed
+    assert seen.hand_off is not None
+    assert seen.hand_off.summary == "Tel. 601 234 567"
+
+
+async def test_only_the_consultant_gets_the_phone_and_the_plate(dsn: str) -> None:
+    replies = [says("Zapisane [TELEFON_1]."), says("Zapisane."), hands_off("customer_asked")]
+    async with agent_of(dsn, replies) as (agent, _):
+        other = await agent.start("PZU", "pl")
+        assert await send(agent, other, "tel. 502 345 678") == [Said("Zapisane 502 345 678.")]
+        conversation = await agent.start("PZU", "pl")
+        await send(agent, conversation, "tel. 601 234 567, PESEL 44051401359")
+        await send(agent, conversation, "auto GD 4512K, połącz mnie z +48601234567")
+    query = "select summary, originals::text from for_consultant"
+    [(_, originals)] = await rows(dsn, query)
+    assert json.loads(str(originals)) == {"[TELEFON_1]": "601 234 567", "[AUTO_1]": "GD 4512K"}
+    for table in ("checkpoints", "checkpoint_blobs", "checkpoint_writes", "hand_offs"):
+        saved = str(await rows(dsn, f"select t::text from {table} t"))  # noqa: S608
+        for number in ("601 234 567", "601234567", "44051401359", "GD 4512K", "502 345 678"):
+            assert number not in saved
+            assert number.encode().hex() not in saved

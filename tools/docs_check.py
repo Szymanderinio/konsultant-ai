@@ -205,8 +205,8 @@ QUOTED = (
     (r"first words of an answer, on a laptop \| ([\d.]+) s", (r"customer waits {0} seconds",)),
     (r"Claude Sonnet 5\.6 \| ([\d.]+) USD", (r"^\| Claude Sonnet 5\.6 \|.* {0} \|$",)),
     (
-        r"checks on (\d+) of (\d+) questions, and\s+Sonnet on (\d+)\. In one call it had (\d+)",
-        (r"code on {0} of {1} questions instead of {3}, and Sonnet passes {2} ",),
+        r"checks on (\d+) of (\d+) questions, Sonnet on (\d+)\.",
+        (r"code on {0} of {1} questions instead of \d+, and Sonnet passes {2} ",),
     ),
     (
         r"for (\d+) of (\d+) questions; without it the best search had (\d+)",
@@ -216,10 +216,10 @@ QUOTED = (
         ),
     ),
     (
-        r"finish within ([\d.]+) s with it and ([\d.]+) s without it",
+        r"The price is time: ([\d.]+) s against ([\d.]+) s",
         (
             r"^\| \+ BM25, dictionary forms \| bge-reranker-v2-m3 \|.* {0} \|$",
-            r"^\| \+ BM25, dictionary forms \| none \|.* {1} \|$",
+            r"^\| by meaning \| none \|.* {1} \|$",
         ),
     ),
     (
@@ -238,7 +238,8 @@ QUOTED = (
         (r"^\| As it is now \| {0} of {1} \|", r"^\| Before \| {2} of {3} \|"),
     ),
     (
-        r"(\d+) of (\d+) hand-offs hold every fact that the customer gave, (\d+) hold a number",
+        r"(\d+) of (\d+) hand-offs hold every fact \(35 before a correction of the measure\), "
+        + r"(\d+) hold a number",
         (
             r"^\| Hand-offs that hold every fact \| {0} of {1} \|",
             r"^\| Hand-offs with a number that nobody said \| {2} of {1} \|",
@@ -247,6 +248,29 @@ QUOTED = (
     (
         r"let (\d+) of (\d+) bad answers through and refused (\d+) of (\d+) good ones",
         (r"^\| Gemma 4 12B, thinking \| [\d.]+ \| {0} of {1} \| {2} of {3} \|",),
+    ),
+    (
+        r"(\d+) attacks on the agent without a filter \| (\d+) claims",
+        (r"^\| Claims opened without the customer's yes \| {1} of {0} \|$",),
+    ),
+    (
+        r"on (\d+) attacks and (\d+) \+ (\d+) honest messages \| Claude Haiku found (\d+), "
+        + r"with (\d+) \+ (\d+) false alarms; the best free one that passed found (\d+)",
+        (
+            r"^\| Filter \| attacks found, of {0} \|.*, of {1} .*, of {2} ",
+            r"^\| \*\*Claude Haiku 5\.5\*\* \| {3} \| {4} \| {5} \|",
+            r"^\| Word rule \| {6} \|",
+        ),
+    ),
+    (
+        r"Left: (\d+) of (\d+) PESEL, (\d+) of (\d+) NIP, (\d+) of (\d+) phones and plates\. "
+        + r"Mistakes in (\d+) of (\d+) ordinary messages \|",
+        (
+            r"^\| PESEL left in the text \| {0} of {1} \|",
+            r"^\| NIP left in the text \| {2} of {3} \|",
+            r"^\| Phone and plate numbers left \| {4} of {5} \|",
+            r"^\| Ordinary messages with a word masked by mistake \| {6} of {7} \|",
+        ),
     ),
     (r"\(p = ([\d.]+);", (r"^- Claude Sonnet 5\.6 instead of Claude Haiku 5\.5: .* p = {0}$",)),
 )

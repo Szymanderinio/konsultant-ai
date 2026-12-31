@@ -11,6 +11,7 @@ from datetime import date
 
 from langfuse import Langfuse
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from psycopg import OperationalError
 from psycopg_pool import PoolTimeout
 
 from konsultant_ai.agent.handoff import HandOff
@@ -174,6 +175,7 @@ class Memory:
         self.claims: dict[tuple[str, date], Claim] = {}
         self.hand_offs: dict[uuid.UUID, HandOff] = {}
         self.shown: set[uuid.UUID] = set()
+        self.kept: dict[uuid.UUID, dict[str, str]] = {}
         self.broken: set[str] = set()  # the methods that raise
         self.slow: set[str] = set()  # the methods that never end
         self.full: bool = False  # no free connection
@@ -182,7 +184,7 @@ class Memory:
         if name in self.slow:
             await asyncio.Event().wait()
         if name in self.broken:
-            raise ConnectionError(name)
+            raise OperationalError(name)
 
     async def policy(self, number: str, insurer: str) -> Policy | None:
         await self._works("policy")
@@ -202,6 +204,14 @@ class Memory:
         texts = {"customer_wants": hand_off.customer_wants, "summary": hand_off.summary}
         self.hand_offs[conversation.id] = first.model_copy(update=texts)
 
+    async def originals(self, conversation: Conversation) -> dict[str, str]:
+        await self._works("originals")
+        return dict(self.kept.get(conversation.id, {}))
+
+    async def keep_originals(self, conversation: Conversation, originals: dict[str, str]) -> None:
+        await self._works("keep_originals")
+        self.kept.setdefault(conversation.id, {}).update(originals)
+
     async def claim_was_sent(self, conversation: Conversation) -> None:
         await self._works("claim_was_sent")
         self.shown.add(conversation.id)
@@ -215,6 +225,7 @@ class Memory:
     async def start(self, insurer: str, language: Language) -> uuid.UUID:
         if self.full:
             raise PoolTimeout
+        await self._works("start")
         conversation = uuid.uuid4()
         self.conversations[conversation] = (insurer, language)
         return conversation
@@ -229,5 +240,6 @@ class Memory:
         try:
             over = conversation in self.hand_offs
             yield Conversation(conversation, *self.conversations[conversation], over)
+            await self._works("end of turn")
         finally:
             self.busy.remove(conversation)

@@ -73,9 +73,14 @@ class TermsSearch:
         return await asyncio.get_running_loop().run_in_executor(self._models, call)
 
 
-async def build_index() -> int:
+def terms_chunks() -> list[Chunk]:
+    """What goes into the index."""
     documents = {s.id: load_blocks(CONVERTED, s) for s in load_sources(SOURCES)}
-    chunks = chunks_to_index(documents, token_counter())
+    return chunks_to_index(documents, token_counter())
+
+
+async def build_index() -> int:
+    chunks = terms_chunks()
     texts = [chunk.text for chunk in chunks]
     client = AsyncQdrantClient(url=Settings().qdrant_url, timeout=QDRANT_TIMEOUT_S)
     try:

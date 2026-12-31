@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model index tables compare compare-search compare-answers compare-agent hand-offs judge gate ci
+.PHONY: help install up down dev format lint test test-integration test-corpus docs-check audit-due readme-media corpus lemma-model index tables compare compare-search compare-answers compare-agent compare-guards compare-masking hand-offs judge gate ci
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -47,7 +47,8 @@ corpus:  ## download the sources (hash-checked) and convert them with Docling
 lemma-model:  ## download the Polish spaCy model (GPL-3.0, hash-checked) to data/models/
 	uv run python -m konsultant_ai.retrieval.lemmas
 
-index: up lemma-model  ## build the index the service searches (needs `make corpus`)
+index: up lemma-model  ## read the terms for planted orders (0.07 USD, only with a Claude key), then build the index the service searches (needs `make corpus`)
+	uv run --group embeddings python -m konsultant_ai.answering.guard
 	uv run --group embeddings --group lemmas python -m konsultant_ai.retrieval.terms
 
 tables: up  ## create the tables of the agent and load the invented policies
@@ -67,6 +68,12 @@ compare-agent: up lemma-model  ## let the agent talk through the scripted conver
 
 hand-offs: up lemma-model  ## what a consultant gets, on 10 conversations 4 times each (needs `make index` and a Claude key; costs about 1 USD), write the table in docs/measurements.md
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.hand_offs
+
+compare-guards:  ## compare the filters for attacks (needs `make corpus`, a Claude key and access to Llama Prompt Guard 2 on Hugging Face; costs about 0.15 USD), write the tables in docs/measurements.md; FREE=1: without Claude, only prints
+	uv run --group embeddings python -m konsultant_ai.evaluation.compare_guards $(if $(FREE),--free)
+
+compare-masking:  ## count the personal data that the masking lets through (free), write the table in docs/measurements.md; SHOW=1: only prints, with every mistake
+	uv run python -m konsultant_ai.evaluation.compare_masking $(if $(SHOW),--show)
 
 judge:  ## mark answers with the candidates for the judge (needs Ollama with `qwen3.5:9b-q4_K_M` and `gemma4:12b-it-q4_K_M`; free), only prints; EXAM=1: the chosen one on the 30 answers of the exam, once
 	uv run python -m konsultant_ai.evaluation.judge $(if $(filter 1,$(EXAM)),--exam)
