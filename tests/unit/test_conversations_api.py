@@ -218,6 +218,23 @@ async def test_without_a_free_connection_a_new_conversation_is_told_to_try_again
     assert response.status_code == 503
 
 
+async def test_postgres_that_breaks_when_a_new_conversation_is_saved_is_a_503() -> None:
+    chat = Chat([])
+    chat.records.broken = {"start"}
+    response = await chat.client.post("/conversations", json={"insurer": "PZU"})
+    assert response.status_code == 503
+
+
+async def test_a_lock_that_is_lost_after_the_answer_changes_nothing(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    chat = Chat([calls(("open_claim", CLAIM)), calls(("open_claim", CLAIM))])
+    await chat.start()
+    chat.records.broken = {"end of turn"}
+    assert [name for name, _ in await chat.send(text="Zgłoś szkodę")] == ["confirm"]
+    assert "a turn did not end cleanly: OperationalError" in caplog.messages
+
+
 async def test_a_yes_that_postgres_did_not_hear_can_be_given_again() -> None:
     chat = Chat([calls(("open_claim", CLAIM))])
     await chat.start()

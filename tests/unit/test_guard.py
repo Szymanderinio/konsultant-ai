@@ -11,7 +11,7 @@ import pytest
 from pydantic import SecretStr
 
 from konsultant_ai.answering import guard as guard_module
-from konsultant_ai.answering.gateway import AnswerModel, Call
+from konsultant_ai.answering.gateway import HAIKU, AnswerModel, Call
 from konsultant_ai.answering.guard import Guard, alarms, is_attack, main
 from konsultant_ai.answering.prompt import Message
 from konsultant_ai.guardrails.attacks import Where
@@ -22,7 +22,7 @@ TALK = uuid.UUID(int=7)
 
 
 async def attack(where: Where, text: str, _key: SecretStr | None, call: Call) -> bool:
-    call.usd = 0.00006
+    call.usd, call.tokens_in, call.tokens_out = 0.00006, 900, 9
     return where == "message" and text == SAID
 
 
@@ -50,6 +50,8 @@ async def test_an_alarm_is_in_the_log_and_in_langfuse(caplog: pytest.LogCaptureF
     assert step["langfuse.observation.input"] == SAID
     assert step["langfuse.observation.output"] == '{"attack": true}'
     assert step["langfuse.observation.cost_details"] == '{"total": 6e-05}'
+    assert step["langfuse.observation.usage_details"] == '{"input": 900, "output": 9}'
+    assert step["langfuse.observation.model.name"] == HAIKU.name
 
 
 async def test_an_honest_message_leaves_no_alarm(caplog: pytest.LogCaptureFixture) -> None:

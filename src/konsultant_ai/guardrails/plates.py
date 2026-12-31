@@ -69,6 +69,7 @@ UNIT = r"(?:km|cm|mm|kg|kw|hp|h|z[łl]|gr|eur|usd|pln|tys)\b"
 NOT_A_CODE = "ID|WZ|FV"
 VOLKSWAGEN = r"(?!VW\b)"  # a code of Wroclaw too, for the time after DW and DX
 A_WORD = "po|we|ok|lub|ma"
+SHORT = "str|poz|pl|wg|ona|my|wy|no|it|sz|ccm|op|rp"  # page, item, according to
 
 UPPER = (
     rf"(?-i:(?<![A-Z0-9-]){VOLKSWAGEN}(?:{MIXED}|(?!(?:{NOT_A_CODE})\b){CODE}{GAP}\d{{5}}"
@@ -76,17 +77,32 @@ UPPER = (
     rf"|[A-Z]{{2,3}}[ -](?:{FIVE_SIGNS})"
     rf"|[A-Z]\d[ -]?(?=\d*[A-Z])[A-Z0-9]{{3,5}}|{ABROAD})(?![A-Z0-9])(?! ?(?i:{UNIT})))"
 )
-LOWER = (
-    rf"(?<![\w-]){VOLKSWAGEN}(?!\w+ ?(?:19|20)\d\dr)"
-    rf"(?!(?:{A_WORD}) ?(?:\d+[a-z]?\b|\dx\d+\b|\d+{UNIT}))"
-    rf"(?:{MIXED}|{CODE}\d{{5}})(?!\w)"
+# "po 12345", "po125m od domu", "po250zl": after a word a number stays. "po12345" is a plate.
+AFTER_A_WORD = (
+    rf"(?:{A_WORD})(?: \d+[a-z]?\b|(?:\d{{1,4}}|\d{{1,3}}[a-z])\b| ?\dx\d+\b| ?\d+{UNIT})"
 )
-PLATE_WORD = r"(?:rejestr\w*|rej|tablic\w*|blach\w*|numerach|numerami|nr auta)"
-CAR_WORD = r"(?:aut\w{1,3}|samoch\w+|pojazd\w*|motocykl\w*|bus\w?|przyczep\w*|car|plates?)"
+LOWER = (
+    rf"(?<![\w-]){VOLKSWAGEN}(?!\w+ ?(?:19|20)\d\dr)(?!{AFTER_A_WORD})"
+    rf"(?:{MIXED}|{CODE}\d{{5}}"
+    rf"|(?!(?:{A_WORD}|{SHORT}|{NOT_A_CODE})\b){CODE} \d{{5}})(?!\w)(?! ?{UNIT})"
+)
+PLATE_WORD = r"(?:rejestr\w*|rej|tablic\w*|blach(?:y|ach|ami)|numerach|numerami|nr auta)"
+# "Rejestracja szkody" is what the assistant does, and no plate comes after it.
+BETWEEN = r"(?:(?!szk[oó]d)\w+\W{1,2}){0,2}"
+CAR_WORD = (
+    r"(?:aut\w{1,3}|samoch\w+|pojazd\w*|motocykl\w*|bus\w?|przyczep\w*|sprawc\w+|car|plates?)"
+)
 # Old plates and those of other countries look like a year, a price or a model without such a word.
+NO_PLATE = (  # short words in capitals, and makes of cars before a model
+    "OD|DO|PO|ZA|NA|WE|ZE|W|Z|O|U|I|A|NR|ROK|AC|OC|NNW|VIN|NIP|OWU|LUB|TEL|MAM"
+    + "|BMW|KIA|VW|AUDI|FIAT|FORD|OPEL|SEAT|[A-Z]{4} "
+)
 AFTER_PLATE_WORD = (
-    rf"(?<=\b{PLATE_WORD}\W{{1,3}}(?:\w+\W{{1,2}}){{0,2}})(?!\d+ ?{UNIT})(?-i:(?<![\w-])"
-    r"(?=[A-Z0-9 -]{0,8}\d)(?=[A-Z0-9 -]{0,8}[A-Z])[A-Z0-9]{1,4}[ -]?[A-Z0-9]{2,5}(?![\w]))"
+    rf"(?<=\b{PLATE_WORD}\W{{1,3}}{BETWEEN})(?!\d+ ?{UNIT})(?-i:(?<![\w-])(?!(?:{NO_PLATE})\b)"
+    r"(?!\d+ [A-Z]{3})(?=(?:[ -]?[A-Z0-9]){5})"  # "2015 ROKU", "320D"
+    r"(?=[A-Z0-9 -]{0,8}\d)(?=[A-Z0-9 -]{0,8}[A-Z])"
+    r"(?:[A-Z0-9]{5,9}|[A-Z0-9]{1,4}[ -][A-Z0-9]{2,5})(?!\w))"
+    rf"(?![./-]\d)(?! ?{UNIT})"
 )
 OLD = r"(?-i:(?!BMW|KIA|VIN|NIP|OWU)[A-Z]{3}) ?(?!(?:19|20)\d\d\b)\d{4}"
 AFTER_CAR_WORD = (
@@ -95,8 +111,11 @@ AFTER_CAR_WORD = (
     rf"(?!\w)(?! ?{UNIT})"
 )
 ANY_CASE = (
-    rf"(?<=\b{PLATE_WORD}\W{{1,3}}(?:\w+\W{{1,2}}){{0,2}})"
+    rf"(?<=\b{PLATE_WORD}\W{{1,3}}{BETWEEN})"
     rf"(?:{MIXED}|(?!(?:{A_WORD})\b){CODE} ?\d{{5}})(?!\w)(?! ?{UNIT})"
 )
+AFTER_NUMBER = (  # here "po" is Poznan
+    rf"(?<=\b(?:nr|numer\w?) rej\w*\W{{1,3}}){CODE} ?\d{{5}}(?!\w)(?! ?{UNIT})"
+)
 
-PLATES = (UPPER, LOWER, AFTER_PLATE_WORD, ANY_CASE, AFTER_CAR_WORD)
+PLATES = (UPPER, LOWER, AFTER_PLATE_WORD, ANY_CASE, AFTER_NUMBER, AFTER_CAR_WORD)

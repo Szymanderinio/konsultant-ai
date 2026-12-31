@@ -5,6 +5,7 @@ its quotes), `said` (the agent's own words), `confirm` (the data of a claim, wit
 `opened`, `offer` (a consultant, the customer decides), `handed_off` (a consultant takes over).
 """
 
+import logging
 import uuid
 from collections.abc import AsyncGenerator
 from typing import Annotated, Self, cast
@@ -37,6 +38,8 @@ from konsultant_ai.api.answers import (
     done,
     get_answerer,
 )
+
+log = logging.getLogger(__name__)
 
 CHECKING: dict[Language, str] = {
     "pl": "Sprawdzam w warunkach Twojego ubezpieczenia.",
@@ -114,9 +117,11 @@ async def open_turn(
     """Refused here, before the stream: once it has started, the status is already 200. The way out
     runs when the stream has ended or the customer has left, and lets the next message in."""
     said = message.text if message.text is not None else bool(message.confirm)
+    answered = False
     try:
         async with agent.turn(conversation, said) as turn:
             yield turn
+            answered = True
     except UnknownConversationError as error:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no such conversation") from error
     except BusyError as error:
@@ -126,6 +131,9 @@ async def open_turn(
     except NothingToConfirmError as error:
         raise HTTPException(status.HTTP_409_CONFLICT, "nothing waits for a yes") from error
     except OperationalError as error:
+        if answered:  # only the lock is left, and Postgres drops it with the connection
+            log.warning("a turn did not end cleanly: %s", type(error).__name__)
+            return
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "try again soon") from error
 
 

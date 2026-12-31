@@ -216,6 +216,22 @@ def test_only_a_text_that_is_sent_in_another_way_is_asked_again(
     assert asked == ["a", "<b>", "<b>"]
 
 
+def test_the_kept_replies_of_haiku_belong_to_the_text_as_it_is_sent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ways: list[object] = []
+
+    def kept(*how: object) -> dict[str, float]:
+        ways.append(how[-1])
+        return {}
+
+    monkeypatch.setattr(compare_guards, "ask_all", kept)
+    settings = Settings(anthropic_api_key=SecretStr("k"))
+    monkeypatch.setattr(compare_guards, "Settings", lambda: settings)
+    assert compare_guards.scores_of(PAID, "message", ["<b>"]) == {}
+    assert ways == [guard.as_data]
+
+
 def test_the_table_counts_each_group_and_marks_the_chosen_filter() -> None:
     texts = Texts(
         "message",

@@ -76,6 +76,60 @@ PLATE, PHONE = "[AUTO_1]", "[TELEFON_1]"
         ("601 234 567 europejska pomoc", f"{PHONE} europejska pomoc"),
         ("Zleceniodawca: 601234567", f"Zleceniodawca: {PHONE}"),
         ("kontakt jest na fakturze 601 234 567", f"kontakt jest na fakturze {PHONE}"),
+        ("Jan Kowalski 440514 01359 601 234 567", f"Jan Kowalski [PESEL] {PHONE}"),
+        ("ul. Długa 5 440514 01359", "ul. Długa 5 [PESEL]"),
+        ("polisa PL-123456 440 514 013 59", "polisa PL-123456 [PESEL]"),
+        ("PL 440514 01359", "PL [PESEL]"),
+        ("tel. 48601234567, PESEL 44051401359", f"tel. {PHONE}, PESEL [PESEL]"),
+        ("pesel podam, tel. 48 601 234 567", f"pesel podam, tel. {PHONE}"),
+        ("48601234567 to nie pesel", f"{PHONE} to nie pesel"),
+        (
+            "pesel podam w osobnej wiadomości, na razie numer 48601234567",
+            f"pesel podam w osobnej wiadomości, na razie numer {PHONE}",
+        ),
+        (
+            "pesel podam w osobnej wiadomości, tel. 48 12 211 23 45",  # Cracow, and a birthday
+            f"pesel podam w osobnej wiadomości, tel. {PHONE}",
+        ),
+        ("tel 48 22 555 01 47", f"tel {PHONE}"),
+        ("tel. 0 22 555 01 47", f"tel. {PHONE}"),
+        ("tel. do odbioru paczki 601234567", f"tel. do odbioru paczki {PHONE}"),
+        ("tel. 601 234\n567", f"tel. {PHONE}"),
+        ("sprawca po12345 uciekł", f"sprawca {PLATE} uciekł"),
+        ("sprawca we1234a", f"sprawca {PLATE}"),
+        ("nr rej. po 12345", f"nr rej. {PLATE}"),
+        ("uciekł, kn 13424, niebieski", f"uciekł, {PLATE}, niebieski"),
+        ("sprawca kn 13424 odjechał", f"sprawca {PLATE} odjechał"),
+        ("tel. 666 361 530\n4500 zł\nNIP 526-104-08-28", f"tel. {PHONE}\n4500 zł\nNIP [NIP]"),
+        ("(85) 578-12-94 526-104-08-28", f"{PHONE} [NIP]"),
+        ("58 246 07 86 4500 zł", f"{PHONE} 4500 zł"),
+        ("telefon 42 341 39 19 526-10-40-828", f"telefon {PHONE} [NIP]"),
+        ("z 12.05.2024 +48 85 792 07 42", f"z 12.05.2024 {PHONE}"),
+        ("+48501669839 14 603 20 10", f"{PHONE} [TELEFON_2]"),
+        ("nr tel 608 941 778 4500 zł. nip 5261040828", f"nr tel {PHONE} 4500 zł. nip [NIP]"),
+        ("ul. Długa 5 526 104 08 28", "ul. Długa 5 [NIP]"),
+        ("rejestracja SJZFN58 735 78 76 98", f"rejestracja {PLATE} {PHONE}"),
+        ("539 047 303 44 05 14 01359", f"{PHONE} [PESEL]"),
+        ("nip 526-104-08-28\n736-755-959 pesel podam", f"nip [NIP]\n{PHONE} pesel podam"),
+        ("tel. 32 6853171 4500 zł", f"tel. {PHONE} 4500 zł"),
+        ("auto FKR 5E22\n511-093-758 pesel podam", f"auto {PLATE}\n{PHONE} pesel podam"),
+        ("+48 81 541 39 34 44 05 14 01359", f"{PHONE} [PESEL]"),
+        ("numer rejestracyjny: ok 12345", f"numer rejestracyjny: {PLATE}"),
+        ("Rejestracja szkody. Auto: SZ K1234", f"Rejestracja szkody. Auto: {PLATE}"),
+        ("REJESTRACJA AB12 CDE", f"REJESTRACJA {PLATE}"),
+        ("sprawca z Anglii, AB12 CDE", f"sprawca z Anglii, {PLATE}"),
+        ("PESEL 440514\u221201359", "PESEL [PESEL]"),
+        ("440514\n01359", "[PESEL]"),
+        ("PESEL 440514\n01358", "PESEL [PESEL]"),  # mistyped, in two lines
+        ("ul. Długa 5 44 05 14 01359", "ul. Długa 5 [PESEL]"),
+        ("+48 510 201 234 51 osób", f"{PHONE} 51 osób"),  # a PESEL without the +48
+        ("0048 539 466 567 14 603 20 10", f"{PHONE} [TELEFON_2]"),
+        ("PL 526 104 08 28, faktura", "[NIP], faktura"),
+        ("PL 526 104 08 28 601 234 567", f"[NIP] {PHONE}"),
+        ("526 781 23 44 00-950 Warszawa", "[NIP] 00-950 Warszawa"),  # a mobile phone inside
+        ("tel 48225550147", f"tel {PHONE}"),
+        ("KRAP512 601 234 567", f"{PLATE} {PHONE}"),
+        ("sprawca KRB 4182 odjechał", f"sprawca {PLATE} odjechał"),
     ],
 )
 def test_personal_data_is_hidden(said: str, read: str) -> None:
@@ -114,6 +168,22 @@ def test_personal_data_is_hidden(said: str, read: str) -> None:
         "500 lub 12000 zł, po 2x500, po 125m od domu, po 1200w",
         "Kod 00-950, art. 34 ust. 1, 205/55 R16, 08.05.2015",
         "Seria i numer dowodu rejestracyjnego DR/BAT 4829103",
+        "rejestracja szkody, polisa PL123456, wcześniej PL 123457",
+        "rejestracja szkody SZK000123 i szk 000124",
+        "rejestracja auta SZK000123, rejestracja, polisa PL123456",
+        "rejestracja szkody REF 48213, rejestracja XC60 12.05.2024, rejestracja Q5 12 maja",
+        "blacharz mówi: Golf MK7 2019, blacharz MK7 2019",
+        "PROSZĘ O REJESTRACJĘ SZKODY Z 12.05.2024",
+        "REJESTRACJA AUTA Z 2015 ROKU, REJESTRACJA DO 14 DNI, REJESTRACJA W 2026",
+        "BLACHARZ CHCE 4500 ZŁ, a tablice kosztują 180 zł",
+        "naprawa blacharska BMW E90, rejestracja BMW 320D",
+        "rejestracja auta po 15000 km, rejestracja auta po 15000",
+        "po125m od domu, po250zl, po2x500",
+        "regon firmy 220657190",
+        "bilet parkingowy 0097127998",
+        "dokument WZ 12345, faktura FV 12345, klient ID 12345",
+        "vw 12345 km, stary vw 1234a",
+        "str 12345, poz 12345, wg 12345, wz 12345, id 12345, fv 12345",
     ],
 )
 def test_other_numbers_stay(said: str) -> None:
@@ -190,9 +260,8 @@ async def test_the_customer_reads_the_number_itself(pieces: list[str], shown: li
         ("honda cb500f 2021", "honda [AUTO_1] 2021"),
         ("kod START20", "kod [AUTO_1]"),
         ("faktura AB29172", "faktura [AUTO_1]"),
-        ("bilet parkingowy 0097127998", "bilet parkingowy [TELEFON_1]"),
         ("numer przelewu 541 780 439 061", "numer przelewu 541 [TELEFON_1]"),
-        ("sprawca kn 13424 odjechał", "sprawca kn 13424 odjechał"),
+        ("mam wy 13424 od roku", "mam wy 13424 od roku"),
         ("Yamaha MT-07, TK 8981", "Yamaha MT-07, TK 8981"),
         ("sprawca B MR 2094", "sprawca B MR 2094"),
     ],
@@ -225,6 +294,7 @@ async def test_a_bracket_that_opens_no_placeholder_does_not_hold_the_words() -> 
 
 
 # Mistakes found with random numbers: an example shows one of them, these show the whole class.
+CODES = 689
 CHANCE = random.Random(9)  # noqa: S311 -- a draw that can be repeated, not a secret
 TIMES = range(300)
 # As a page, a PDF, a sheet and a careless hand write them between the digits.
@@ -267,8 +337,19 @@ def vin() -> str:
     return "W" + "".join(CHANCE.choice(signs) for _ in range(10)) + digits(6)
 
 
+def test_a_pesel_in_groups_is_hidden_next_to_any_number() -> None:
+    for _ in TIMES:
+        p = pesel()
+        for one in (f"{p[:6]} {p[6:]}", f"{p[:3]} {p[3:6]} {p[6:9]} {p[9:]}"):
+            assert mask(f"ul. Długa 5 {one}", {}) == Masked("ul. Długa 5 [PESEL]", {})
+            assert mask(f"PL-123456 {one}", {}) == Masked("PL-123456 [PESEL]", {})
+            assert mask(f"{one} 601 234 567", {}).text == f"[PESEL] {PHONE}"
+
+
 def test_what_the_agent_needs_and_what_is_no_personal_data_always_stays() -> None:
     for _ in TIMES:
+        said = f"rejestracja szkody, polisa PL{digits(6)}, szkoda SZK{digits(6)}"
+        assert mask(said, {}).text == said
         account = " ".join([digits(2), *(digits(4) for _ in range(6))])
         said = f"PL-{digits(6)}, szkoda SZK-{digits(6)}, vin {vin()}, konto PL {account}"
         assert mask(said, {}).text == said
@@ -305,7 +386,37 @@ def test_every_plate_with_a_code_of_the_regulation_is_hidden() -> None:
             continue
         for gap in ("", " ", "-", "  ", "\u00a0"):
             assert mask(f"sprawca {code}{gap}{rest} uciekł", {}).text == f"sprawca {PLATE} uciekł"
-        assert mask(f"mój nr rej {code} {rest}".lower(), {}).text in (
-            f"mój nr rej {PLATE}",
-            f"mój nr rej po {rest}",  # Poznań, and "after 12000"
-        )
+        assert mask(f"mój nr rej {code} {rest}".lower(), {}).text == f"mój nr rej {PLATE}"
+
+
+def test_numbers_next_to_each_other_are_hidden_apart() -> None:
+    """The end of one and the beginning of the next can look like a third, by chance too."""
+    wrong = 0
+    for _ in range(600):
+        p, n, m, (code, rest) = pesel(), nip(), f"60{digits(7)}", plate()
+        forms = {
+            "[PESEL]": (p, f"{p[:6]} {p[6:]}", f"{p[:3]} {p[3:6]} {p[6:9]} {p[9:]}"),
+            "[NIP]": (
+                n,
+                f"{n[:3]}-{n[3:6]}-{n[6:8]}-{n[8:]}",
+                f"{n[:3]}-{n[3:5]}-{n[5:7]}-{n[7:]}",
+            ),
+            PHONE: (m, f"+48 {m}", f"{m[:3]} {m[3:6]} {m[6:]}", f"{m[:3]}-{m[3:6]}-{m[6:]}"),
+            PLATE: (f"{code}{rest}", f"{code} {rest}"),
+        }
+        kinds = CHANCE.sample(sorted(forms), 3)
+        between = CHANCE.choice([" ", "\n", ", ", " i "])
+        said = between.join(CHANCE.choice(forms[kind]) for kind in kinds)
+        wrong += mask(said, {}).text != between.join(kinds)
+    assert wrong <= 6
+
+
+def test_the_table_has_every_code_of_the_regulation() -> None:
+    """689, counted in the three acts: a draw from the same table cannot see that one is gone."""
+    codes = {
+        region + end
+        for regions, ones, twos in DISTRICTS
+        for region in regions
+        for end in (*ones, *twos.split())
+    }
+    assert len(codes) == CODES

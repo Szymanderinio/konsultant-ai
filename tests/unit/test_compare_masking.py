@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from konsultant_ai.corpus.build import ROOT
 from konsultant_ai.evaluation import compare_masking
 from konsultant_ai.evaluation.compare_guards import load
 from konsultant_ai.evaluation.compare_masking import (
@@ -81,6 +82,10 @@ def test_a_pesel_that_would_be_stored_as_a_phone_is_named(monkeypatch: pytest.Mo
 
 
 def test_rules_that_are_not_committed_are_not_measured(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert all((ROOT / file).is_file() for file in compare_masking.DECIDES)
+    assert {f"{one}.py" for one in ("personal", "plates", "compare_masking")} < {
+        Path(file).name for file in compare_masking.DECIDES
+    }
     changed = {compare_masking.DECIDES: ["personal.py"]}
     monkeypatch.setattr(compare_masking, "uncommitted", changed.__getitem__)
     with pytest.raises(SystemExit, match=r"personal\.py"):

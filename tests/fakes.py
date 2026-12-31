@@ -225,6 +225,7 @@ class Memory:
     async def start(self, insurer: str, language: Language) -> uuid.UUID:
         if self.full:
             raise PoolTimeout
+        await self._works("start")
         conversation = uuid.uuid4()
         self.conversations[conversation] = (insurer, language)
         return conversation
@@ -239,5 +240,6 @@ class Memory:
         try:
             over = conversation in self.hand_offs
             yield Conversation(conversation, *self.conversations[conversation], over)
+            await self._works("end of turn")
         finally:
             self.busy.remove(conversation)

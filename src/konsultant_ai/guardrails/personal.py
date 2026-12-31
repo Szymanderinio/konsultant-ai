@@ -38,8 +38,10 @@ PLAIN = str.maketrans(
     | dict.fromkeys("\u00ad\u2010\u2011\u2012\u2013\u2014\u2015\u2212", "-")
 )
 
+PAINT = "#"
+
 DATE = r"\d\d?[ ./-]\d\d?[ ./-](?:19|20)\d\d(?!\d)|(?:19|20)\d\d[ ./-]\d\d[ ./-]\d\d(?!\d)"
-DIGIT = r"[ -]?\d"
+DIGIT = r"[ \n-]?\d"
 MOBILE = "45|50|51|53|57|60|66|69|72|73|78|79|88"
 AREA = "1[2-8]|2[2-59]|3[2-4]|4[1-468]|5[24-689]|6[1-3578]|7[14-7]|8[1-79]|9[145]"
 
@@ -48,11 +50,14 @@ AREA = "1[2-8]|2[2-59]|3[2-4]|4[1-468]|5[24-689]|6[1-3578]|7[14-7]|8[1-79]|9[145
 VIN = r"\b(?=\w*\d)(?=\w*[A-Z])[A-HJ-NPR-Z0-9]{17}\b"
 ACCOUNT = r"(?<!\d)(?:PL ?)?\d\d(?: ?\d{4}){6}(?!\d)"
 PARCEL_LOCKER = r"\bpaczkoma\w+\W{1,3}[A-Z]{3}\d{2,3}[A-Z]{1,3}\b"
-SAFE = re.compile(rf"\b(?:PL-\d{{6}}|SZK-\d+)\b|{VIN}|{ACCOUNT}|{PARCEL_LOCKER}", re.IGNORECASE)
+# "PL 440514 01359" is a PESEL, and SZK1234 a car from Zabrze.
+OURS = r"\b(?:PL-?\d{6}|PL \d{6}(?!(?:[ ./-]?\d){4})|SZK-\d+|SZK ?\d{6})\b"
+SAFE = re.compile(rf"{OURS}|{VIN}|{ACCOUNT}|{PARCEL_LOCKER}", re.IGNORECASE)
 MONEY = re.compile(r"\s*(?:z[łl](?:ot\w+)?|pln|euro?|tys(?:i\w+)?)\b", re.IGNORECASE)
 ORDER = r"(?:zam[oó]wieni|faktur|regon|zleceni|paczk|przesy[lł]k)\w{0,3}"
 NUMBER = r"(?:nr|numer\w?)"
-AFTER_ORDER = re.compile(rf"\b{ORDER}\W{{1,3}}$", re.IGNORECASE)
+AFTER_ORDER = re.compile(rf"\b(?:{ORDER}|regon \w+)\W{{1,3}}$", re.IGNORECASE)
+TO_CALL = re.compile(r"\b(?:tel|kom[oó]rk|kontakt)\w*\W{0,3}[^\d.;!?]{0,40}$", re.IGNORECASE)
 NUMBER_OF_ORDER = re.compile(
     rf"\b(?:{ORDER}\W{{1,3}}{NUMBER}|{NUMBER}\W{{1,3}}{ORDER})\W{{1,3}}$", re.IGNORECASE
 )
@@ -117,7 +122,7 @@ def _rule(kind: Kind, *patterns: str, checked: type[PatternRecognizer] | None = 
 
 type _Rule = tuple[Kind, EntityRecognizer]
 
-PIECE = r"(?:\s{1,3}|\s?[./-]\s?)?\d"
+PIECE = r"(?: {1,3}| ?[./-] ?)?\d"
 PESEL = rf"(?!{DATE})\d(?:{PIECE}){{10}}(?!\d)"
 NIP = rf"(?!{DATE})(?:PL[ -]?)?\d(?:{PIECE}){{9}}(?!\d)"
 # Eleven digits in one piece or in groups, but none of four: that is a year or an engine.
@@ -127,48 +132,91 @@ PESEL_AS_WRITTEN = (
     rf"\d{{11}}|(?=(?:{GAP}?\d){{11}}(?!{GAP}?\d)){GROUP}(?:{GAP}{GROUP})+(?!{GAP}?\d)"
 )
 FAR_PESEL = rf"(?:{PESEL_AS_WRITTEN})(?!\d)(?:(?<=pesel.*)|(?=.*pesel))"
-PHONE_WORD = r"\b(?:tel\w*|kom[oó]rk\w*|kom)\W{0,3}"
-NIP_AS_WRITTEN = "|".join(
+IN_TWO_LINES = r"\d{6} ?\n\d{5}(?!\d)"
+OFTEN = "|".join(
     [
-        r"\d{10}",
-        rf"\d{{3}}{GAP}\d{{3}}(?:{GAP}\d\d){{2}}",
-        rf"\d{{3}}(?:{GAP}\d\d){{2}}{GAP}\d{{3}}",
-        rf"\d{{3}}{GAP}\d{{3}}{GAP}\d{{4}}",
+        IN_TWO_LINES,
+        rf"\d{{6}}{GAP}\d{{5}}",
+        rf"\d{{3}}(?:{GAP}\d{{3}}){{2}}{GAP}\d\d",
+        rf"\d\d(?:{GAP}\d\d){{2}}{GAP}\d{{5}}",
     ]
 )
+PHONE_WORD = r"\b(?:tel\w*|kom[oó]rk\w*|kom)\W{0,3}"
+# Nobody was born in the month 60 of 1948.
+WITH_48 = rf"48[ -]?(?:{MOBILE})"
+POLISH = r"48(?:[ ()-]{0,2}\d){9}(?!\d)"
+
+
+def _nips(gap: str) -> list[str]:
+    """With one sign all the way, or the end of a phone and the NIP behind it look like a NIP."""
+    return [
+        rf"\d{{3}}({gap})\d{{3}}(?:\1\d\d){{2}}",
+        rf"\d{{3}}({gap})\d\d\1\d\d\1\d{{3}}",
+        rf"\d{{3}}({gap})\d{{3}}\1\d{{4}}",
+    ]
+
+
+NIP_ONE_PIECE = [r"\d{10}", *_nips(r"[.-]| - ")]
+NIP_WITH_SPACES = _nips(" {1,2}")
 PHONES = PhoneRecognizer(supported_language="pl", supported_regions=("PL",))
+# In odd groups it must be alone: "GLC 220 2016 1598" is a car.
+PESEL_WITH_ITS_CHECK = _rule(
+    "PESEL",
+    r"(?<![\d+])\d{11}(?!\d)",
+    rf"(?<![\d+-])(?<!\+48 )(?:{OFTEN})(?!\d)",
+    rf"(?<![\d+-])(?<!\d[ ./])(?!\d{{3}} (?:19|20)\d\d ){PESEL}(?! ?\d)",
+    checked=_Pesel,
+)
 # In this order: what an earlier rule has found, a later one leaves alone.
 RULES: list[_Rule] = [
     # A mistyped number is somebody's data too, so next to its name the check digit does not count.
     _rule(
         "PESEL",
-        rf"(?<=\bpesel\w*\D{{0,20}})(?<!\+){PESEL}",
-        rf"(?<![\d+]){PESEL}(?=\D{{1,20}}pesel)",
+        rf"(?<=\bpesel\w*\D{{0,20}})(?<!\+)(?<!{PHONE_WORD})(?:{PESEL}|{IN_TWO_LINES})",
+        rf"(?<![\w+])(?!{WITH_48})(?:{PESEL_AS_WRITTEN})(?=\D{{1,20}}pesel)",
     ),
-    # In groups it must be alone: a bank account has groups of digits on both sides. "GLC 220 2016
-    # 1598" is a car.
-    _rule(
-        "PESEL",
-        r"(?<![\d+])\d{11}(?!\d)",
-        rf"(?<![\d+-])(?<!\d[ ./])(?!\d{{3}} (?:19|20)\d\d ){PESEL}(?! ?\d)",
-        checked=_Pesel,
-    ),
+    PESEL_WITH_ITS_CHECK,
     # Mistyped and far from the name: a wife, a co-owner. With a birthday in it it is no phone.
-    _rule("PESEL", rf"(?<!{PHONE_WORD})(?<![\d+]){FAR_PESEL}", checked=_Birthday),
+    _rule("PESEL", rf"(?<!{PHONE_WORD})(?<![\w+]){FAR_PESEL}", checked=_Birthday),
     # After the PESEL, which begins with 00 for people born in 2000. Before the NIP, because ten
     # digits of a phone can happen to be one. After a digit it is a bank account.
-    _rule("TELEFON", r"(?<![\d+])(?<!\d )(?:\+|00)[1-9]\d{0,2}(?:[ ()-]{0,2}\d){6,12}(?!\d)"),
-    _rule("NIP", rf"(?<=\bnip\w*\D{{0,30}}){NIP}", rf"(?<!\d){NIP}(?=\D{{1,20}}\bnip)"),
-    _rule("NIP", rf"(?<![\d-])(?:PL[ -]?)?(?:{NIP_AS_WRITTEN})(?!\d)", checked=_Nip),
+    # A parking ticket can begin with 00 too, but a whole number abroad has ten digits or more.
     _rule(
         "TELEFON",
-        rf"(?<!\d)(?:(?:\+|00)?48[ -]?)?(?:{MOBILE})\d(?:{DIGIT}){{6}}(?!\d)",
+        rf"(?<![\d+])(?:\+|00){POLISH}",
+        rf"(?<![\d+])(?<!\d )\+(?!{POLISH})[1-9]\d{{0,2}}(?:[ ()-]{{0,2}}\d){{6,12}}(?!\d)",
+        rf"(?<![\d+])(?<!\d )00(?!{POLISH})[1-9](?:[ ()-]{{0,2}}\d){{9,14}}(?!\d)",
+    ),
+    _rule(
+        "NIP",
+        rf"(?<=\bnip\w*\D{{0,30}}){NIP}",
+        *(
+            rf"(?<![\w+-])(?<!\d ){one}(?=\D{{1,20}}\bnip)"
+            for one in NIP_ONE_PIECE + NIP_WITH_SPACES
+        ),
+    ),
+    _rule("NIP", *(rf"(?<![\d-])(?:PL[ -]?)?{one}(?!\d)" for one in NIP_ONE_PIECE), checked=_Nip),
+    # One in eleven chance numbers has the right check digit, so with spaces it must be alone, or
+    # come after the search for phones.
+    _rule(
+        "NIP",
+        *(rf"(?:\bPL ?|(?<![\d-])(?<!\d )){one}(?! ?\d)" for one in NIP_WITH_SPACES),
+        checked=_Nip,
+    ),
+    _rule(
+        "TELEFON",
+        # Not the end of a plate, but "numer601234567" is a phone.
+        r"(?:(?<!\w)|(?<=[^\W\d]{5}|\b(?:tel|nr|kom)))(?:(?:\+|00)?48[ -]?)?"
+        + rf"(?:{MOBILE})\d(?:{DIGIT}){{6}}(?!-?\d)",
         rf"(?<=\b(?:tel|telefon|nr|numer)\W?)\d(?:{DIGIT}){{8}}(?!\d)",
-        rf"(?<!\d)\(?0(?:{AREA})\)?[ -]\d(?:{DIGIT}){{6}}(?!\d)",  # as people dialled before 2010
+        rf"(?<!\d)\(?0 ?(?:{AREA})\)?[ -]\d(?:{DIGIT}){{6}}(?!\d)",  # as people dialled before 2010
+        rf"(?<!\w)(?:48[ -]?)?\(?(?:{AREA})\)?[ -](?:\d{{3}}[ -]\d\d[ -]\d\d|\d{{7}})(?!\d)",
     ),
     ("TELEFON", PHONES),
+    PESEL_WITH_ITS_CHECK,  # both again, now that no phone is in front of them
+    _rule("NIP", *(rf"(?:\bPL ?|(?<!\d)){one}(?!\d)" for one in NIP_WITH_SPACES), checked=_Nip),
     # After the phones, which have eleven digits with a 48.
-    _rule("PESEL", rf"(?<!\d){FAR_PESEL}"),
+    _rule("PESEL", rf"(?<!\w){FAR_PESEL}"),
     _rule("AUTO", *PLATES),
 ]
 
@@ -176,23 +224,28 @@ RULES: list[_Rule] = [
 def find(text: str) -> list[Found]:
     """In the order of the text; none of them overlap."""
     began = perf_counter()
-    text = text.translate(PLAIN)
+    # What is found or safe is painted over, or the end of a PESEL and the phone behind it would
+    # look like one number.
+    text = SAFE.sub(_painted, text.translate(PLAIN))
     found: list[Found] = []
-    safe = [match.span() for match in SAFE.finditer(text)]
     for kind, rule in RULES:
         results = rule.analyze(text, rule.supported_entities, None)  # pyright: ignore[reportArgumentType]
         for hit in sorted(results, key=lambda one: (one.start, -one.end)):
-            if any(hit.start < end and start < hit.end for start, end in safe):
-                continue
             if kind == "TELEFON" and _something_else(text, hit.start, hit.end):
                 continue
             if kind == "AUTO" and not _mixed(text[hit.start : hit.end]):
                 continue
             if all(hit.end <= one.start or hit.start >= one.end for one in found):
                 found.append(Found(hit.start, hit.end, kind))
+        for start, end, _ in found:
+            text = text[:start] + PAINT * (end - start) + text[end:]
     if perf_counter() - began >= LIMIT_S:  # a skipped pattern would let personal data through
         raise TimeoutError
     return sorted(found)
+
+
+def _painted(match: re.Match[str]) -> str:
+    return PAINT * len(match[0])
 
 
 def _mixed(plate: str) -> bool:
@@ -206,9 +259,11 @@ def _something_else(text: str, start: int, end: int) -> bool:
     if number.startswith("+"):
         return False
     short = len(_digits(number)) < 9 and not number.startswith("00")
-    car = re.search(rf"^\d[ -]|\.\d$|/(?:19|20)\d\d$|^(?:{DATE})", number)
+    car = re.search(rf"^[1-9][ -]|\.\d$|/(?:19|20)\d\d$|^(?:{DATE})", number)
     # An order is mostly in one piece, a phone in groups.
-    order = NUMBER_OF_ORDER.search(before) or (number.isdigit() and AFTER_ORDER.search(before))
+    order = NUMBER_OF_ORDER.search(before) or (
+        number.isdigit() and AFTER_ORDER.search(before) and not TO_CALL.search(before)
+    )
     return bool(short or car or order or MONEY.match(text, end))
 
 
