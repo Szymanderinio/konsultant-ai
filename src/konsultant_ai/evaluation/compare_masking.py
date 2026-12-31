@@ -27,6 +27,8 @@ DECIDES = (
     "src/konsultant_ai/evaluation/compare_masking.py",
 )
 START, END = "<!-- make compare-masking: start -->", "<!-- make compare-masking: end -->"
+# The rules were corrected after the first texts were read, so the second ones decide.
+PARTS = {"p": "Messages that nobody corrected the rules on", "m": "Messages read before"}
 MISSED_OF = 50  # at most 1 in so many phones and plates
 MISTAKES_OF = 100  # at most 1 in so many ordinary messages
 
@@ -161,12 +163,17 @@ def main(argv: list[str]) -> int:
     if not show and (changed := uncommitted(DECIDES)):
         raise SystemExit(f"commit first, the rules come before the run: {changed}")
     seen = [see(message) for message in load(Personal, PERSONAL)]
-    lines = table(seen)
+    lines = [
+        line
+        for part, title in PARTS.items()
+        if (of := [one for one in seen if one.message.id.startswith(part)])
+        for line in (f"**{title}:**", "", *table(of), "")
+    ]
     print(*lines, sep="\n")
     if show:
         print("", *mistakes(seen), sep="\n")
         return 0
-    text = "\n".join([f"`make compare-masking`, {date.today().isoformat()}:", "", *lines])
+    text = "\n".join([f"`make compare-masking`, {date.today().isoformat()}:", "", *lines]).rstrip()
     page = MEASUREMENTS.read_text(encoding="utf-8")
     MEASUREMENTS.write_text(put_table(page, text, START, END), encoding="utf-8")
     return 0

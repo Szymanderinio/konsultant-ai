@@ -12,6 +12,7 @@ import re
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import aclosing
 from dataclasses import dataclass
+from datetime import date
 from itertools import count
 from time import perf_counter
 from typing import Literal, NamedTuple, Protocol, override
@@ -94,7 +95,25 @@ class _Pesel(PlPeselRecognizer):
 
     @override
     def validate_result(self, pattern_text: str) -> bool:
-        return super().validate_result("".join(map(str, _digits(pattern_text))))
+        digits = _digits(pattern_text)
+        return _born(digits) and super().validate_result("".join(map(str, digits)))
+
+
+class _Mistyped(PatternRecognizer):
+    @override
+    def validate_result(self, pattern_text: str) -> bool:
+        return _born(_digits(pattern_text))
+
+
+def _born(digits: list[int]) -> bool:
+    """A PESEL begins with a birthday. People born since 2000 have 20 added to the month."""
+    a, b, c, d, e, f, *_ = digits
+    since_2000, month = divmod(10 * c + d, 20)
+    try:
+        born = date(1900 + 100 * since_2000 + 10 * a + b, month, 10 * e + f)
+    except ValueError:
+        return False
+    return born <= date.today()
 
 
 class _Nip(PatternRecognizer):
@@ -127,7 +146,9 @@ RULES: list[_Rule] = [
     _rule("TELEFON", r"(?<![\d+])(?<!\d )(?:\+|00)[1-9]\d{0,2}(?:[ ()-]{0,2}\d){6,12}(?!\d)"),
     # A mistyped number is somebody's data too, so next to its name the check digit does not count.
     _rule("PESEL", rf"(?<=\bpesel\w*\D{{0,60}}){PESEL}", rf"(?<!\d){PESEL}(?=\D{{1,20}}pesel)"),
-    _rule("PESEL", r"(?<!\d)\d\d[0-3]\d[0-3]\d[ -]?\d{5}(?!\d)", checked=_Pesel),
+    # In groups it must be alone: a bank account has groups of digits on both sides.
+    _rule("PESEL", r"(?<!\d)\d{11}(?!\d)", rf"(?<![\d-])(?<!\d ){PESEL}(?! ?\d)", checked=_Pesel),
+    _rule("PESEL", rf"(?<!\d){PESEL}(?:(?<=pesel.*)|(?=.*pesel))", checked=_Mistyped),
     _rule("NIP", rf"(?<=\bnip\w*\D{{0,30}}){NIP}", rf"(?<!\d){NIP}(?=\D{{1,20}}\bnip)"),
     _rule("NIP", rf"(?<![\d-]){NIP}", checked=_Nip),
     _rule(

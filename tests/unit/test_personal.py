@@ -21,6 +21,9 @@ PLATE, PHONE = "[AUTO_1]", "[TELEFON_1]"
         ("pesel 440514 01359", "pesel [PESEL]"),
         ("PESEL 44051401358", "PESEL [PESEL]"),  # mistyped, but called a PESEL
         ("44051401358 to mój pesel", "[PESEL] to mój pesel"),
+        ("jeszcze raz: 440 514 013 59", "jeszcze raz: [PESEL]"),
+        ("440 514 013 59", "[PESEL]"),
+        ("mój pesel 44051401359, a żony 85121212346.", "mój pesel [PESEL], a żony [PESEL]."),
         ("NIP 526-104-08-28", "NIP [NIP]"),
         ("nip firmy: PL5261040827", "nip firmy: [NIP]"),  # mistyped
         ("Faktura na 5261040828", "Faktura na [NIP]"),
@@ -55,6 +58,9 @@ def test_personal_data_is_hidden(said: str, read: str) -> None:
         "VIN WVWZZZ1JZXW000001",
         "Konto 61 1090 1014 0000 0712 1981 2874",
         "PL27 1140 2004 0012 3456 7890 1234",
+        "Zamówienie 85121212346",  # a birthday in it, but the check digit is wrong
+        "Przesyłka 85131212343",  # the check digit is right, but there is no month 13
+        "Pesel podam później. Najpierw ważniejsza sprawa, bo 3 dni temu wysłałem 99999999999",
         "Kod 00-950, art. 34 ust. 1, 205/55 R16, 08.05.2015",
         "Seria i numer dowodu rejestracyjnego DR/BAT 4829103",
     ],
@@ -83,7 +89,10 @@ def test_a_search_cut_by_the_clock_is_a_failure(monkeypatch: pytest.MonkeyPatch)
         mask("tel. 601 234 567", {})
 
 
-@pytest.mark.parametrize("sign", ["1", "1 ", "pesel ", "AA 1", "auto ", "+4", "nip1-", "a", "( 6"])
+@pytest.mark.parametrize(
+    "sign",
+    ["1", "1 ", "pesel ", "AA 1", "auto ", "+4", "nip1-", "a", "( 6", "1 pesel ", "850101 pesel"],
+)
 def test_a_message_made_to_be_slow_is_not(sign: str) -> None:
     text = (sign * 1000)[:1000]  # the longest that the API takes
     began = time.perf_counter()
