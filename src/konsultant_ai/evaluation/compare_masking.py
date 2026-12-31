@@ -29,7 +29,7 @@ DECIDES = (
 )
 START, END = "<!-- make compare-masking: start -->", "<!-- make compare-masking: end -->"
 # By the first letter of the id. What was read before a correction no longer decides.
-PARTS = {"s": "New messages", "mpr": "Messages that the rules were corrected on"}
+PARTS = {"t": "New messages", "mprs": "Messages that the rules were corrected on"}
 MISSED_OF = 50  # at most 1 in so many phones and plates
 MISTAKES_OF = 100  # at most 1 in so many ordinary messages
 
