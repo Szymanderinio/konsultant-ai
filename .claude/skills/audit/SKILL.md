@@ -39,7 +39,8 @@ has written nothing for ten minutes, look at its last command.
 7. **Docs truth:** every number in README and `docs/` has a command and a date; every claim about
    what a guard does names the cases, and each case is a test; `docs/status.md`
    matches the code; `CLAUDE.md` rules still describe how work is done; module docstrings match. A number from somebody else's
-   page is read there again: the text says what it counts, and on which data.
+   page is read there again: the text says what it counts, and on which data. Every outside link of a changed document is opened: does it
+   answer, and does the page say what we say it does?
    Cold start: give a fresh agent only the repository and ask it to plan the next milestone (files,
    layer, criteria, commands, cost, how it reaches `main`). Each wrong or missing answer is a defect of
    the docs.

@@ -438,6 +438,10 @@ column to a database that already has rows.
 
 ### M9 GPU session
 
+One rented [RTX 5090, 32 GB, at RunPod](https://www.runpod.io/gpu-models/rtx-5090): 0.69 USD an hour (Community) or 1.39 (Secure), read on 2026-12-21. The
+plan of the runs is ready before the card is rented. The answers of Sonnet that the judge reads are in `data/cache/answers`, which is not in git: they
+go there from the laptop.
+
 - vLLM serves `speakleash/Bielik-11B-v3.0-Instruct` (Apache-2.0; gated, auto-approved) in bf16, FP8 and
   NVFP4; quality on the golden set,
   time to first token and p95 at 1, 8 and 32 concurrent requests; memory per variant.

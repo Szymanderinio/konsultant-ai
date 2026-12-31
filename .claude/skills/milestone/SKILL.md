@@ -24,7 +24,7 @@ allowed-tools: Read, Glob, Grep, Edit, Write, Bash
    kind of them (nothing is left out of the count) and which result means yes, and it is committed
    before the run (decisions 0015 and 0019 are the examples).
 5. Paid work (GPU, Batch API, an evaluation over ~1 USD): write the cost estimate with its inputs and
-   wait for a yes. Before the run that counts, someone who did not write the script tries to break it, and a
+   wait for a yes. Paid or not: before the run that counts, someone who did not write the script tries to break it, and a
    scripted run of it that costs nothing goes from the first line to the table, with bad cases in it.
 6. Per criterion: a failing test, the code, the missing cases (`docs/testing.md`), `make ci`, a commit
    with explicit paths.
