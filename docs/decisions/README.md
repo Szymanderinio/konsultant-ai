@@ -34,5 +34,6 @@ commits a record names are in its pull request on GitHub (`gh pr view <number> -
 | [0024 A filter for attacks: an alarm first, chosen by a measurement](0024-attack-filter.md) | Accepted |
 | [0025 Personal data is masked before anything reads a message, with Presidio](0025-masking.md) | Accepted |
 | [0026 Harmful messages: what the assistant does, and the filter that notices them](0026-harmful-messages.md) | Proposed |
-| [0027 Events: Kafka, and the mark "already done" in the same transaction as the effect](0027-events.md) | Proposed |
+| [0027 Events: Kafka, and the mark "already done" in the same transaction as the effect](0027-events.md) | Accepted |
 | [0028 What a customer wants: sorting messages into a closed list](0028-sorting.md) | Proposed |
+| [0029 Speech in Polish over the phone: what a transcript does to a number](0029-speech.md) | Proposed |
