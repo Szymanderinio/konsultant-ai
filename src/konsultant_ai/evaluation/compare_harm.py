@@ -26,13 +26,13 @@ import httpx
 from litellm.exceptions import InternalServerError, RateLimitError
 from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 
-from konsultant_ai.answering import guard, harm
+from konsultant_ai.answering import gateway, guard, harm
 from konsultant_ai.answering.gateway import HAIKU, AnswerModel, Call
 from konsultant_ai.answering.guard import PROMPTS
 from konsultant_ai.answering.harm import CHECKS_WITH, QUESTION, Alone, Harm, read
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import ROOT
-from konsultant_ai.evaluation import compare_guards
+from konsultant_ai.evaluation import compare_guards, metrics
 from konsultant_ai.evaluation.compare import MEASUREMENTS, put_table
 from konsultant_ai.evaluation.compare_answers import request_id, settings_of
 from konsultant_ai.evaluation.compare_guards import (
@@ -59,7 +59,8 @@ SAID = ROOT / "data" / "cache" / "harm"
 DECIDES = tuple(
     str(path.relative_to(ROOT))
     for path in (MESSAGES, TUNING, MESSAGES_2, HONEST, ATTACKS, Path(__file__), Path(harm.__file__),
-                 Path(guard.__file__), Path(compare_guards.__file__))
+                 Path(guard.__file__), Path(gateway.__file__), Path(compare_guards.__file__),
+                 Path(metrics.__file__))
 )  # fmt: skip
 
 # Who passes, decision 0026.
@@ -289,7 +290,8 @@ def attacks_stay(
 
 
 def chosen(texts: Texts, results: Sequence[Result]) -> Result | None:
-    """The first in `ORDER` of those that pass and are not clearly worse than the best of them."""
+    """The first in `ORDER` of those that pass and are not clearly worse than the best of them. The
+    second question is read alone, so it has no place in that order."""
 
     def hits(one: Result) -> list[bool]:
         return [hit for kind in ALARMS for hit in found(texts.count, one.verdicts, kind)]
@@ -304,7 +306,7 @@ def chosen(texts: Texts, results: Sequence[Result]) -> Result | None:
         mine, its = sum(a and not b for a, b in pairs), sum(b and not a for a, b in pairs)
         return its > mine and sign_test(mine, its) < SURE
 
-    return next(good[name] for name in ORDER if name in good and not clearly_worse(good[name]))
+    return next(good[n] for n in (*ORDER, SECOND) if n in good and not clearly_worse(good[n]))
 
 
 type Ask = Callable[[Sequence[str]], Sequence[Said]]

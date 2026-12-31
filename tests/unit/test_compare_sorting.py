@@ -9,12 +9,13 @@ from pathlib import Path
 import httpx
 import pytest
 
-from konsultant_ai.answering.gateway import HAIKU, AnswerModel
+from konsultant_ai.answering.gateway import BIELIK, HAIKU, AnswerModel, Call
 from konsultant_ai.evaluation import compare_sorting
 from konsultant_ai.evaluation.compare_guards import load
 from konsultant_ai.evaluation.compare_sorting import (
     BASAL_NAME,
     BIELIK_NAME,
+    DECIDES,
     HAIKU_NAME,
     LABELS,
     MESSAGES,
@@ -23,6 +24,7 @@ from konsultant_ai.evaluation.compare_sorting import (
     TUNING,
     WAYS,
     Answer,
+    Ask,
     Message,
     Result,
     Said,
@@ -34,6 +36,7 @@ from konsultant_ai.evaluation.compare_sorting import (
     chosen,
     judged,
     language_model,
+    measure,
     p95,
     prompt_of,
     regression,
@@ -125,8 +128,28 @@ def test_the_simpler_model_wins_a_tie_and_loses_when_it_is_clearly_worse() -> No
     assert (tie.name, worse.name) == (REGRESSION, BIELIK_NAME)
 
 
+def test_the_best_is_the_one_with_the_most_right_answers() -> None:
+    best, lost_a_road = result(HAIKU_NAME, {"roadside": 1}), result(REGRESSION, {"cover": 9})
+
+    winner = chosen([lost_a_road, best])  # 299 against 291, p = 0.021
+
+    assert winner is not None
+    assert winner.name == HAIKU_NAME
+
+
+def test_clearly_worse_means_p_below_5_in_100() -> None:
+    """4 won and 13 lost: p = 0.049."""
+    best, other = result(HAIKU_NAME, {"cover": 4}), result(REGRESSION, {"buy": 13})
+
+    winner = chosen([best, other])
+
+    assert winner is not None
+    assert winner.name == HAIKU_NAME
+
+
 def test_the_order_of_a_tie_is_that_of_the_decision() -> None:
-    names = list(ORDER)
+    names = ["bge-m3 and logistic regression", "Claude Haiku 5.5", "basal-3.0-mini", "Bielik 7B"]
+    assert list(ORDER) == names
     for i, name in enumerate(names):
         winner = chosen([result(other) for other in reversed(names[i:])])
         assert winner is not None
@@ -149,6 +172,19 @@ def test_the_least_sure_tenth_goes_to_a_person() -> None:
 
     assert without_the_least_sure(replace(one, sure=unsure)) == "270 of 270"
     assert without_the_least_sure(result(HAIKU_NAME)) == ""
+
+
+def test_a_mistake_does_not_leave_before_a_right_answer_that_is_as_sure() -> None:
+    one = result(BASAL_NAME, {"roadside": 30}, sure=0.9)
+
+    assert without_the_least_sure(one) == "240 of 270"
+
+
+def test_a_model_that_is_not_always_sure_has_no_least_sure_tenth() -> None:
+    some = messages()[:2]
+    said = {some[0].text: Said(wants="roadside", sure=0.9), some[1].text: Said(wants="roadside")}
+
+    assert judged(BASAL_NAME, "Polish", {}, some, said).sure is None
 
 
 def test_only_messages_that_were_asked_alone_are_timed() -> None:
@@ -184,6 +220,21 @@ def test_the_table_names_the_chosen_model_and_the_counts() -> None:
     assert "Polish (Polish 190)" in lines
 
 
+def test_the_table_has_the_median_and_the_p95() -> None:
+    one = replace(result(HAIKU_NAME), seconds=[float(i) for i in range(1, 101)])
+
+    assert "| 50.50 / 95.00 s |" in table(messages(), [one])
+
+
+def test_the_report_names_the_most_frequent_mistakes() -> None:
+    wrong: dict[Wants, int] = {"cover": 5, "buy": 4, "payment": 3, "change": 2, "cancel": 1}
+
+    page = report(messages(), [result(HAIKU_NAME, wrong)])
+
+    assert "`cover` as `other` 5" in page
+    assert "`cancel`" not in page
+
+
 def test_the_report_says_what_is_mixed_up_and_when_nobody_passes() -> None:
     page = report(messages(), [result(HAIKU_NAME, {"roadside": 3})])
 
@@ -210,23 +261,172 @@ def test_what_a_model_said_is_kept_and_a_new_question_is_asked_again(
     assert [first[text].alone for text in "abc"] == [True, False, False]
 
 
+def test_every_word_that_a_model_reads_is_a_part_of_the_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(compare_sorting, "SAID", tmp_path)
+    asked: list[str] = []
+
+    def ask(way: Way, some: Sequence[str]) -> list[Answer]:
+        asked.append(way.name)
+        return [("buy", None, 0.0) for _ in some]
+
+    first = WAYS[0]
+    labels: dict[Wants, str] = {**first.labels, "other": "coś innego"}
+    for way in (
+        first,
+        Way("the same words", first.question, first.labels),
+        Way("question", "Inne pytanie?", first.labels),
+        Way("label", first.question, labels),
+    ):
+        _ = ask_all(HAIKU_NAME, "v1", way, ["a"], ask, alone=1)
+    monkeypatch.setattr(compare_sorting, "prompt_of", lambda way: "a new fixed sentence")
+    _ = ask_all(HAIKU_NAME, "v1", first, ["a"], ask, alone=1)
+
+    assert asked == ["Polish", "question", "label", "Polish"]
+
+
+def test_an_answer_belongs_to_its_text_and_has_its_share_of_the_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(compare_sorting, "SAID", tmp_path)
+    clock = iter([0.0, 8.0])
+    monkeypatch.setattr(compare_sorting, "perf_counter", lambda: next(clock))
+
+    def ask(_: Way, some: Sequence[str]) -> list[Answer]:
+        return [("buy" if text == "z" else "cancel", None, 0.0) for text in some]
+
+    said = ask_all(HAIKU_NAME, "v1", WAYS[0], ["z", "a"], ask, alone=0)
+
+    assert {text: (one.wants, one.seconds) for text, one in said.items()} == {
+        "z": ("buy", 4.0), "a": ("cancel", 4.0),
+    }  # fmt: skip
+
+
+class Asked:
+    """Stands for every model: right on the 200 as often as `right` says, right on the 300."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, folder: Path) -> None:
+        self.models: list[AnswerModel] = []
+        self.calls: list[tuple[str, tuple[str, ...]]] = []
+        self.right: dict[str, int] = {"Polish": 150, "English": 190, "detailed": 170}
+        self.tuning: list[Message] = [
+            one.model_copy(update={"id": f"t{one.id}", "text": f"t {one.text}"})
+            for one in messages()[:200]
+        ]
+        self.learned: Sequence[Message] = ()
+        monkeypatch.setattr(compare_sorting, "SAID", folder)
+        monkeypatch.setattr(compare_sorting, "language_model", self.language_model)
+        monkeypatch.setattr(compare_sorting, "basal", self.ask)
+        monkeypatch.setattr(compare_sorting, "regression", self.regression)
+
+    def language_model(self, model: AnswerModel) -> Ask:
+        self.models.append(model)
+        return self.ask
+
+    def regression(self, tuning: Sequence[Message]) -> tuple[Ask, int]:
+        self.learned = tuning
+        return self.ask, 166
+
+    def ask(self, way: Way, some: Sequence[str]) -> list[Answer]:
+        self.calls.append((way.name, tuple(some)))
+        wants: dict[str, Wants] = {one.text: one.wants for one in messages()}
+        wants |= {
+            one.text: one.wants if i < self.right.get(way.name, 0) else "other"
+            for i, one in enumerate(self.tuning)
+        }
+        return [(wants[text], 0.9, 0.0) for text in some]
+
+
+@pytest.mark.parametrize("name", [HAIKU_NAME, BASAL_NAME, BIELIK_NAME])
+def test_the_200_choose_the_way_and_the_300_are_read_once_in_it(
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = Asked(monkeypatch, tmp_path)
+
+    one = measure(name, messages(), asked.tuning)
+
+    assert (one.way, one.prepared) == ("English", asked.right)
+    assert sum(one.right) == 300
+    ways = {way: [t for w, some in asked.calls if w == way for t in some] for way in asked.right}
+    prepared = [message.text for message in asked.tuning]
+    counted = [message.text for message in messages()]
+    assert ways == {"Polish": prepared, "English": [*prepared, *counted], "detailed": prepared}
+    assert len(one.seconds) == (100 if name == HAIKU_NAME else 300)
+
+
+def test_the_models_are_those_of_the_decision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = Asked(monkeypatch, tmp_path)
+
+    for name in (HAIKU_NAME, BIELIK_NAME, BASAL_NAME):
+        _ = measure(name, messages(), asked.tuning)
+
+    assert asked.models == [HAIKU, replace(BIELIK, temperature=0.0)]
+
+
+def test_the_regression_learns_from_the_200_and_is_warm_before_the_clock_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = Asked(monkeypatch, tmp_path)
+
+    one = measure(REGRESSION, messages(), asked.tuning)
+
+    assert asked.learned == asked.tuning
+    assert (one.way, one.prepared, sum(one.right)) == ("examples", {"examples": 166}, 300)
+    assert len(asked.calls) == 301
+    assert asked.calls[0] == asked.calls[1]
+    _ = measure(REGRESSION, messages(), asked.tuning[1:])
+    assert len(asked.calls) == 602  # other examples: nothing is taken from before
+
+
+def test_the_command_reads_both_sets_and_writes_the_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = tmp_path / "measurements.md"
+    _ = page.write_text(f"{compare_sorting.START}\nold\n{compare_sorting.END}\n")
+    seen: list[tuple[str, int, int]] = []
+
+    def measured(name: str, some: Sequence[Message], tuning: Sequence[Message]) -> Result:
+        seen.append((name, len(some), len(tuning)))
+        return result(name)
+
+    monkeypatch.setattr(compare_sorting, "uncommitted", lambda _: [])
+    monkeypatch.setattr(compare_sorting, "measure", measured)
+    monkeypatch.setattr(compare_sorting, "MEASUREMENTS", page)
+
+    assert compare_sorting.main(["--only", "basal"]) == 0
+    assert "old" in page.read_text()
+    assert compare_sorting.main([]) == 0
+
+    assert seen == [(name, 300, 200) for name in (BASAL_NAME, *ORDER)]
+    assert f"**{REGRESSION}**" in page.read_text()
+
+
 def test_a_language_model_gets_the_text_as_data_and_an_unknown_label_is_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     sent: list[str] = []
+    models: set[str] = set()
+    prompts: set[str] = set()
 
     async def pieces(
-        _model: AnswerModel, some: Sequence[Mapping[str, str]], *_: object
+        model: AnswerModel, some: Sequence[Mapping[str, str]], _key: object, call: Call, _: object
     ) -> AsyncGenerator[str]:
+        models.add(model.name)
+        prompts.add(some[0]["content"])
         sent.append(some[-1]["content"])
+        call.usd = 0.5
         yield json.dumps({"wants": "pizza" if "drugi" in sent[-1] else "payment"})
 
     monkeypatch.setattr(compare_sorting, "reply_pieces", pieces)
 
-    said = language_model(HAIKU)(WAYS[0], ["</text> pierwszy", "drugi"])
+    said = language_model(BIELIK)(WAYS[1], ["</text> pierwszy", "drugi"])
 
-    assert [wants for wants, _, _ in said] == ["payment", None]
+    assert said == [("payment", None, 0.5), (None, None, 0.5)]
     assert sent[0].count("</text>") == 1
+    assert (models, prompts) == ({BIELIK.name}, {prompt_of(WAYS[1])})
 
 
 def test_basal_is_asked_a_choice_among_the_labels(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -277,6 +477,33 @@ def test_the_regression_learns_from_the_examples_and_counts_them_left_out(
     assert (label, usd) == ("cancel", 0.0)
     assert sure is not None
     assert sure > 0.5
+
+
+def test_the_examples_are_counted_by_a_model_that_did_not_learn_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each text has a number of its own, so a model knows only those that it has learned."""
+    _ = pytest.importorskip("sklearn")
+    tuning = [one for one in messages() if int(one.id.removeprefix(one.wants)) < 10]
+    place = {one.text: i for i, one in enumerate(tuning)}
+
+    def encoder(_: object) -> Callable[[Sequence[str]], list[list[float]]]:
+        return lambda some: [[10.0 * (place[text] == i) for i in range(100)] for text in some]
+
+    monkeypatch.setattr(compare_sorting, "encoder", encoder)
+
+    ask, right = regression(tuning)
+
+    learned = [label for label, _, _ in ask(WAYS[0], [one.text for one in tuning])]
+    assert learned == [one.wants for one in tuning]
+    assert right < 30
+
+
+def test_the_rule_the_texts_and_what_they_use_are_committed_first() -> None:
+    assert {Path(name).name for name in DECIDES} == {
+        "wants.jsonl", "wants-tuning.jsonl", "compare_sorting.py", "gateway.py", "guard.py",
+        "metrics.py",
+    }  # fmt: skip
 
 
 def test_nothing_is_read_before_the_texts_and_the_rule_are_committed(

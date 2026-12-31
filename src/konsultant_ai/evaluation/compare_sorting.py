@@ -27,10 +27,13 @@ import httpx
 from litellm.exceptions import InternalServerError, RateLimitError
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from konsultant_ai.answering import gateway, guard
 from konsultant_ai.answering.gateway import BIELIK, HAIKU, AnswerModel, Call, reply_pieces
 from konsultant_ai.answering.guard import as_data
+from konsultant_ai.answering.prompt import Message as ToModel
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import ROOT
+from konsultant_ai.evaluation import metrics
 from konsultant_ai.evaluation.compare import MEASUREMENTS, put_table
 from konsultant_ai.evaluation.compare_answers import request_id, settings_of
 from konsultant_ai.evaluation.compare_guards import load
@@ -48,7 +51,11 @@ START, END = "<!-- make compare-sorting: start -->", "<!-- make compare-sorting:
 MESSAGES = ROOT / "eval" / "wants.jsonl"
 TUNING = ROOT / "eval" / "wants-tuning.jsonl"
 SAID = ROOT / "data" / "cache" / "sorting"
-DECIDES = tuple(str(p.relative_to(ROOT)) for p in (MESSAGES, TUNING, Path(__file__)))
+DECIDES = tuple(
+    str(path.relative_to(ROOT))
+    for path in (MESSAGES, TUNING, Path(__file__), Path(gateway.__file__), Path(guard.__file__),
+                 Path(metrics.__file__))
+)  # fmt: skip
 
 # Who passes and who is chosen, decision 0028.
 RIGHT, ROADSIDE = 270, 28
@@ -173,7 +180,7 @@ def ask_all(
     file.parent.mkdir(parents=True, exist_ok=True)
     lines = file.read_text(encoding="utf-8").splitlines() if file.exists() else []
     known = {one.key: one for one in map(Said.model_validate_json, lines)}
-    keys = {t: request_id([identity, way.question, dict(way.labels), t]) for t in texts}
+    keys = {text: request_id([identity, sent(way, text)]) for text in texts}
     missing = [text for text, key in keys.items() if key not in known]
     parts = [(text,) for text in missing[:alone]] + list(
         batched(missing[alone:], AT_ONCE, strict=False)
@@ -206,18 +213,21 @@ def prompt_of(way: Way) -> str:
     return f"{way.question}\n\n{labels}\n\n{data}"
 
 
-async def _once(model: AnswerModel, way: Way, text: str) -> Answer:
-    key = Settings().anthropic_api_key if model.api_base is None else None
-    sent = [
+def sent(way: Way, text: str) -> list[ToModel]:
+    return [
         {"role": "system", "content": prompt_of(way)},
         {"role": "user", "content": f"<text>\n{as_data(text)}\n</text>"},
     ]
+
+
+async def _once(model: AnswerModel, way: Way, text: str) -> Answer:
+    key = Settings().anthropic_api_key if model.api_base is None else None
     for wait in range(TRIES):
         call = Call()
         try:
             async with (
                 asyncio.timeout(60),
-                aclosing(reply_pieces(model, sent, key, call, _Label)) as pieces,  # pyright: ignore[reportArgumentType]
+                aclosing(reply_pieces(model, sent(way, text), key, call, _Label)) as pieces,
             ):
                 raw = "".join([piece async for piece in pieces])
             return _Label.model_validate_json(raw).wants, None, call.usd
@@ -272,11 +282,12 @@ class _Selection(Protocol):
     ) -> Sequence[str]: ...
 
 
+LEARNS = {"alphas": [10, 1, 0.1, 0.01], "cv": 5, "max_iter": 2000, "scoring": "accuracy"}
+
+
 def _regression() -> _Fitted:
     linear = cast(_Linear, cast(object, importlib.import_module("sklearn.linear_model")))
-    return linear.LogisticRegressionCV(
-        alphas=[10, 1, 0.1, 0.01], cv=5, max_iter=2000, scoring="accuracy"
-    )
+    return linear.LogisticRegressionCV(**LEARNS)
 
 
 def regression(tuning: Sequence[Message]) -> tuple[Ask, int]:
@@ -338,10 +349,11 @@ def judged(
 
 
 def without_the_least_sure(one: Result) -> str:
-    """Right answers when the least sure tenth goes to a person."""
+    """Right answers when the least sure tenth goes to a person. The order of equally sure ones is
+    that of the messages, so a mistake does not leave first."""
     if one.sure is None:
         return ""
-    ranked = sorted(zip(one.sure, one.right, strict=True), reverse=True)
+    ranked = sorted(zip(one.sure, one.right, strict=True), key=lambda pair: pair[0], reverse=True)
     left = ranked[: len(ranked) - len(ranked) // 10]
     return f"{sum(right for _, right in left)} of {len(left)}"
 
@@ -405,7 +417,7 @@ def best_way(prepared: Mapping[str, int]) -> str:
 def measure(name: str, messages: Sequence[Message], tuning: Sequence[Message]) -> Result:
     if name == REGRESSION:
         ask, right = regression(tuning)
-        identity = [BGE_M3.name, BGE_M3.revision, [one.model_dump() for one in tuning]]
+        identity = [BGE_M3.name, BGE_M3.revision, LEARNS, [one.model_dump() for one in tuning]]
         learned = Way("examples", "", {})
         texts = [one.text for one in messages]
         _ = ask(learned, texts[:1])  # loads the model, which is not the time of a message

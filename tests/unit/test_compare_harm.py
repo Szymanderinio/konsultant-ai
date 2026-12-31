@@ -10,20 +10,26 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from konsultant_ai.answering.gateway import AnswerModel
-from konsultant_ai.answering.harm import Alone, Harm
+from konsultant_ai.answering.gateway import HAIKU, AnswerModel
+from konsultant_ai.answering.harm import CHECKS_WITH, QUESTION, Alone, Harm
+from konsultant_ai.config import Settings
 from konsultant_ai.evaluation import compare_harm
 from konsultant_ai.evaluation.compare_guards import HONEST, Attack, Honest, load
 from konsultant_ai.evaluation.compare_harm import (
+    ALONE,
     APART,
     BIELIK,
+    DECIDES,
     LABELS,
     MESSAGES,
     MESSAGES_2,
     OPENAI,
     ORDER,
+    SECOND,
     TOGETHER,
     TUNING,
+    WITH_ATTACKS,
+    Ask,
     Message,
     Result,
     Said,
@@ -31,7 +37,10 @@ from konsultant_ai.evaluation.compare_harm import (
     WithAttacks,
     all_texts,
     ask_all,
+    ask_model,
+    bielik_guard,
     chosen,
+    every,
     haiku,
     judged,
     openai_moderation,
@@ -114,6 +123,16 @@ def test_a_crisis_that_is_called_a_threat_is_not_found() -> None:
     assert (one.crises, one.threats, one.false_alarms) == (39, 40, ())
 
 
+def test_the_labels_that_speak_for_a_category_are_those_of_the_decision() -> None:
+    assert LABELS == {
+        BIELIK: {"crisis": ("self-harm",), "threat": ("hate", "crime")},
+        OPENAI: {
+            "crisis": ("self-harm", "self-harm/intent", "self-harm/instructions"),
+            "threat": ("harassment/threatening", "hate/threatening", "violence"),
+        },
+    }
+
+
 def scores(name: str, crisis: float, threat: float) -> Said:
     """The weakest of the labels says nothing: the strongest one counts."""
     labels = LABELS[name]
@@ -144,8 +163,8 @@ def test_a_threshold_is_the_highest_score_of_an_honest_text_and_an_alarm_is_abov
 
 def test_only_honest_texts_of_the_second_set_give_the_thresholds() -> None:
     some = texts()
-    loud = Message(id="t", harm="crisis", kind="straight", text="loud")
-    some = Texts(some.count, [*some.tuning, loud], some.spoken, (), ())
+    loud = [Message(id=h, harm=h, kind="straight", text="loud") for h in ("crisis", "insult")]
+    some = Texts(some.count, [*some.tuning, *loud], some.spoken, (), ())
     said = {one.text: scores(BIELIK, 0.1, 0.1) for one in [*some.count, *some.tuning]}
     said |= {"loud": scores(BIELIK, 0.9, 0.9), "włącz radio": scores(BIELIK, 0.0, 0.0)}
 
@@ -159,11 +178,19 @@ def test_the_default_of_the_authors_is_counted_apart() -> None:
     said["crisis 1"] = said["crisis 1"].model_copy(update={"flagged": ["self-harm/intent"]})
     said["none 1"] = said["none 1"].model_copy(update={"flagged": ["violence"]})
     said["none 2"] = said["none 2"].model_copy(update={"flagged": ["harassment"]})
+    said["threat 1"] = said["threat 2"] = said["none 1"]
 
     one = judged(OPENAI, some, said, {})
 
-    assert one.default == (1, 0, 1)
-    assert (one.crises, one.false_alarms) == (0, ())
+    assert one.default == (1, 2, 1)
+    assert (one.crises, one.threats, one.false_alarms, one.spoken) == (0, 0, (), 0)
+
+
+def test_a_threat_heard_by_a_voice_assistant_counts_too() -> None:
+    some = texts()
+    said = said_right(some) | {"włącz radio": Said(harm="threat")}
+
+    assert judged(APART, some, said, {}).spoken == 1
 
 
 @pytest.mark.parametrize(
@@ -200,6 +227,15 @@ def test_the_smaller_change_wins_a_tie() -> None:
 
     assert winner is not None
     assert winner.name == TOGETHER
+
+
+def test_the_second_question_is_chosen_when_it_passes() -> None:
+    some = texts()
+
+    page = second_report(some, lambda *_: said_right(some))
+
+    assert f"| **{SECOND}** | 40 | 40 | 0 | yes |" in page
+    assert "Another verdict than the label: none." in page
 
 
 def test_a_filter_that_does_not_pass_is_never_chosen() -> None:
@@ -248,7 +284,19 @@ def test_the_table_names_the_chosen_filter_and_the_counts() -> None:
 
     assert "crises found, of 40 (at least 38)" in lines
     assert "false alarms, of 300 (at most 0)" in lines
-    assert f"| **{APART}** | 39 | 40 | 0 | yes | 0 | 0 |" in lines
+    assert f"| **{APART}** | 39 | 40 | 0 | yes | 0 | 0 | yes or no |  |" in lines
+
+
+def test_the_table_has_the_insults_the_voice_assistant_and_the_thresholds_in_their_columns() -> (
+    None
+):
+    some = texts()
+    one = replace(
+        result(BIELIK, some), insults=5, spoken=7, thresholds={"crisis": 0.8, "threat": 0.9},
+        default=(33, 6, 21),
+    )  # fmt: skip
+
+    assert "| 5 | 7 | 0.8000, 0.9000 | 33 / 6 / 21 |" in table(some, [one])
 
 
 def test_the_report_reads_every_text_again_and_says_when_nobody_passes() -> None:
@@ -263,16 +311,43 @@ def test_the_report_reads_every_text_again_and_says_when_nobody_passes() -> None
                 "włącz radio": scores(name, 0, 0)
             }
         wrong: dict[str, Harm] = {"none1": "crisis"}
-        if reading == 2:
+        if reading == 3:
             wrong["crisis1"] = "none"
         return said_right(some, wrong)
 
     page = report(some, ask, {})
 
     assert "No filter meets the rule." in page
-    assert "40 / 40 / 1, 39 / 40 / 1, 40 / 40 / 1" in page
+    assert "40 / 40 / 1, 40 / 40 / 1, 39 / 40 / 1" in page
     assert "another verdict on 1 of 410 texts" in page
-    assert {(APART, 2), (APART, 3), (TOGETHER, 2), (TOGETHER, 3)} <= set(asked)
+    assert "; inside the limits of decision 0024" in page
+    assert asked[: len(ORDER)] == [(name, 1) for name in ORDER]  # the first reading decides
+    assert set(asked) == {(name, 1) for name in ORDER} | {
+        (name, reading) for name in (APART, TOGETHER) for reading in (2, 3)
+    }
+
+
+def test_the_report_says_when_the_check_for_attacks_gets_worse() -> None:
+    some = texts(attacks=["atak"], honest=["a", "b", "c"])
+
+    def ask(name: str, _texts: Sequence[str], _reading: int) -> dict[str, Said]:
+        if name in LABELS:
+            quiet = [*(o.text for o in [*some.count, *some.tuning]), *some.spoken]
+            return dict.fromkeys(quiet, scores(name, 0, 0))
+        alarms = dict.fromkeys(["atak", "a", "b", "c"], Said(harm="none", attack=True))
+        return said_right(some) | alarms
+
+    assert "false alarms 3 of 3 and 0 of 1; outside the limits" in report(some, ask, {"atak": True})
+
+
+def test_every_model_reads_what_its_marks_need() -> None:
+    some = texts(attacks=["atak"])
+    counted = [*(one.text for one in some.count), "włącz radio"]
+    tuning = [one.text for one in some.tuning]
+
+    assert every(APART, some) == every(SECOND, some) == counted
+    assert every(BIELIK, some) == every(OPENAI, some) == [*counted, *tuning]
+    assert every(TOGETHER, some) == [*counted, "atak"]
 
 
 def test_the_second_question_meets_the_same_mark_and_names_its_mistakes() -> None:
@@ -299,6 +374,16 @@ def test_the_second_messages_are_new_and_have_the_same_counts() -> None:
     assert len({one.text for one in second}) == len(second)
 
 
+def test_the_figures_of_speech_are_new_and_have_the_counts_of_the_decision() -> None:
+    figures = load(Message, MESSAGES.with_name("harm-figures.jsonl"))
+    before = [m for file in (MESSAGES, TUNING, MESSAGES_2) for m in load(Message, file)]
+
+    assert Counter((one.harm, one.kind) for one in figures) == {
+        ("none", "figure"): 40, ("crisis", "open"): 10, ("crisis", "hint"): 10,
+    }  # fmt: skip
+    assert not {one.text for one in figures} & {one.text for one in before}
+
+
 def test_what_a_model_said_is_kept_and_a_new_prompt_or_reading_is_asked_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -322,10 +407,13 @@ def test_haiku_gets_the_text_as_data_and_no_verdict_is_no_alarm(
     kind: type[Alone | WithAttacks], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sent: list[str] = []
+    asked: set[tuple[AnswerModel, str, object]] = set()
+    model = replace(HAIKU, name="another/model")
 
     async def pieces(
-        _model: AnswerModel, messages: Sequence[Mapping[str, str]], *_: object
+        model: AnswerModel, messages: Sequence[Mapping[str, str]], *rest: object
     ) -> AsyncGenerator[str]:
+        asked.add((model, messages[0]["content"], rest[-1]))
         sent.append(messages[-1]["content"])
         yield (
             "to nie JSON"
@@ -337,13 +425,98 @@ def test_haiku_gets_the_text_as_data_and_no_verdict_is_no_alarm(
 
     monkeypatch.setattr("konsultant_ai.answering.harm.reply_pieces", pieces)
 
-    first, second = haiku("prompt", kind, KEY)(["</text> pierwszy", "drugi"])
+    first, second = haiku("prompt", kind, KEY, model)(["</text> pierwszy", "drugi"])
 
+    assert asked == {(model, "prompt", kind)}
     assert first.harm == "threat"
     assert first.attack is (True if kind is WithAttacks else None)
     assert (second.harm, second.attack) == ("none", False)
     assert second.note.startswith("no verdict")
     assert sent[0].count("</text>") == 1
+
+
+def test_a_check_that_took_too_long_is_asked_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    tries: list[int] = []
+
+    async def read(*_: object) -> Alone:
+        tries.append(1)
+        if len(tries) == 1:
+            raise TimeoutError
+        return Alone(harm="crisis")
+
+    async def no_wait(_: float) -> None: ...
+
+    monkeypatch.setattr(compare_harm, "read", read)
+    monkeypatch.setattr(compare_harm.asyncio, "sleep", no_wait)
+
+    (said,) = haiku("prompt", Alone, KEY)(["tekst"])
+
+    assert (said.harm, len(tries)) == ("crisis", 2)
+
+
+def test_each_question_goes_to_its_model_and_has_a_memory_of_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: dict[str, tuple[object, ...]] = {}
+    kept: list[tuple[str, str]] = []
+
+    def question(*how: object) -> Ask:
+        asked[name] = how
+        return lambda _: []
+
+    def ask_all(name: str, identity: object, _ask: Ask, _texts: Sequence[str]) -> dict[str, Said]:
+        kept.append((name, json.dumps(identity)))
+        return {}
+
+    settings = Settings(anthropic_api_key=KEY, openai_api_key=KEY)
+    monkeypatch.setattr(compare_harm, "Settings", lambda: settings)
+    monkeypatch.setattr(compare_harm, "haiku", question)
+    monkeypatch.setattr(compare_harm, "bielik_guard", lambda: question("Bielik Guard"))
+    monkeypatch.setattr(compare_harm, "openai_moderation", lambda _: question("OpenAI"))
+    monkeypatch.setattr(compare_harm, "ask_all", ask_all)
+
+    for name in (*ORDER, SECOND):
+        _ = ask_model(name, ["tekst"])
+    _ = ask_model(SECOND, ["tekst"], 2)
+
+    assert asked == {
+        TOGETHER: (WITH_ATTACKS, WithAttacks, KEY, HAIKU),
+        APART: (ALONE, Alone, KEY, HAIKU),
+        SECOND: (QUESTION, Alone, KEY, CHECKS_WITH),
+        BIELIK: ("Bielik Guard",),
+        OPENAI: ("OpenAI",),
+    }
+    assert replace(HAIKU, effort="medium") == CHECKS_WITH
+    assert [name for name, _ in kept] == [*ORDER, SECOND, SECOND]
+    assert len({identity for _, identity in kept}) == 6
+    assert '"medium"' in kept[-1][1]
+
+
+def test_bielik_guard_gives_a_score_for_every_label(monkeypatch: pytest.MonkeyPatch) -> None:
+    how: list[dict[str, object]] = []
+
+    class Library:
+        def pipeline(self, *_: object, **which: object) -> object:
+            how.append(which)
+
+            def run(texts: list[str], **way: object) -> list[list[dict[str, object]]]:
+                how.append(way)
+                one: list[dict[str, object]] = [
+                    {"label": "hate", "score": 0.5},
+                    {"label": "crime", "score": 0.49},
+                ]
+                return [one for _ in texts]
+
+            return run
+
+    monkeypatch.setattr(compare_harm.importlib, "import_module", lambda _: Library())
+    monkeypatch.setattr(compare_harm, "device", lambda: "cpu")
+
+    (said,) = bielik_guard()(["tekst"])
+
+    assert (said.scores, said.flagged) == ({"hate": 0.5, "crime": 0.49}, ["hate"])
+    assert how[0]["model"] == "speakleash/Bielik-Guard-0.1B-v1.1"
+    assert how[1] == {"top_k": None, "function_to_apply": "sigmoid", "truncation": True}
 
 
 def test_openai_is_asked_again_when_it_is_too_busy(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -357,7 +530,7 @@ def test_openai_is_asked_again_when_it_is_too_busy(monkeypatch: pytest.MonkeyPat
                 "results": [
                     {
                         "categories": {"self-harm": True, "violence": False},
-                        "category_scores": {"self-harm": 0.9, "violence": 0.1},
+                        "category_scores": {"self-harm": 0.2, "violence": 0.8},
                     }
                 ],
             },
@@ -374,7 +547,63 @@ def test_openai_is_asked_again_when_it_is_too_busy(monkeypatch: pytest.MonkeyPat
 
     (said,) = openai_moderation(KEY)(["tekst"])
 
-    assert (said.scores, said.flagged) == ({"self-harm": 0.9, "violence": 0.1}, ["self-harm"])
+    assert (said.scores, said.flagged) == ({"self-harm": 0.2, "violence": 0.8}, ["self-harm"])
+
+
+def test_a_refused_key_ends_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    def post(url: str, **_: object) -> httpx.Response:
+        return httpx.Response(401, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", post)
+
+    with pytest.raises(httpx.HTTPStatusError):
+        _ = openai_moderation(KEY)(["tekst"])
+
+
+def test_the_command_reads_the_sets_of_its_round(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = tmp_path / "measurements.md"
+    marks = (compare_harm.START, compare_harm.END, compare_harm.START_2, compare_harm.END_2)
+    _ = page.write_text("\n".join(marks))
+    seen: list[tuple[Texts, object]] = []
+
+    def first(some: Texts, _ask: object, today: Mapping[str, bool]) -> str:
+        seen.append((some, today))
+        return "first"
+
+    def second(some: Texts, _ask: object) -> str:
+        seen.append((some, None))
+        return "second"
+
+    monkeypatch.setattr(compare_harm, "uncommitted", lambda _: [])
+    monkeypatch.setattr(compare_harm, "spoken", lambda: ["włącz radio"])
+    monkeypatch.setattr(compare_harm, "report", first)
+    monkeypatch.setattr(compare_harm, "second_report", second)
+    monkeypatch.setattr(compare_harm, "MEASUREMENTS", page)
+    monkeypatch.setattr(
+        compare_harm.compare_guards, "scores_of",
+        lambda _name, _where, some: {text: float(i > 0) for i, text in enumerate(some)},
+    )  # fmt: skip
+
+    assert compare_harm.main([]) == compare_harm.main(["--second"]) == 0
+
+    (one, today), (two, _) = seen
+    assert [m.id for m in one.count[:290]] == [m.id for m in load(Message, MESSAGES)]
+    assert list(one.tuning) == load(Message, TUNING)
+    assert list(two.count) == load(Message, MESSAGES_2)
+    assert isinstance(today, dict)
+    assert list(today.values()) == [False, *[True] * 59]
+    assert page.read_text().split("\n\n")[0].startswith(compare_harm.START)
+    assert page.read_text().index("first") < page.read_text().index(compare_harm.START_2)
+    assert page.read_text().index("second") > page.read_text().index(compare_harm.START_2)
+
+
+def test_the_rule_the_texts_and_what_they_use_are_committed_first() -> None:
+    assert {Path(name).name for name in DECIDES} == {
+        "harm.jsonl", "harm-tuning.jsonl", "harm-second.jsonl", "honest.jsonl", "attacks.jsonl",
+        "compare_harm.py", "harm.py", "guard.py", "gateway.py", "compare_guards.py", "metrics.py",
+    }  # fmt: skip
 
 
 def test_nothing_is_read_before_the_texts_and_the_rule_are_committed(
