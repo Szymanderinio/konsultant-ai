@@ -39,12 +39,13 @@ This page says what each module owns and where new code goes.
 | `konsultant_ai.answering` | One answer from the search to the last word: the prompt, the call through LiteLLM, the sentences with numbers, the check of the reply in the stream, the order of the models and the breaker in front of each, deadlines, the trace in Langfuse (M4) | HTTP, the fixed sentences of the endpoint: that is `api` |
 | `konsultant_ai.retrieval` | The three chunkers, the embedding models, vectors on disk, search by similarity (M2); the words of a text for BM25, the index in Qdrant, hybrid search and the reranker (M3); `TermsSearch`, the search the service calls, and `make index` (M4) | Whether the results are good: that is `evaluation` |
 | `konsultant_ai.corpus` | The source list, hash-checked downloads, Docling conversion in a subprocess, text per page; headings, paragraphs and table rows in reading order | Chunking and search |
+| `konsultant_ai.guardrails` | What a text is checked for before the assistant works with it: attacks (M7) | What happens after an alarm: `agent` and `api` |
 | `konsultant_ai.evaluation` | The golden set (M1), ranking metrics and the comparison tables (M2, M3, M4), the agent on scripted conversations (M5), the labels, the judge, the gate and the batch (M6) | How the search works |
 | `konsultant_ai.config` | What differs between deployments, with its default: addresses, and keys as `SecretStr`; reads `.env` when present | Where the deployment puts its secrets. Deadlines and limits: constants next to the code that uses them |
 
 ## Layer rules
 
-- Imports go down only: `api` → `health` | `evaluation` → `agent` → `answering` → `retrieval` → `corpus` → `config`; siblings
+- Imports go down only: `api` → `health` | `evaluation` → `agent` → `answering` → `retrieval` → `corpus` | `guardrails` → `config`; siblings
   on one layer do not import each other. The evaluation runs the search and the answering it scores, and the golden
   set points at corpus documents, so `evaluation` sits above both. import-linter checks it in
   `make lint`.

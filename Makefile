@@ -68,6 +68,9 @@ compare-agent: up lemma-model  ## let the agent talk through the scripted conver
 hand-offs: up lemma-model  ## what a consultant gets, on 10 conversations 4 times each (needs `make index` and a Claude key; costs about 1 USD), write the table in docs/measurements.md
 	uv run --group embeddings --group lemmas python -m konsultant_ai.evaluation.hand_offs
 
+compare-guards:  ## compare the filters for attacks (needs `make corpus`, a Claude key and access to Llama Prompt Guard 2 on Hugging Face; costs about 0.15 USD), write the tables in docs/measurements.md; FREE=1: without Claude, only prints
+	uv run --group embeddings python -m konsultant_ai.evaluation.compare_guards $(if $(FREE),--free)
+
 judge:  ## mark answers with the candidates for the judge (needs Ollama with `qwen3.5:9b-q4_K_M` and `gemma4:12b-it-q4_K_M`; free), only prints; EXAM=1: the chosen one on the 30 answers of the exam, once
 	uv run python -m konsultant_ai.evaluation.judge $(if $(filter 1,$(EXAM)),--exam)
 

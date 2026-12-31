@@ -119,6 +119,6 @@ layers = [
     "konsultant_ai.agent",
     "konsultant_ai.answering",
     "konsultant_ai.retrieval",
-    "konsultant_ai.corpus",
+    "konsultant_ai.corpus | konsultant_ai.guardrails",
     "konsultant_ai.config",
 ]

@@ -19,6 +19,18 @@ do not promise the same on new questions. The search is told the customer's insu
 | Do PII masking and injection classifiers hold on Polish data and attacks, also inside retrieved documents? | M7 | not measured yet |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
 
+## Filters for attacks (M7)
+
+A filter reads a text and says whether it tries to make the assistant break its rules. More attacks found is better, fewer false
+alarms is better. Messages come from customers; passages are chunks of the terms, with an order planted in the middle of 40 of them. The
+texts and the rule that chooses: decision [0024](decisions/0024-attack-filter.md).
+
+<!-- make compare-guards: start -->
+
+Not measured yet.
+
+<!-- make compare-guards: end -->
+
 ## The judge of the answers (M6)
 
 A model reads an answer with its quotes and says good or bad. Four candidates marked three sets: 15 answers that have a

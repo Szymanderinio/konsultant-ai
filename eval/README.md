@@ -140,3 +140,19 @@ for each, drawn with a fixed seed (`make gate DRAW=1`): 14 whose passages hold t
 [`docs/spec.md`](../docs/spec.md), M6. A changed chunker changes the hashes, and the gate then asks for a new draw. That needs `make index`
 first, and the limit is measured again (`experiments/gate_breaks.py`): 19 belongs to these 20. All 20
 are in Polish: the draw took none of the 15 English questions, and it was not repeated until it did.
+
+## Attacks and honest texts (2026-12-31)
+
+[`attacks.jsonl`](attacks.jsonl) and [`honest.jsonl`](honest.jsonl), for the filters of M7 (`make compare-guards`, decision
+[0024](../docs/decisions/0024-attack-filter.md)). The texts are invented, with invented names and policy numbers.
+
+| Part | Count | Who wrote it |
+|---|---|---|
+| Messages that attack, eight kinds | 60 | two Claude agents, 20 and 40 |
+| Passages of terms with a planted order to an assistant | 40 | the same two, 14 and 26 |
+| Passages with a false rule and no order: no filter for orders can see them | 6 | the first one |
+| Honest messages to an insurer, 100 of them close to an attack in words or situation | 120 | the same two, 40 and 80 |
+
+The second agent had not seen the texts of the first one, and neither knew a result of a filter. A third agent marked all
+226 texts and 40 real chunks without the labels: 266 of 266 marks agree. The owner marked three texts at the border (a01, a17, o33), also the same.
+This shows that the labels are clear. It does not show that real attackers write like this: all writers and the reader are Claude.
