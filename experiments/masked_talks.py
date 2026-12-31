@@ -59,7 +59,11 @@ def replies(talk: Talk) -> str:
 def main() -> None:
     each = [scenario(n, turns, claims) for n, (turns, claims) in enumerate(TALKS, 1)]
     done = asyncio.run(measure([one for one in each for _ in range(RUNS)]))
-    asks = re.compile(r"(?:podaj|jaki|napisz)[^.?]*(?:telefon|rejestrac)", re.IGNORECASE)
+    asks = re.compile(
+        r"(?:poda[jćw]|podasz|jaki|napisz|prosz[eę]|potrzebuj|wpisz|przypomn)[^.?!]*"
+        + r"(?:telefon|komórk|numer kontakt|rejestrac|tablic)",
+        re.IGNORECASE,
+    )
     placeholder = re.compile(r"\[(?:AUTO|TELEFON|PESEL|NIP)")
     print(written(done), "\n")
     for talk in done:

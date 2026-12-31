@@ -11,6 +11,7 @@ from datetime import date
 
 from langfuse import Langfuse
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from psycopg import OperationalError
 from psycopg_pool import PoolTimeout
 
 from konsultant_ai.agent.handoff import HandOff
@@ -183,7 +184,7 @@ class Memory:
         if name in self.slow:
             await asyncio.Event().wait()
         if name in self.broken:
-            raise ConnectionError(name)
+            raise OperationalError(name)
 
     async def policy(self, number: str, insurer: str) -> Policy | None:
         await self._works("policy")

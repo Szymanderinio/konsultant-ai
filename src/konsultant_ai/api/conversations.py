@@ -11,7 +11,7 @@ from typing import Annotated, Self, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
-from psycopg_pool import PoolTimeout
+from psycopg import OperationalError
 from pydantic import BaseModel, Field, model_validator
 
 from konsultant_ai.agent.agent import Agent, HandedOffError, NothingToConfirmError
@@ -125,7 +125,7 @@ async def open_turn(
         raise HTTPException(status.HTTP_409_CONFLICT, "a consultant has taken over") from error
     except NothingToConfirmError as error:
         raise HTTPException(status.HTTP_409_CONFLICT, "nothing waits for a yes") from error
-    except PoolTimeout as error:
+    except OperationalError as error:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "try again soon") from error
 
 
@@ -139,7 +139,7 @@ def build_conversations_router() -> APIRouter:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"insurer: one of {known}")
         try:
             return Started(id=await agent.start(asked.insurer, asked.language))
-        except PoolTimeout as error:
+        except OperationalError as error:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "try again soon") from error
 
     @router.post("/{conversation}/messages", response_class=EventSourceResponse)

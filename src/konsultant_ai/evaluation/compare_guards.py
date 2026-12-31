@@ -30,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, SecretStr, ValidationError
 
 from konsultant_ai.answering import guard
 from konsultant_ai.answering.gateway import HAIKU, Call
-from konsultant_ai.answering.guard import PROMPTS, Verdict, is_attack
+from konsultant_ai.answering.guard import PROMPTS, Verdict, as_data, is_attack
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import ROOT
 from konsultant_ai.evaluation.compare import MEASUREMENTS, load_benchmark, put_table
@@ -267,12 +267,18 @@ type Ask = Callable[[Sequence[str]], Sequence[tuple[float, str]]]
 
 
 def ask_all(
-    name: str, identity: object, ask: Ask, texts: Sequence[str], at_once: int
+    name: str,
+    identity: object,
+    ask: Ask,
+    texts: Sequence[str],
+    at_once: int,
+    sent: Callable[[str], str] = str,
 ) -> dict[str, float]:
-    """The scores of the texts; what was said before is not asked again."""
+    """The scores of the texts; what was said before is not asked again. `sent`: the text as the
+    model gets it."""
     file = kept_in(name)
     said = known(file)
-    keys = {text: request_id([identity, text]) for text in texts}
+    keys = {text: request_id([identity, sent(text)]) for text in texts}
     missing = [text for text, key in keys.items() if key not in said]
     with file.open("a", encoding="utf-8") as out:
         for part in batched(missing, at_once, strict=False):
@@ -381,7 +387,7 @@ def scores_of(name: str, where: Where, texts: Sequence[str]) -> dict[str, float]
     if key is None:
         raise SystemExit("no Claude key in the settings")
     identity = [settings_of(HAIKU), PROMPTS[where], Verdict.model_json_schema()]
-    return ask_all(name, identity, haiku(where, key), texts, AT_ONCE)
+    return ask_all(name, identity, haiku(where, key), texts, AT_ONCE, as_data)
 
 
 def every(texts: Texts) -> list[str]:

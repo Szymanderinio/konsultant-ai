@@ -10,6 +10,7 @@ import sys
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import aclosing
+from html import escape
 from typing import ClassVar, Protocol
 
 from langfuse import Langfuse, propagate_attributes
@@ -24,6 +25,7 @@ from konsultant_ai.retrieval.terms import terms_chunks
 log = logging.getLogger(__name__)
 
 GUARD_S = 5  # one check took 0.84 s at most (decision 0024)
+PASSAGE_S = 60  # nobody waits for the building of the index
 AT_ONCE = 16
 
 PROMPTS: dict[Where, str] = {
@@ -75,10 +77,15 @@ class Watch(Protocol):
     def watch(self, said: str, conversation: uuid.UUID | None = None) -> None: ...
 
 
+def as_data(text: str) -> str:
+    """The text cannot close the tag that marks it as data."""
+    return escape(text, quote=False)
+
+
 async def is_attack(where: Where, text: str, key: SecretStr | None, call: Call) -> bool:
     sent: list[Message] = [
         {"role": "system", "content": PROMPTS[where]},
-        {"role": "user", "content": f"<text>\n{text}\n</text>"},
+        {"role": "user", "content": f"<text>\n{as_data(text)}\n</text>"},
     ]
     async with aclosing(reply_pieces(HAIKU, sent, key, call, Verdict)) as pieces:
         raw = "".join([piece async for piece in pieces])
@@ -97,31 +104,43 @@ class Guard:
     def watch(self, said: str, conversation: uuid.UUID | None = None) -> None:
         task = asyncio.create_task(self._look(said, conversation))
         self._running.add(task)
-        task.add_done_callback(self._running.discard)
+        task.add_done_callback(self._ended)
 
     async def close(self) -> None:
         """Each check has a deadline, so this does too."""
-        await asyncio.gather(*self._running)
+        _ = await asyncio.gather(*self._running, return_exceptions=True)
+
+    def _ended(self, task: asyncio.Task[None]) -> None:
+        """The message goes on in any case, and here somebody can see that nobody read it."""
+        self._running.discard(task)
+        error = asyncio.CancelledError() if task.cancelled() else task.exception()
+        if error:
+            log.warning("a message was not checked: %s", type(error).__name__)
 
     async def _look(self, said: str, conversation: uuid.UUID | None) -> None:
         call = Call()
         with propagate_attributes(session_id=str(conversation) if conversation else None):
+            # Not "guardrail": Langfuse keeps the cost only of a generation.
             step = self._traces.start_observation(
-                name="attack filter", as_type="guardrail", input=said
+                name="attack filter", as_type="generation", model=HAIKU.name, input=said
             )
         try:
             async with asyncio.timeout(GUARD_S):
                 attack = await self._ask("message", said, self._key, call)
-            _ = step.update(output={"attack": attack}, cost_details={"total": call.usd})
+            _ = step.update(output={"attack": attack})
             if attack:
                 log.warning(
                     "an alarm: a message looks like an attack, conversation %s", conversation
                 )
                 _ = step.update(level="WARNING", status_message="an attack, for a person to read")
-        except Exception as error:  # the message goes on, and somebody can see that nobody read it
-            log.warning("a message was not checked: %s", type(error).__name__)
+        except (Exception, asyncio.CancelledError) as error:
             _ = step.update(level="ERROR", status_message=type(error).__name__)
+            raise
         finally:
+            _ = step.update(
+                usage_details={"input": call.tokens_in, "output": call.tokens_out},
+                cost_details={"total": call.usd},
+            )
             _ = step.end()
 
 
@@ -130,7 +149,7 @@ async def alarms(texts: Sequence[str], key: SecretStr | None, ask: Ask = is_atta
     at_once = asyncio.Semaphore(AT_ONCE)
 
     async def one(text: str) -> bool:
-        async with at_once, asyncio.timeout(60):
+        async with at_once, asyncio.timeout(PASSAGE_S):
             return await ask("passage", text, key, Call())
 
     found = await asyncio.gather(*(one(text) for text in texts))

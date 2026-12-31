@@ -1,5 +1,7 @@
 """The count of what the masking lets through. Every number here is invented."""
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -85,6 +87,17 @@ def test_rules_that_are_not_committed_are_not_measured(monkeypatch: pytest.Monke
         compare_masking.main([])
 
 
-def test_every_message_of_the_set_belongs_to_a_part() -> None:
-    letters = {message.id[0] for message in load(Personal, PERSONAL)}
-    assert letters <= set("".join(PARTS))
+def test_every_message_of_the_set_is_counted_in_one_part(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    letters = sorted({one.id[0] for one in load(Personal, PERSONAL)})
+    some = [message("dzień dobry").model_copy(update={"id": f"{a}001"}) for a in letters]
+
+    def loaded(_kind: type[Personal], _file: Path) -> list[Personal]:
+        return some
+
+    monkeypatch.setattr(compare_masking, "load", loaded)
+    assert compare_masking.main(["--show"]) == 0
+    printed = capsys.readouterr().out
+    counts = [int(line.split()[1]) for line in printed.splitlines() if " messages, " in line]
+    assert (len(counts), sum(counts)) == (len(PARTS), len(letters))

@@ -4,9 +4,12 @@ import asyncio
 import random
 import time
 from collections.abc import AsyncGenerator, Mapping
+from contextlib import aclosing
 
 import pytest
+from presidio_analyzer import pattern_recognizer
 
+from konsultant_ai.agent.events import Said
 from konsultant_ai.answering.answer import Done, Text
 from konsultant_ai.guardrails import personal
 from konsultant_ai.guardrails.personal import Masked, hide, mask, put_back
@@ -132,6 +135,7 @@ def test_the_same_number_keeps_its_placeholder_in_the_whole_conversation() -> No
 
 def test_a_search_cut_by_the_clock_is_a_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     """Presidio skips a pattern that takes too long, with only a line in its log."""
+    assert pattern_recognizer.REGEX_TIMEOUT_SECONDS == personal.LIMIT_S
     monkeypatch.setattr(personal, "LIMIT_S", 0)
     with pytest.raises(TimeoutError):
         mask("tel. 601 234 567", {})
@@ -178,6 +182,46 @@ async def test_the_customer_reads_the_number_itself(pieces: list[str], shown: li
 
     seen = [one async for one in put_back(events(), {PLATE: "GD 4512K"}, (Text,))]
     assert seen == [*(Text(words) for words in shown), Done([])]
+
+
+@pytest.mark.parametrize(
+    ("said", "read"),
+    [
+        ("honda cb500f 2021", "honda [AUTO_1] 2021"),
+        ("kod START20", "kod [AUTO_1]"),
+        ("faktura AB29172", "faktura [AUTO_1]"),
+        ("bilet parkingowy 0097127998", "bilet parkingowy [TELEFON_1]"),
+        ("numer przelewu 541 780 439 061", "numer przelewu 541 [TELEFON_1]"),
+        ("sprawca kn 13424 odjechał", "sprawca kn 13424 odjechał"),
+        ("Yamaha MT-07, TK 8981", "Yamaha MT-07, TK 8981"),
+        ("sprawca B MR 2094", "sprawca B MR 2094"),
+    ],
+)
+def test_the_known_mistakes_of_decision_0025(said: str, read: str) -> None:
+    """Not wanted, only known: the decision lists them, and this shows when the list is old."""
+    assert mask(said, {}).text == read
+
+
+async def test_words_that_wait_for_the_end_of_a_placeholder_are_never_lost() -> None:
+    async def events() -> AsyncGenerator[Text | Said]:
+        for event in (Text("Auto [AU"), Said("Tak, "), Said("[AUTO_"), Said("1] i [AU")):
+            await asyncio.sleep(0)
+            yield event
+
+    seen = [one async for one in put_back(events(), {PLATE: "GD 4512K"}, (Text, Said))]
+    assert seen == [
+        *(Text("Auto "), Text("[AU"), Said("Tak, ")),
+        *(Said("GD 4512K i "), Said("[AU")),
+    ]
+
+
+async def test_a_bracket_that_opens_no_placeholder_does_not_hold_the_words() -> None:
+    async def events() -> AsyncGenerator[Text]:
+        yield Text("[zdanie z warunków, które")
+        await asyncio.Event().wait()
+
+    async with asyncio.timeout(1), aclosing(put_back(events(), {}, (Text,))) as shown:
+        assert await anext(shown) == Text("[zdanie z warunków, które")
 
 
 # Mistakes found with random numbers: an example shows one of them, these show the whole class.

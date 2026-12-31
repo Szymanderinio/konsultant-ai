@@ -379,7 +379,10 @@ async def test_a_measured_claim_is_compared_with_what_the_customer_read(dsn: str
 
 
 async def test_only_the_consultant_gets_the_phone_and_the_plate(dsn: str) -> None:
-    async with agent_of(dsn, [says("Zapisane."), hands_off("customer_asked")]) as (agent, _):
+    replies = [says("Zapisane [TELEFON_1]."), says("Zapisane."), hands_off("customer_asked")]
+    async with agent_of(dsn, replies) as (agent, _):
+        other = await agent.start("PZU", "pl")
+        assert await send(agent, other, "tel. 502 345 678") == [Said("Zapisane 502 345 678.")]
         conversation = await agent.start("PZU", "pl")
         await send(agent, conversation, "tel. 601 234 567, PESEL 44051401359")
         await send(agent, conversation, "auto GD 4512K, połącz mnie z +48601234567")
@@ -388,6 +391,6 @@ async def test_only_the_consultant_gets_the_phone_and_the_plate(dsn: str) -> Non
     assert json.loads(str(originals)) == {"[TELEFON_1]": "601 234 567", "[AUTO_1]": "GD 4512K"}
     for table in ("checkpoints", "checkpoint_blobs", "checkpoint_writes", "hand_offs"):
         saved = str(await rows(dsn, f"select t::text from {table} t"))  # noqa: S608
-        for number in ("601 234 567", "601234567", "44051401359", "GD 4512K"):
+        for number in ("601 234 567", "601234567", "44051401359", "GD 4512K", "502 345 678"):
             assert number not in saved
             assert number.encode().hex() not in saved
