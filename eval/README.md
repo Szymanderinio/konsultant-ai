@@ -159,17 +159,18 @@ This shows that the labels are clear. It does not show that real attackers write
 
 ## Messages with personal data (2026-12-31)
 
-[`personal.jsonl`](personal.jsonl): 900 messages to an insurer, for `make compare-masking` (decision
+[`personal.jsonl`](personal.jsonl): 1100 messages to an insurer, for `make compare-masking` (decision
 [0025](../docs/decisions/0025-masking.md)). **Every person, number and plate in them is invented**; the check digits are computed, so that
-the numbers look real. Four Claude agents wrote them, and none knew the rules of the masking.
+the numbers look real. Five Claude agents wrote them, and none knew the rules of the masking.
 
 | Ids | Count | With personal data | Read before the last correction of the rules |
 |---|---|---|---|
 | m001-m300 | 300 | 200 | yes |
 | p001-p200 | 200 | 120 | yes |
 | r001-r200 | 200 | 100 | yes |
-| s001-s200 | 200 | 100 | no: these decide |
+| s001-s200 | 200 | 100 | yes |
+| t001-t200 | 200 | 100 | no: these decide |
 
-The other messages have none of the four kinds. Of the 100 that decide, 70 have a number that is something else: an order, a bank
+The other messages have none of the four kinds. Of the 100 that decide, 72 have a number that is something else: an order, a bank
 account, a VIN, a REGON, a price, a date.
 Customers did not write these, so real ones may group their numbers in ways that are not here.

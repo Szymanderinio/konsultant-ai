@@ -414,8 +414,8 @@ A filter lowers the risk of an attack; what stops the harm is the code, which op
 - `make compare-agent`, `make hand-offs` and `make gate` pass again.
 
 **Result (2026-12-31).** Every criterion is met ([`measurements.md`](measurements.md)). The filter is Claude Haiku 5.5, and an alarm is only
-written down. The masking needed five sets of messages: each set was read once, and what it showed was corrected before the
-next one was written. The fifth decided.
+written down. The masking needed six sets of messages: each set was read once, and what it or an auditor showed was corrected before the
+next one was read. The sixth decided.
 
 ### M8 Experiments
 

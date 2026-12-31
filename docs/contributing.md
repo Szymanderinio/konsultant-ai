@@ -44,7 +44,7 @@ make judge              # the candidates for the judge on labelled answers, 4 ho
 make compare-agent      # the agent on 20 scripted conversations, 4 times each; about 1.25 USD
 make hand-offs          # what a consultant gets, on 10 other conversations, 4 times each; about 1 USD
 make compare-guards     # the filters for attacks on 226 texts and 1000 of MASSIVE; 5 GB of models, about 0.15 USD
-make compare-masking    # what the masking lets through on 900 messages; free, a few seconds
+make compare-masking    # what the masking lets through on 1100 messages; free, a few seconds
 make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
                         # Polish spaCy model, 27 MB, GPL-3.0 (see the README)
 ```

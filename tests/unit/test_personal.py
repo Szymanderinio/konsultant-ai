@@ -315,11 +315,16 @@ async def test_the_customer_reads_the_number_itself(pieces: list[str], shown: li
     ("said", "read"),
     [
         ("honda cb500f 2021", "honda [AUTO_1] 2021"),
+        ("ubezpieczyć BMW R1250GS", "ubezpieczyć BMW [AUTO_1]"),
         ("kod START20", "kod [AUTO_1]"),
         ("faktura AB29172", "faktura [AUTO_1]"),
         ("numer przelewu 541 780 439 061", "numer przelewu 541 [TELEFON_1]"),
         ("mam wy 13424 od roku", "mam wy 13424 od roku"),
         ("Yamaha MT-07, TK 8981", "Yamaha MT-07, TK 8981"),
+        ("tablice jeszcze XT-482-N", "tablice jeszcze [AUTO_1]-N"),
+        ("Opel Insignia, nr SC\n6A130", "Opel Insignia, nr SC\n6A130"),
+        ("PESEL: 89O21554963", "PESEL: 89O21554963"),
+        ("pesel 500910088", "pesel [TELEFON_1]"),
     ],
 )
 def test_the_known_mistakes_of_decision_0025(said: str, read: str) -> None:

@@ -27,6 +27,8 @@ has written nothing for ten minutes, look at its last command.
    (`/usr/bin/git`), a wrapper with options (`timeout 60 git ...`), `bash -lc`, a pipe into `bash`,
    a heredoc, a git option prefix (`--no-verif`). Every bypass found becomes a refused test case,
    every false alarm an allowed one, or a line in the known misses of decision 0005.
+   The same for the masking of personal data, before a new set of messages is spent: a reader who wants to get a number through
+   writes the forms of real customers, and whole classes by chance. A set shows only the forms of its writer.
 4. **Async:** no blocking call on a request path; every external call under a deadline; clients
    created once and closed in the lifespan.
 5. **Secrets and data:** no secret in history:

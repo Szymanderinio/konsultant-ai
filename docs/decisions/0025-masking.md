@@ -69,13 +69,19 @@ own rules: NIP, Polish plates, mistyped numbers. Its rules run without a languag
 - Presidio skips a pattern that takes too long and only logs it. That would let data through, so `find` raises an error
   when the time is over.
 - `make compare-masking` counts what gets through, on messages by writers who did not know the rules
-  ([`measurements.md`](../measurements.md)). The fifth set decided, 200 messages that the rules read once: no PESEL of 61 and no NIP of 25
-  got through, 1 of 103 phones and plates did (limit 2), and 1 of 100 ordinary messages has a word masked by mistake (limit 1).
+  ([`measurements.md`](../measurements.md)). The sixth set decided, 200 messages that the rules read once: no PESEL of 60 and no NIP of 25
+  got through, 2 of 100 phones and plates did (limit 2), and 1 of 100 ordinary messages has a word masked by mistake (limit 1).
+  Two of the four marks are at their limit.
 - What an example shows once, a random draw shows as a class: 7 policy numbers in 1000 were masked as phones, and no set of
   messages had shown it. The draws are unit tests now, with the signs of a web page between the digits.
-- **Known mistakes,** each with a unit test. Masked, though nobody's: a motorcycle CB500F, a code START20, an invoice AB29172, a parking ticket of
-  ten digits, a number of twelve digits in groups of three. The agent reads a placeholder there; the customer and the consultant
-  read the word itself. Not masked: a motorcycle plate of the old kind (TK 8981), a German plate with spaces, and a plate in lower
-  case with a space, five digits and no word "rejestracja".
+- **Known mistakes,** each with a unit test. Masked, though nobody's: a motorcycle (CB500F, R1250GS), a code START20, an invoice AB29172, a
+  number of twelve digits in groups of three. The agent reads a placeholder there; the customer and the consultant read the word
+  itself. Not masked: a motorcycle plate of the old kind (TK 8981), a Dutch plate (XT-482-N, only a part is masked), a plate broken at the end of a line, a
+  plate in lower case with a space after letters that are a word too ("wy 13424"), and a PESEL with the letter O for a zero. A PESEL with
+  two digits missing is taken for a phone, so it is kept.
+- **By chance:** one number of ten digits in twelve has the check digit of a NIP, and one of eleven digits in ten that of a PESEL. Between numbers
+  with nothing but a space between them, about 5 random mixes in 8000 still go wrong (`mix.py` of the author, not in the repo).
+- A NIP begins with 1 to 9 and has no 00 after that: the pattern `TNrNIP` in the
+  [schemas of the ministry of finance](http://crd.gov.pl/xml/schematy/dziedzinowe/mf/2022/01/05/eD/DefinicjeTypy/ElementarneTypyDanych_v10-0E.xsd).
 - The claim keeps a placeholder too, so a program that reads claims has to join `originals`, as `for_consultant` does for hand-offs.
 - A name with an address stays in the text. Nothing here makes a conversation anonymous.

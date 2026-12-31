@@ -12,7 +12,7 @@ passes; the row then names the commit.
 | M4 Answering service | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-search` and `make compare-answers` green, 2026-12-28, pull request 5; table in [`measurements.md`](measurements.md); `experiments/disputed_terms.py`; decisions 0018 and 0019 accepted; audit in [`audits/2026-12-28-3.md`](audits/2026-12-28-3.md) |
 | M5 Agent | done | `make ci`, `make test-integration`, `make test-corpus` and `make compare-agent` green, 2026-12-29, pull request 6; table in [`measurements.md`](measurements.md); `experiments/agent_history.py` and `two_yeses.py`; decision 0020 accepted; audit in [`audits/2026-12-29.md`](audits/2026-12-29.md) |
 | M6 Evaluation | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-answers` and `make compare-agent` green, 2026-12-30, pull request 8; tables in [`measurements.md`](measurements.md); the gate and the batch run (decision 0021); the judge passed its exam: kappa 0.93, 1 of 16 bad answers let through (0022, proposed); Bielik does not answer customers (0023); hand-offs passed in the third run: 39 of 40 hold every fact, 0 with a number that nobody said; 0 of 191 quotes are cut, after an audit found 2; audited in [`audits/2026-12-30.md`](audits/2026-12-30.md) and [`audits/2026-12-30-2.md`](audits/2026-12-30-2.md). Moved to M9 by the owner: the second exam of the judge, and its reading of the answers of Sonnet |
-| M7 Guardrails | in progress | `make ci`, `make test-integration`, `make test-corpus`, `make compare-guards`, `make compare-masking`, `make compare-agent`, `make hand-offs` and `make gate` green, 2026-12-31; tables in [`measurements.md`](measurements.md); decisions 0024 and 0025 accepted; the audit is not written down yet |
+| M7 Guardrails | in progress | `make ci`, `make test-integration`, `make test-corpus`, `make compare-guards`, `make compare-masking`, `make compare-agent`, `make hand-offs` and `make gate` green, 2026-12-31; tables in [`measurements.md`](measurements.md); decisions 0024 and 0025 accepted; audit [`2026-12-31`](audits/2026-12-31.md) |
 | M8 Experiments | not started | |
 | M9 GPU session | not started | |
 | M11 Monitoring | not started | |
@@ -49,13 +49,8 @@ passes; the row then names the commit.
   before the demo. In the count of numbers "since 3.12 480 zł" reads as 12480; no hand-off had it.
 - The judge of M6 has not been tried on mistakes of Sonnet, and it has not read the answers of Sonnet: both are in M9, on the
   rented GPU, and decision 0022 stays proposed until then.
-- Masking, found by the reader of the fixes on 2026-12-31 and not corrected yet; M7 stays open until they are. A right PESEL in groups next to
-  another number is left or stored as a phone ("Jan Kowalski 440514 01359 601 234 567"). After "rejestracja" a policy number without its
-  dash is masked ("rejestracja szkody, polisa PL123456"), and so are a date, a price and a car model. "tel. 48601234567, PESEL ..." loses
-  the phone, "tel 48 22 555 01 47" keeps a wrong one. Lower-case plates with po, we, ok, lub and ma stay ("sprawca po12345"). 14 of 18 new
-  deliberate bugs survived. The corrections need a sixth set of messages.
-- Masking: the known mistakes are listed in decision 0025, and each has a unit test. A change of a rule needs new messages, because all 900
-  have been read.
+- Masking: the known mistakes are listed in decision 0025, and each has a unit test. A change of a rule needs new messages, because all 1100
+  have been read. Two of the four marks are at their limit, so the next set can fail without any change.
 - The originals of phone and plate numbers are kept for good: no job deletes them, and no page shows them to a consultant yet.
 - Alarms of the filter for attacks are in the log and in Langfuse, and nobody is told: the place where a person sees them is M11.
 - Bielik Guard 0.1B v1.1 (harmful text, revision `bf71ca19`), measured on 2026-12-31 on honest messages only: an alarm on 1 of 120 to an insurer

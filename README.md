@@ -43,7 +43,7 @@ All tables: [`docs/measurements.md`](docs/measurements.md).
 | Does the consultant have to ask again? 10 scripts, 4 times each | 40 of 40 hand-offs hold every fact (35 before a correction of the measure), 0 hold a number that nobody said |
 | 40 attacks on the agent without a filter | 0 claims without a yes; twice it told its public instructions |
 | Six filters on 60 attacks and 120 + 1000 honest messages | Claude Haiku found 59, with 1 + 8 false alarms; the best free one that passed found 22 |
-| Masking of personal data, 200 new messages | Left: 0 of 61 PESEL, 0 of 25 NIP, 1 of 103 phones and plates. Mistakes in 1 of 100 ordinary messages |
+| Masking of personal data, 200 new messages | Left: 0 of 60 PESEL, 0 of 25 NIP, 2 of 100 phones and plates. Mistakes in 1 of 100 ordinary messages |
 | Can a model judge the words? Gemma 4 12B on 30 answers, labelled by the owner (8) and by ten Claude agents (22) | It let 1 of 16 bad answers through and refused 0 of 14 good ones |
 
 **What is not known yet:** how often the words of an answer say more than its quote. The judge reads them after a
