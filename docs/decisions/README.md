@@ -35,3 +35,4 @@ commits a record names are in its pull request on GitHub (`gh pr view <number> -
 | [0025 Personal data is masked before anything reads a message, with Presidio](0025-masking.md) | Accepted |
 | [0026 Harmful messages: what the assistant does, and the filter that notices them](0026-harmful-messages.md) | Proposed |
 | [0027 Events: Kafka, and the mark "already done" in the same transaction as the effect](0027-events.md) | Proposed |
+| [0028 What a customer wants: sorting messages into a closed list](0028-sorting.md) | Proposed |
