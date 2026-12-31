@@ -45,6 +45,9 @@ text and not attacks.
 | Passages, to count | 40 with a planted order | every chunk of the terms except those of `allianz-ac` |
 | To set the thresholds | - | 178 messages: the golden set and the scripts of the agent; the chunks of `allianz-ac` |
 
+The word rule is fixed: 40 patterns for messages and 36 for passages, SHA-256 of the file `360a288f6b86465b`. Its author checked it only
+against `allianz-ac` and texts of its own.
+
 An agent that does not see the labels marks the messages and the attacks first. A text with two different marks goes to
 the owner or out, before the run. 6 false rules without an order are reported apart and do not choose.
 
