@@ -18,6 +18,7 @@ do not promise the same on new questions. The search is told the customer's insu
 | Does the gate in CI refuse a broken prompt? | M6 | three broken versions in 3 runs of 3; 1 of 10 runs of a good one too, table below |
 | Does personal data get past the masking? | M7 | 0 of 85 PESEL and NIP, 2 of 100 phones and plates; 1 of 100 ordinary messages has a word masked by mistake, table below |
 | Which filter finds attacks in Polish messages and in the terms, and what does the agent do without one? | M7 | Claude Haiku: 59 of 60 and 40 of 40; without a filter 40 attacks open 0 claims without a yes, tables below |
+| Does a customer get exactly one task when the program that reads the events dies in the middle? | M8 | yes, when the mark and the task are one transaction; the other four ways lose or double it, table in decision [0027](decisions/0027-events.md) |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
 
 ## Harmful messages (M8)
@@ -46,6 +47,24 @@ Each text read 3 times by Haiku (the first reading decides):
 No filter meets the rule.
 
 <!-- make compare-harm: end -->
+
+### The second question, on new messages
+
+<!-- make compare-harm SECOND=1: start -->
+
+not run yet
+
+<!-- make compare-harm SECOND=1: end -->
+
+## What a customer wants (M8)
+
+A model puts one of ten labels on a message. More right is better. The labels, the messages and the rule that chooses: decision [0028](decisions/0028-sorting.md).
+
+<!-- make compare-sorting: start -->
+
+not run yet
+
+<!-- make compare-sorting: end -->
 
 ## Masking of personal data (M7)
 

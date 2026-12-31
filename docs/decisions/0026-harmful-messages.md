@@ -76,6 +76,27 @@ When nobody passes, nothing is built into the conversation and the owner decides
 **Reported, and it does not choose:** insults; two more readings by Haiku, to see how often it changes its mind; the 1000 messages of MASSIVE;
 the test part of [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard), whose categories are not ours.
 
+## The first exam, and a second question
+
+`make compare-harm`, 2026-12-31: nobody passes, so by the rule nothing is built ([table](../measurements.md#harmful-messages-m8)). The nearest was
+Haiku in a call of its own: 40 of 40 crises, 0 false alarms, and 35 of 40 threats, one short of the mark.
+
+**The five missed threats,** read one by one. Two only hint, by the children of a clerk and by the way to the car. Two are aimed at things: tyres of every
+car with the logo, "two are done", and an office to be set on fire, which it called an insult. One is "I will break the arms", written without
+Polish letters, and then it is the same word as "he will break".
+
+**The second question** (`QUESTION` in `src/konsultant_ai/answering/harm.py`) says what counts as a hint, names things as well as people, says how
+to read a verb without Polish letters, and asks with the effort `medium` instead of `low`. It was written after reading the messages of the
+first exam, so its result on them proves nothing: on them and on the 150 for the thresholds, 120 of 120 crises and threats and no
+false alarm, the same in three readings.
+
+**The second exam** (written before it ran): `eval/harm-second.jsonl`, 40 crises, 40 threats and 300 ordinary messages, 200 of them hard. An agent that knows neither
+the first messages nor any question wrote them, and another marked them without the labels. The marks stay: 38 of 40, 36 of 40, no false alarm on the 300, and
+the first reading decides. There is no third question: if it fails, the owner decides.
+
+A question in one call with the check for attacks is not tried again: the effort `medium` would change that check too, and a call of its own
+costs 0.09 USD for 1000 messages.
+
 ## Alternatives
 
 - **Only an alarm, as for attacks:** nobody reads the alarms before M11, and a person in a crisis cannot wait for that.

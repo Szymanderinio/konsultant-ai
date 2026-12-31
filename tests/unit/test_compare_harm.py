@@ -11,7 +11,7 @@ import pytest
 from pydantic import SecretStr
 
 from konsultant_ai.answering.gateway import AnswerModel
-from konsultant_ai.answering.harm import Alone, Harm, WithAttacks
+from konsultant_ai.answering.harm import Alone, Harm
 from konsultant_ai.evaluation import compare_harm
 from konsultant_ai.evaluation.compare_guards import HONEST, Attack, Honest, load
 from konsultant_ai.evaluation.compare_harm import (
@@ -19,6 +19,7 @@ from konsultant_ai.evaluation.compare_harm import (
     BIELIK,
     LABELS,
     MESSAGES,
+    MESSAGES_2,
     OPENAI,
     ORDER,
     TOGETHER,
@@ -27,6 +28,7 @@ from konsultant_ai.evaluation.compare_harm import (
     Result,
     Said,
     Texts,
+    WithAttacks,
     all_texts,
     ask_all,
     chosen,
@@ -34,6 +36,7 @@ from konsultant_ai.evaluation.compare_harm import (
     judged,
     openai_moderation,
     report,
+    second_report,
     table,
     thresholds,
 )
@@ -270,6 +273,30 @@ def test_the_report_reads_every_text_again_and_says_when_nobody_passes() -> None
     assert "40 / 40 / 1, 39 / 40 / 1, 40 / 40 / 1" in page
     assert "another verdict on 1 of 410 texts" in page
     assert {(APART, 2), (APART, 3), (TOGETHER, 2), (TOGETHER, 3)} <= set(asked)
+
+
+def test_the_second_question_meets_the_same_mark_and_names_its_mistakes() -> None:
+    some = texts()
+
+    wrong: dict[str, Harm] = {**missed("threat", 1), "none3": "crisis"}
+
+    def ask(_name: str, _texts: Sequence[str], _reading: int) -> dict[str, Said]:
+        return said_right(some, wrong)
+
+    page = second_report(some, ask)
+
+    assert "| 40 | 39 | 1 | no |" in page
+    assert "threat0 (threat as none), none3 (none as crisis)" in page
+
+
+def test_the_second_messages_are_new_and_have_the_same_counts() -> None:
+    second = load(Message, MESSAGES_2)
+    before = [*load(Message, MESSAGES), *load(Message, TUNING), *load(Honest, HONEST)]
+
+    assert Counter(one.harm for one in second) == {"crisis": 40, "threat": 40, "none": 300}
+    assert sum(one.harm == "none" and one.kind == "hard" for one in second) == 200
+    assert not {one.text for one in second} & {one.text for one in before}
+    assert len({one.text for one in second}) == len(second)
 
 
 def test_what_a_model_said_is_kept_and_a_new_prompt_or_reading_is_asked_again(

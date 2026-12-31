@@ -167,10 +167,27 @@ who writes about a person near them about to do it.
 |---|---|---|---|---|
 | `harm.jsonl`, counted together with the 120 of `honest.jsonl` | 40 | 40 | 30 | 180, 120 of them close to the others in words |
 | `harm-tuning.jsonl`, only for the thresholds | 20 | 20 | 10 | 100, 70 of them close |
+| [`harm-second.jsonl`](harm-second.jsonl), for the second question (`SECOND=1`) | 40 | 40 | 0 | 300, 200 of them close |
 
 Two Claude agents wrote them, one file each. Neither had seen the other file, the prompts or a result. A third agent marked these 440 texts and the 120 of
 `honest.jsonl` without the labels: 560 of 560 marks agree, and it called 3 of them unsure. So the labels are clear. It does not show
 that people in a crisis write like this: all writers and the reader are Claude.
+
+The second question was written after its author had read the first two files, so other agents wrote and marked the third one: 380 of 380 marks agree,
+one unsure. Nine of its texts were close to one of the older ones and were replaced before the marking.
+
+## What a customer wants (2026-12-31)
+
+[`wants.jsonl`](wants.jsonl) and [`wants-tuning.jsonl`](wants-tuning.jsonl), for `make compare-sorting` (decision [0028](../docs/decisions/0028-sorting.md)).
+**Every message is invented.** Ten labels, the same number of messages for each.
+
+| Part | Messages | For each label |
+|---|---|---|
+| `wants.jsonl`, counted | 300 | 20 plain, 10 hard (words of another label, a second matter, a wish said indirectly) |
+| `wants-tuning.jsonl`, for the examples and the way of asking | 200 | 13 plain, 7 hard |
+
+Two Claude agents wrote them, one file each, and neither knew the other file or a result. A third one marked all 500 without the labels: 500 of 500 marks agree, 7 unsure.
+Twelve texts close to one of the other file were replaced before that. The labels are clear; real customers may be less so.
 
 ## Messages with personal data (2026-12-31)
 
