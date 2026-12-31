@@ -72,7 +72,7 @@ tests/
 eval/         golden.jsonl (137 questions), scenarios.jsonl (20 conversations) and how they were made
 data/         sources.toml (URLs and SHA-256, committed); raw/, converted/, cache/, models/ are git-ignored
 tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, readme_media.py
-docs/         spec, status, measurements, architecture, decisions/, testing, contributing, lessons, audits/
+docs/         spec, status, measurements, architecture, decisions/, testing, lessons, audits/
 ```
 
 Imports go down only; import-linter checks the layers (`docs/architecture.md`).

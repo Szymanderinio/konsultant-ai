@@ -55,8 +55,9 @@ known weakness that no milestone removes.
 - **M11:** The originals of phone and plate numbers are kept for good: no job deletes them. A consultant reads them in the view
   `for_consultant`; there is no page.
 - **M11:** Alarms of the filter for attacks are in the log and in Langfuse, and nobody is told.
-- **M8:** Nothing in the service notices a customer in a crisis, a threat or abuse. The best filter missed the mark by one message in two exams; the owner
-  chooses among four ways ([0026](decisions/0026-harmful-messages.md)).
+- **M8:** Nothing in the service notices a customer in a crisis, a threat or abuse. The best filter missed the mark by one message in two exams, and it calls
+  2 of 40 figures of speech a crisis; the owner chooses among four ways ([0026](decisions/0026-harmful-messages.md)).
+- **M8:** Speech is not measured: `experiments/speech.py` is ready and waits for ten sentences read by the owner ([0029](decisions/0029-speech.md)).
 - **M11:** The label of what a customer wants is measured (Claude Haiku 5.5, decision [0028](decisions/0028-sorting.md)) and nothing in the service asks for it. The owner
   has not confirmed the list and the mark.
 - **M8:** The tables are made by `create table if not exists`: a new column never reaches a database that already exists, and `make tables` then

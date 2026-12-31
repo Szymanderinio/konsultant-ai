@@ -2,8 +2,8 @@
 
 ## Status
 
-Proposed (2026-12-31), written before any message and before any model ran; the evidence was added on 2027-01-01. The pass mark and the list are
-proposals that the owner has not confirmed; every number is reported, so another mark can be applied to the same run.
+Proposed (2026-12-31), written before any message and before any model ran, except the third way of asking (below); the evidence was added on 2027-01-01.
+The pass mark and the list are proposals that the owner has not confirmed; every number is reported, so another mark can be applied to the same run.
 
 ## Context
 
@@ -20,8 +20,8 @@ How others do it, read on 2026-12-31:
 - [Intent detection on two public sets](https://arxiv.org/pdf/2608.20371): a trained classifier can match an LLM when it has labelled examples.
 
 **The list** comes from the contact pages of seven insurers, read on the same day:
-[Compensa](https://www.compensa.pl/kontakt/), [Generali](https://www.generali.pl/kontakt.html), [LINK4](https://www.link4.pl/kontakt), [PZU](https://www.pzu.pl/kontakt),
-[UNIQA](https://www.uniqa.pl/kontakt/), [Warta](https://www.warta.pl/kontakt/) and [Allianz](https://www.allianz.pl/pl_PL/kontakt.html).
+[Compensa](https://www.compensa.pl/kontakt/), [Generali](https://www.generali.pl/dla-ciebie/kontakt), [LINK4](https://www.link4.pl/kontakt), [PZU](https://www.pzu.pl/kontakt-i-pomoc),
+[UNIQA](https://www.uniqa.pl/kontakt/), [Warta](https://www.warta.pl/kontakt/) and [Allianz](https://www.allianz.pl/pl_PL/dla-ciebie/szkody-i-obsluga/kontakt.html).
 
 | Label | What the customer wants |
 |---|---|
@@ -60,14 +60,17 @@ What the measurement chooses, for a label beside the conversation. It does not s
 An agent marks all 500 without the labels first. A text with two different marks is replaced or goes to the owner, before the run.
 
 The third way, with longer descriptions, was added after basal had read the 300 with the second one (254 right). It was written from its mistakes on the
-200 only: 19, and all of them under `other`, whose description was "none of these". The 200 decide again which way is used, for every model.
+200 only: 19, and all of them under `other`, whose description was "none of these". In the third way it says "nothing to do with insurance" and gives
+examples. The 200 decide again which way is used, for every model; when two ways are equal, the first.
 
 **Who passes:** at least 270 of 300 right (90%), and at least 28 of the 30 of `roadside` found, because that customer is waiting on a road.
 
 **Who is chosen:** the most right answers of those that pass. When the difference to a simpler one has p >= 0.05 in a two-sided sign test, the
 simpler one: regression, then Haiku, then basal, then Bielik (the first two need no new server).
 
-**Reported:** the time of one message, median and p95, one at a time on the laptop of the owner (M3 Pro); the price of 1000 messages; for the models
+**A reply without a label of the list** counts as a mistake. Only basal ends the run then: its server promises a label.
+
+**Reported:** the time of one message, median and p95 (for Haiku of the first 100, repeated requests included), one at a time on the laptop of the owner (M3 Pro); the price of 1000 messages; for the models
 that give a probability, how many messages are right when the least sure tenth goes to a person.
 
 ## Evidence
@@ -85,9 +88,11 @@ The rule chooses Haiku: the most right answers, and nothing new to run. It costs
 
 - **basal is level with it on this set** (3 messages of 300), and it is the one to take when messages must not leave the company. It also says how
   sure it is: without the least sure tenth it has 266 of 270.
-- **What a label says decides for basal:** 254 with one line for each label, 286 with two or three. Haiku had 198 of the 200 either way, and
+- **What a label says decides for basal:** 254 with short descriptions (a run that this repository does not keep), 286 with longer ones. Haiku had 198 of the 200 either way, and
   Bielik 7B got worse with the longer ones, 172 against 188.
 - **Its 286 is not as clean as the other numbers:** the longer descriptions came after basal had read the 300 once, although they were written from the 200.
+- **Messages that look like the prepared ones do not decide it.** Six of the 300 share more than half of their pieces of four letters with one of the
+  200. Without them the four have 283, 280, 258 and 235 of 294, and the same two pass.
 - **The seconds** are from a laptop for basal and Bielik, and over the network for Haiku. On a server with an NVIDIA card basal would be faster; not measured.
 
 Nothing is built into the service yet. The label has no reader before M11, which shows the topics of the conversations.

@@ -4,11 +4,12 @@
     uv run --with alembic==1.20.1 python -m experiments.new_column
 
 The tables of today get a customer and a hand-off, then `hand_offs` gets a column `topic`. The ways:
-SQL files with numbers and a small loop, as LangGraph does for its own tables; Alembic with SQL
-written by hand; Alembic with models of SQLAlchemy, which writes the change itself. Everything
-happens in databases of its own, which are dropped at the end.
+SQL with numbers and a small loop of our own; Alembic with SQL written by hand; Alembic with models
+of SQLAlchemy, which writes the change itself. LangGraph has its tables in the same database, so
+each one has them too. Everything happens in databases of its own, which are dropped at the end.
 """
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,7 @@ from pathlib import Path
 from typing import LiteralString, cast
 
 import psycopg
+from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg import sql
 
 from konsultant_ai.agent.store import TABLES
@@ -57,8 +59,7 @@ with engine.connect() as connection:
     context.configure(
         connection=connection,
         target_metadata=known,
-        # Without this it wants to drop every table that has no model, those of LangGraph too.
-        include_name=lambda name, kind, _: kind != "table" or name in known.tables,
+        include_name=lambda name, kind, _: {every} or kind != "table" or name in known.tables,
     )
     with context.begin_transaction():
         {lock}
@@ -138,11 +139,20 @@ def numbered(folder: Path, dsn: str, steps: Sequence[str]) -> list[str]:
 
 
 def alembic(
-    folder: Path, dsn: str, steps: Sequence[str], models: str = "", lock: str = "pass"
+    folder: Path,
+    dsn: str,
+    steps: Sequence[str],
+    models: str = "",
+    lock: str = "pass",
+    *,
+    every: bool = False,
 ) -> list[str]:
+    """`every`: compare all tables with the models, also those that have none."""
     versions = folder / "migrations" / "versions"
     versions.mkdir(parents=True, exist_ok=True)
-    env = ENV.format(models=models, metadata="Base.metadata" if models else "None", lock=lock)
+    env = ENV.format(
+        models=models, metadata="Base.metadata" if models else "None", lock=lock, every=every
+    )
     _ = (folder / "migrations" / "env.py").write_text(env, encoding="utf-8")
     _ = (folder / "migrations" / "script.py.mako").write_text(MAKO, encoding="utf-8")
     for i, step in enumerate(steps):
@@ -160,9 +170,11 @@ def alembic_with_a_lock(folder: Path, dsn: str, steps: Sequence[str]) -> list[st
     return alembic(folder, dsn, steps, lock=lock)
 
 
-def alembic_with_models(folder: Path, dsn: str, steps: Sequence[str]) -> list[str]:
+def alembic_with_models(
+    folder: Path, dsn: str, steps: Sequence[str], *, every: bool = False
+) -> list[str]:
     """The second step is not taken from `steps`: Alembic compares the models with the database."""
-    upgrade = alembic(folder, dsn, steps[:1], MODELS)
+    upgrade = alembic(folder, dsn, steps[:1], MODELS, every=every)
     if len(steps) > 1:
         for command in (upgrade, [*upgrade[:4], "revision", "--autogenerate", "--rev-id", "001"]):
             code, last = ended(start(command))
@@ -172,7 +184,7 @@ def alembic_with_models(folder: Path, dsn: str, steps: Sequence[str]) -> list[st
 
 
 WAYS: dict[str, Way] = {
-    "numbered SQL, as LangGraph": numbered,
+    "numbered SQL, a loop of our own": numbered,
     "Alembic, SQL by hand": alembic,
     "Alembic, SQL by hand, with a lock": alembic_with_a_lock,
     "Alembic, SQLAlchemy models": alembic_with_models,
@@ -190,6 +202,8 @@ def with_rows(name: str, admin: psycopg.Connection) -> str:
         _ = db.execute(
             "insert into hand_offs values (%s, 'r', 'w', 's', null, null, '{}', '{}')", (someone,)
         )
+    with PostgresSaver.from_conn_string(dsn) as saver:
+        saver.setup()
     return dsn
 
 
@@ -217,14 +231,22 @@ def tried(way: Way, new: Callable[[], str]) -> list[str]:
         command = way(Path(two), dsn, [TABLES, WITH_VIEW])
         both = [ended(process) for process in [start(command), start(command)]]
         cells.append("; ".join("ok" if code == 0 else last[:90] for code, last in both))
+    if way is alembic_with_models:
+        return [*cells, "not tried: Alembic writes the step"]
     with tempfile.TemporaryDirectory() as three:
         dsn = new()
-        code, _ = ended(
-            start((numbered if way is numbered else alembic)(Path(three), dsn, [TABLES, BROKEN]))
-        )
+        code, _ = ended(start(way(Path(three), dsn, [TABLES, BROKEN])))
         left = "half" in columns(dsn, "hand_offs")
         cells.append(f"exit code {code}, {'half a change left' if left else 'nothing left'}")
     return cells
+
+
+def dropped_without_a_filter(dsn: str) -> list[str]:
+    """The tables that Alembic would drop, because no model describes them."""
+    with tempfile.TemporaryDirectory() as folder:
+        _ = alembic_with_models(Path(folder), dsn, [TABLES, ""], every=True)
+        step = (Path(folder) / "migrations" / "versions").glob("001*.py")
+        return re.findall(r"op\.drop_table\('(\w+)'\)", next(step).read_text(encoding="utf-8"))
 
 
 def main() -> int:
@@ -251,6 +273,9 @@ def main() -> int:
             print("|---|---|---|---|---|")
             for name, way in WAYS.items():
                 print(f"| {name} | {' | '.join(tried(way, new))} |")
+            print(
+                f"Models without a filter would drop: {', '.join(dropped_without_a_filter(new()))}"
+            )
         finally:
             for name in made:
                 drop = sql.SQL("drop database if exists {} with (force)")

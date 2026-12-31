@@ -419,18 +419,19 @@ next one was read. The fifth decided.
 
 ### M8 Experiments
 
-Four questions that do not depend on each other. Each gets its own plan, with a pass mark, before its first run.
+Four questions that do not depend on each other. Each gets its own plan before its first run, with a pass mark, or for speech
+with the rule that chooses between the two models: ten sentences are too few for a mark.
 
-- Harmful messages: a customer in a crisis, a threat, abuse. What the assistant does, the candidates, the messages and the pass mark: decision
+- Harmful messages (`make compare-harm`): a customer in a crisis, a threat, abuse. What the assistant does, the candidates, the messages and the pass mark: decision
   [0026](decisions/0026-harmful-messages.md). Claude Haiku 5.5, Bielik Guard and OpenAI Moderation are compared. Not candidates (the owner, 2026-12-31):
   - [Azure](https://learn.microsoft.com/en-us/azure/ai-services/content-safety/language-support), which does not name Polish among the languages it
     was trained on. OpenAI [names it](https://openai.com/index/upgrading-the-moderation-api-with-our-new-multimodal-moderation-model/).
   - [Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-content-filters.html), with no category for self-harm.
-- Speech: Whisper on sound as a phone sends it; whole numbers, wrong digits and wrong words apart. A policy number has no check digit, so
+- Speech (`experiments/speech.py`): Whisper on sound as a phone sends it; whole numbers, wrong digits and wrong words apart. A policy number has no check digit, so
   the agent reads it back and the customer says yes. Decision [0029](decisions/0029-speech.md).
-- Sorting: one label of ten on a message, by a small model, an LLM and a trained classifier; right answers, time and cost. Decision
+- Sorting (`make compare-sorting`): one label of ten on a message, by a small model, an LLM and a trained classifier; right answers, time and cost. Decision
   [0028](decisions/0028-sorting.md).
-- Events: a consumer that is killed in the middle gives each customer one task. Decision [0027](decisions/0027-events.md).
+- Events (`experiments/events_twice.py`): a consumer that is killed in the middle gives each customer one task. Decision [0027](decisions/0027-events.md).
 
 How the tables of `src/konsultant_ai/agent/store.py` change with time: decision [0030](decisions/0030-changing-tables.md), and a test that adds a
 column to a database that already has rows.

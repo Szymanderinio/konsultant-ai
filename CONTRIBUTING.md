@@ -45,10 +45,16 @@ make compare-agent      # the agent on 20 scripted conversations, 4 times each; 
 make hand-offs          # what a consultant gets, on 10 other conversations, 4 times each; about 1 USD
 make compare-guards     # the filters for attacks on 226 texts and 1000 of MASSIVE; 5 GB of models, about 0.15 USD
 make compare-harm       # the filters for a crisis and a threat on 410 messages and 1000 of MASSIVE; about 0.50 USD
+make compare-sorting    # four models that tell what a customer wants, on 300 messages; about 0.10 USD
 make compare-masking    # what the masking lets through on 1100 messages; free, a few seconds
 make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
                         # Polish spaCy model, 27 MB, GPL-3.0 (see the README)
 ```
+
+Two filters need their terms accepted on Hugging Face and `hf auth login`: Llama Prompt Guard 2 (`make compare-guards`) and Bielik Guard
+(`make compare-harm`). `make compare-sorting` asks two local models, one at a time: Bielik in Ollama, and basal through its own server, on Apple
+Silicon: `pip install "basal-engine[mlx]==3.0.7"` in an environment of its own, then the command above `BASAL` in
+`src/konsultant_ai/evaluation/compare_sorting.py`. `ONLY=haiku` or `ONLY=regression` runs without them.
 
 ## A unit of work
 

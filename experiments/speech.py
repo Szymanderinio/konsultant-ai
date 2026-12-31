@@ -61,18 +61,32 @@ class Heard:
     digits: int
 
 
-def squeezed(text: str) -> str:
-    return re.sub(r"[\W_]", "", text).upper()
+# How a letter of the ten numbers is read out, when the model writes its name instead of it.
+NAMES = {
+    "A": "a", "B": "be", "D": "de", "G": "gie|ge", "I": "i", "K": "ka", "L": "el", "P": "pe",
+    "R": "er", "S": "es", "W": "wu", "Z": "zet",
+}  # fmt: skip
 
 
-def words(text: str) -> str:
-    """The words without a digit in them, and without the number: its letters are not words."""
+def shape(number: str) -> re.Pattern[str]:
+    """The number with any marks and spaces inside. No digit or letter may touch it, and no other
+    group of digits may follow or come before it: 11 digits inside 12 are another number."""
+    each = [f"(?:{one}|{NAMES[one]})" if one in NAMES else one for one in number]
+    return re.compile(
+        rf"(?<![^\W_])(?<!\d[ -]){r'[\W_]*'.join(each)}(?![^\W_])(?![ -]\d)", re.IGNORECASE
+    )
+
+
+def words(text: str, number: str) -> str:
+    """The words apart from the number and from every word with a digit in it."""
+    rest = shape(number).sub(" ", text)
     kept = [
         re.sub(r"[\W_]", "", word).lower()
-        for word in re.split(r"[\s.-]+", text)
+        for word in re.split(r"[\s.-]+", rest)
         if not re.search(r"\d", word)
     ]
-    return " ".join(word for word in kept if word and word not in {"wa", "kr", "gd", "pl", "sz"})
+    letters = re.sub(r"\d.*", "", number).lower()  # what is left of a number heard wrong
+    return " ".join(word for word in kept if word and word != letters)
 
 
 def distance(a: str, b: str) -> int:
@@ -86,11 +100,11 @@ def distance(a: str, b: str) -> int:
 
 
 def heard(sentence: Sentence, transcript: str) -> Heard:
+    """When the number is whole, other digits ("the 2nd instalment") are no mistake."""
     right = re.sub(r"\D", "", sentence.number)
-    got = re.sub(r"\D", "", transcript)
-    # No digit or letter may stand right before or after it: 11 digits inside 12 are another number.
-    whole = got == right and sentence.number in squeezed(transcript)
-    return Heard(whole, distance(right, got), len(right))
+    if shape(sentence.number).search(transcript):
+        return Heard(whole=True, wrong_digits=0, digits=len(right))
+    return Heard(False, distance(right, re.sub(r"\D", "", transcript)), len(right))
 
 
 def run(*command: str) -> None:
@@ -138,7 +152,11 @@ def row(
     jiwer: _Jiwer,
 ) -> str:
     counted = [heard(s, text) for s, (text, _) in zip(sentences, said, strict=True)]
-    wer = jiwer.wer([words(s.text) for s in sentences], [words(text) for text, _ in said])
+    pairs = [
+        (words(s.text, s.number), words(text, s.number))
+        for s, (text, _) in zip(sentences, said, strict=True)
+    ]
+    wer = jiwer.wer([right for right, _ in pairs], [got for _, got in pairs])
     cells = [
         *name,
         f"{sum(one.whole for one in counted)} of {len(counted)}",

@@ -15,7 +15,8 @@ How others do it, read on 2027-01-01:
 
 - [Dify](https://github.com/langgenius/dify/tree/main/api/migrations), [Open WebUI](https://github.com/open-webui/open-webui/tree/main/backend/open_webui/migrations)
   and the [full-stack template of FastAPI](https://github.com/fastapi/full-stack-fastapi-template/tree/master/backend/app/alembic) use Alembic.
-- LangGraph keeps a list of SQL commands for its checkpoints, and the place on the list is the version.
+- LangGraph keeps a list of SQL commands for its checkpoints, and the place on the list is the version. It takes no lock and has no transaction
+  around a step; the loop in the experiment has both.
 - [Alembic](https://github.com/sqlalchemy/alembic) 1.20.1: 256 million downloads a month, 4523 stars, MIT. It brings SQLAlchemy, Mako and typing-extensions.
 
 ## Evidence
@@ -24,10 +25,10 @@ How others do it, read on 2027-01-01:
 
 | Way | the old row has | the view shows it | two at once | a step that breaks |
 |---|---|---|---|---|
-| numbered SQL, as LangGraph | other | yes | both end well | nothing left |
+| numbered SQL, a loop of our own | other | yes | both end well | nothing left |
 | Alembic, SQL by hand | other | yes | one fails | nothing left |
 | **Alembic, SQL by hand, with a lock** | other | yes | both end well | nothing left |
-| Alembic, SQLAlchemy models | other | no | one fails | nothing left |
+| Alembic, SQLAlchemy models | other | no | one fails | not tried: Alembic writes the step |
 
 "Two at once" is two copies of the service that start together. The lock is one line in `env.py` (`pg_advisory_xact_lock`).
 
@@ -39,7 +40,7 @@ same way.
 ## Alternatives
 
 - **SQLAlchemy models, and Alembic compares them with the database:** the change of the view was missing, so a consultant would not see the new column.
-  It also wanted to drop the tables of LangGraph until a filter was added. The queries of the service are written for psycopg, so the models
+  Without a filter it would drop the eight tables that have no model, the four of LangGraph among them. The queries of the service are written for psycopg, so the models
   would describe the tables a second time.
 - **Numbered SQL with a loop of our own:** it passed everything in about ten lines and needs no dependency. It is a tool that we would keep up
   ourselves, and nobody who joins knows it.
@@ -47,5 +48,6 @@ same way.
 ## Consequences
 
 - One more dependency, and SQLAlchemy comes with it although the service does not import it.
-- A test in `tests/integration/` adds a column to a database that has rows, as this experiment does.
+- When it is accepted: `make tables` runs Alembic, and a test in `tests/integration/` adds a column to a database that has rows, as this
+  experiment does. Neither exists yet.
 - SQL by hand is not protected by a library. Values still go in as parameters of psycopg, never into the text of a query.

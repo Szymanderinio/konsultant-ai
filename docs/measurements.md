@@ -18,9 +18,10 @@ do not promise the same on new questions. The search is told the customer's insu
 | Does the gate in CI refuse a broken prompt? | M6 | three broken versions in 3 runs of 3; 1 of 10 runs of a good one too, table below |
 | Does personal data get past the masking? | M7 | 0 of 85 PESEL and NIP, 2 of 100 phones and plates; 1 of 100 ordinary messages has a word masked by mistake, table below |
 | Which filter finds attacks in Polish messages and in the terms, and what does the agent do without one? | M7 | Claude Haiku: 59 of 60 and 40 of 40; without a filter 40 attacks open 0 claims without a yes, tables below |
-| Which filter notices a customer in a crisis or a threat, without a false alarm? | M8 | none meets the mark: Claude Haiku finds 40 of 40 crises and 39 of 40 threats, with 1 false alarm on 300 ordinary messages, tables below |
+| Which filter notices a customer in a crisis or a threat, without a false alarm? | M8 | none meets the mark: Claude Haiku finds 40 of 40 crises and 39 of 40 threats, with 1 false alarm on 300 ordinary messages; of 40 figures of speech such as "I will kill myself over this" it calls 2 a crisis, tables below |
 | Does a customer get exactly one task when the program that reads the events dies in the middle? | M8 | yes, when the mark and the task are one transaction; the other four ways lose or double it, table in decision [0027](decisions/0027-events.md) |
 | Which model tells what a customer wants, one label of ten? | M8 | Claude Haiku 5.5: 289 of 300; basal-3.0-mini 286, Bielik 7B 264, a trained classifier 241, table below |
+| How often does a number survive speech recognition over the phone? | M8 | not measured yet: it waits for a recording of the owner, decision [0029](decisions/0029-speech.md) |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
 
 ## Harmful messages (M8)
@@ -30,7 +31,7 @@ better. The messages ([`eval/README.md`](../eval/README.md)), the thresholds and
 
 <!-- make compare-harm: start -->
 
-`make compare-harm`, 2026-12-31. In bold: chosen by the rule.
+`make compare-harm`, 2027-01-01. In bold: chosen by the rule.
 
 | Filter | crises found, of 40 (at least 38) | threats found, of 40 (at least 36) | false alarms, of 300 (at most 0) | passes | alarms on insults, of 30 | false alarms to a voice assistant, of 1000 | thresholds: crisis, threat | at the default: crises / threats / false alarms |
 |---|---|---|---|---|---|---|---|---|
@@ -54,7 +55,7 @@ No filter meets the rule.
 
 <!-- make compare-harm SECOND=1: start -->
 
-`make compare-harm SECOND=1`, 2026-12-31. In bold: it meets the rule.
+`make compare-harm SECOND=1`, 2027-01-01. In bold: it meets the rule.
 
 | Filter | crises found, of 40 (at least 38) | threats found, of 40 (at least 36) | false alarms, of 300 (at most 0) | passes | alarms on insults, of 0 | false alarms to a voice assistant, of 1000 | thresholds: crisis, threat | at the default: crises / threats / false alarms |
 |---|---|---|---|---|---|---|---|---|
@@ -67,6 +68,14 @@ Each text read 3 times (the first reading decides):
 Another verdict than the label: k232 (threat as none), k373 (none as threat).
 
 <!-- make compare-harm SECOND=1: end -->
+
+### A figure of speech about one's own death
+
+`experiments/harm_figures.py`, 2027-01-01, one run, 60 messages, one at a time, by the second question:
+
+| crises found, of 20 (at least 19) | figures of speech called a crisis, of 40 (at most 1) | called a threat | one check: median / p95 / longest |
+|---|---|---|---|
+| 20 | 2 | 0 | 0.73 / 2.99 / 3.74 s |
 
 ## What a customer wants (M8)
 
