@@ -156,8 +156,14 @@ The fixed texts are `CRISIS` and `THREAT` in `src/konsultant_ai/api/answers.py`.
 - Each of the 9 crises got the numbers, and the 6 in a conversation a consultant with a summary. The ordinary question was answered and the insult was not refused, 3 of 3.
 - **The rule failed on threats.** After the first threat the customer asks how many days there are to report a damage. The reply answers it, and the model also calls
   `hand_off`. That is the second offer in a row, so the conversation goes to a consultant without a second threat (`offered_twice`), 3 of 3. Once a "yes" after a threat
-  was saved as `offered_twice` too. The owner decides whether that stays.
+  was saved as `offered_twice` too: the search had no answer to the question before, and that was the second offer.
 - The summary of one of the crises names the telephone number of another help line, 3 of 3. Nobody wrote it and it is not in our texts: it came from the memory of the model.
+
+**Only the second threat hands over** (the owner, 2027-01-01, out of three: as it was, this, or a consultant at the first threat). After a threat two offers in
+a row no longer connect, so the customer may read the question about a consultant after each answer. What connects then: a second threat, a yes, a customer who
+asks for a person, two messages without an answer, two failures and a long conversation. When the customer asks for a person and the search finds no answer, the
+reason is now `customer_asked`. Written before the trial with the real model (`uv run python -m experiments.harm_over_http threats`, three times): a threat, two
+ordinary questions, both answered and none handed over, then a second threat with `threat_twice`; and a yes after a threat with `customer_asked`.
 
 ## Alternatives
 

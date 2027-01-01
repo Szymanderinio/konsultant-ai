@@ -5,7 +5,7 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncGenerator, Generator, Mapping, Sequence
-from contextlib import aclosing, contextmanager
+from contextlib import aclosing, contextmanager, suppress
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal, Protocol, cast
@@ -37,6 +37,7 @@ from konsultant_ai.agent.state import (
     Update,
     counted,
     from_customer,
+    is_yes,
     later,
     next_turn,
 )
@@ -249,7 +250,10 @@ class Steps:
             empty=empty,
             policy_number=policy,
         )
-        update |= await self._settle(later(state, update), runtime, because)
+        if because and _asks_for_a_person(calls):
+            update |= await self._connect(later(state, update), runtime, "customer_asked", because)
+        else:
+            update |= await self._settle(later(state, update), runtime, because)
         connected = bool(update.get("reason"))
         told = [end.content for _, end in ends]
         if connected:
@@ -422,7 +426,9 @@ class Steps:
             return Update()
         if state["empty"] >= TWICE:
             return await self._connect(state, runtime, "no_answer_twice", because, texts)
-        if state["offered_before"]:
+        # After a threat the model offers a person again and again, so two offers in a row do not
+        # connect then: a second threat does, or the customer's yes.
+        if state["offered_before"] and (not state.get("threats", 0) or is_yes(state["said"] or "")):
             return await self._connect(state, runtime, "offered_twice", because, texts)
         _write(runtime, Offered(because))
         return Update(offered=True)
@@ -447,6 +453,15 @@ class Steps:
         with _tool(turn, "hand_off", hand_off.model_dump()):
             async with asyncio.timeout(STORE_S):
                 await self._records.hand_off(turn.conversation, hand_off)
+
+
+def _asks_for_a_person(calls: Sequence[ToolCall]) -> bool:
+    """A call that cannot be read is answered in its own step."""
+    for call in calls:
+        with suppress(ValidationError):
+            if call.name == "hand_off":
+                return HandOffTo.model_validate_json(call.arguments).reason == "customer_asked"
+    return False
 
 
 def facts(state: State, reason: Reason, texts: HandOffTo | None = None) -> HandOff:

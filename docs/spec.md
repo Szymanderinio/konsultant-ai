@@ -131,7 +131,7 @@ Search code for M4 to use and a comparison of its variants; the service does not
   (idempotent), `hand_off`; checkpointer in Postgres; `interrupt` before effects (decision 0020).
 - The assistant asks before it hands off. It connects at once when the customer asks for a person, when it
   has no answer twice in a row, at the second failure (a failure counts until the same part works again), and
-  instead of a second offer in a row.
+  instead of a second offer in a row, which does not count after a threat (decision 0026).
 - `make compare-answers` for Sonnet after the upgrade of LiteLLM: at least 131 of 137 good (134 before).
 
 `make test-integration`, real Postgres and scripted replies of the model:

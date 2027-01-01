@@ -71,7 +71,7 @@ Limits of the parts:
    that runs again, another conversation).
 6. **Hand-off.** The model calls `hand_off` with what it saw: the customer asked, is upset, or wants something out of
    scope. Code decides: asked, connect at once; the other two, offer first. Code connects by itself after the
-   second empty answer in a row, the second failure, a second offer in a row and at the limit of point 8.
+   second empty answer in a row, the second failure, a second offer in a row (not after a threat, [0026](0026-harmful-messages.md)) and at the limit of point 8.
 7. **Summary.** The model writes what the customer wants and at most 500 characters. Code adds the reason, the policy
    number, the claim number, the tools that ran and what failed. In two trial runs the model chose a wrong reason
    from a list, so a reason that code knows is never the model's. Without a reply of the model the hand-off goes

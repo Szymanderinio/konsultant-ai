@@ -27,7 +27,7 @@ from psycopg.rows import dict_row
 from psycopg.sql import SQL, Identifier
 from qdrant_client import AsyncQdrantClient
 
-from konsultant_ai.agent.agent import HandedOffError, NothingToConfirmError, is_yes, open_agent
+from konsultant_ai.agent.agent import HandedOffError, NothingToConfirmError, open_agent
 from konsultant_ai.agent.events import (
     AgentEvent,
     Checking,
@@ -40,6 +40,7 @@ from konsultant_ai.agent.events import (
 )
 from konsultant_ai.agent.handoff import HandOff
 from konsultant_ai.agent.policies import Policy, load_policies
+from konsultant_ai.agent.state import is_yes
 from konsultant_ai.agent.steps import Records
 from konsultant_ai.agent.store import Claim, Conversation, Store, create_tables, in_schema
 from konsultant_ai.agent.tools import open_calls

@@ -18,7 +18,7 @@ from pydantic import SecretStr
 
 from konsultant_ai.agent import agent as agent_module
 from konsultant_ai.agent import steps
-from konsultant_ai.agent.agent import Agent, HandedOffError, NothingToConfirmError, is_yes
+from konsultant_ai.agent.agent import Agent, HandedOffError, NothingToConfirmError
 from konsultant_ai.agent.events import (
     AgentEvent,
     Checking,
@@ -31,7 +31,7 @@ from konsultant_ai.agent.events import (
 )
 from konsultant_ai.agent.graph import build
 from konsultant_ai.agent.handoff import HandOff
-from konsultant_ai.agent.state import first_state
+from konsultant_ai.agent.state import first_state, is_yes
 from konsultant_ai.agent.steps import Steps
 from konsultant_ai.agent.store import Claim, open_pool, open_saver
 from konsultant_ai.agent.tools import Sent
@@ -1226,6 +1226,43 @@ async def test_a_yes_after_a_threat_connects() -> None:
     talk = Talk([says("Spokojnie."), hands_off("customer_asked")], harm=Notices(HARMS))
     await talk.says(THREAT)
     assert await talk.says("tak") == [HandedOff("customer_asked")]
+
+
+async def test_a_yes_after_a_threat_connects_whatever_reason_the_model_writes() -> None:
+    talk = Talk([says("Spokojnie."), hands_off("upset")], harm=Notices(HARMS))
+    await talk.says(THREAT)
+    assert await talk.says("Tak.") == [HandedOff("offered_twice", "upset")]
+
+
+TEXTS = {"customer_wants": "termin", "summary": "Pyta o termin."}
+
+
+@pytest.mark.parametrize("found", [True, False])
+async def test_between_two_threats_no_offer_connects(found: bool) -> None:
+    """The model goes on offering a person for the first one, and a question may have no answer."""
+    asks_and_offers = calls(
+        ("search_terms", {"question": "?"}), ("hand_off", {"reason": "upset", **TEXTS})
+    )
+    replies = [says("Spokojnie."), asks_and_offers, asks_and_offers, says("Spokojnie.")]
+    answers = [ANSWER, ANSWER] if found else [NOTHING_FOUND, ANSWER]
+    talk = Talk([*replies, hands_off("upset")], answers, harm=Notices(HARMS))
+    await talk.says(THREAT)
+    offers = [*ANSWER, Offered("upset")] if found else [Offered("not_in_terms")]
+    assert await talk.says("Ile mam dni?") == [Checking(), *offers]
+    assert await talk.says("A za granicą?") == [Checking(), *ANSWER, Offered("upset")]
+    assert talk.records.hand_offs == {}
+    assert await talk.says(THREAT) == [HandedOff("threat_twice", "threat")]
+
+
+@pytest.mark.parametrize("before", [THREAT, "To kpina!"])
+async def test_a_yes_connects_also_when_the_same_reply_finds_no_answer(before: str) -> None:
+    both = calls(
+        ("search_terms", {"question": "?"}), ("hand_off", {"reason": "customer_asked", **TEXTS})
+    )
+    talk = Talk([hands_off("upset"), both], [NOTHING_FOUND], harm=Notices(HARMS))
+    await talk.says(before)
+    assert await talk.says("tak") == [Checking(), HandedOff("customer_asked", "not_in_terms")]
+    assert (talk.hand_off.reason, talk.hand_off.summary) == ("customer_asked", TEXTS["summary"])
 
 
 async def test_a_threat_right_after_an_offer_connects() -> None:

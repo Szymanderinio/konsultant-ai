@@ -24,6 +24,9 @@ class SavedClaim(TypedDict):
     description: str
 
 
+YES = {"tak", "yes"}
+
+
 class Answer(TypedDict):
     """To the question whether to open a claim. `said`: the customer wrote something else."""
 
@@ -104,6 +107,11 @@ def next_turn(state: State) -> Update:
         offered_before=state["offered"],
         claim=None,
     )
+
+
+def is_yes(said: str) -> bool:
+    """Only the word itself: "tak, ale data jest zła" is not a yes."""
+    return said.strip().rstrip(".!").casefold() in YES
 
 
 def from_customer(said: str | None, today: date, notes: Sequence[str]) -> Sent:

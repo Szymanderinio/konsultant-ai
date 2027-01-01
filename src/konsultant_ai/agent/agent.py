@@ -24,7 +24,7 @@ from konsultant_ai.agent.events import (
 )
 from konsultant_ai.agent.graph import Graph, build
 from konsultant_ai.agent.handoff import HandOff
-from konsultant_ai.agent.state import Answer, SavedClaim, State, Turn, first_state
+from konsultant_ai.agent.state import Answer, SavedClaim, State, Turn, first_state, is_yes
 from konsultant_ai.agent.steps import STORE_S, Answers, Records, StepModel, Steps, facts
 from konsultant_ai.agent.store import Claim, Conversation, Language, Store, open_pool, open_saver
 from konsultant_ai.answering.answer import Text
@@ -34,7 +34,6 @@ from konsultant_ai.guardrails.personal import Masked, hide, put_back, shown
 
 log = logging.getLogger(__name__)
 
-YES = {"tak", "yes"}
 # After these the customer has the whole answer, and a failure behind it is only in the log.
 LAST = {event.__name__ for event in (HandedOff, Offered, Opened, ToConfirm)}
 CONNECTIONS = 10
@@ -68,11 +67,6 @@ class HandedOffError(Exception):
 
 class NothingToConfirmError(Exception):
     """The customer pressed a button that is no longer there."""
-
-
-def is_yes(said: str) -> bool:
-    """Only the word itself: "tak, ale data jest zła" is not a yes."""
-    return said.strip().rstrip(".!").casefold() in YES
 
 
 class Agent:
