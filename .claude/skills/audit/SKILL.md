@@ -15,7 +15,10 @@ has written nothing for ten minutes, look at its last command.
 1. **Gates:** `make ci-fresh` and `make test-integration` pass. The first one has no `data/`, like GitHub, so a test that
    needs a model from this disk fails there. Any `# pyright: ignore`, `# noqa` or
    per-file ignore added since the last audit has a reason next to it, or goes.
-2. **Tests:** for each test file changed since the last audit, pick its most important test, break the
+2. **Tests:** scenarios first. For every criterion of the milestone and every path that changed, write what can happen before
+   opening a test: the usual case, the edges, each dependency that fails or is slow, two at once, somebody who leaves in the
+   middle, a restart, a database that already has rows. Then name the test of each. One without a test is a finding, also when
+   every line is covered. Then the tests that exist: for each test file changed since the last audit, pick its most important test, break the
    code it guards for a moment, and confirm it fails (then restore). Report any test that did not.
    Do the same to the wiring behind every number in `docs/measurements.md`: the loop that computes it, the filter,
    the settings and prefixes it passes on. Pure functions with good tests hide an untested loop.
@@ -51,6 +54,16 @@ has written nothing for ten minutes, look at its last command.
 9. **Lessons:** each lesson that happened twice became a test, a hook or a rule.
 10. **Dependencies:** `uv tree --outdated --depth 1` and `uv lock --upgrade --dry-run`: list updates;
    upgrade only in its own commit with `make ci` green.
+11. **Code quality and speed** of what was added since the last audit (`git diff <commit of its report> -- src tools`), by a reader
+   who did not write it:
+   - Simpler: what cannot be followed at once; what is more general than today's need; what the repository, the standard library or
+     a dependency has already; the same code twice; code that nothing calls; a name or a docstring that no longer fits.
+   - Faster and cheaper, where a customer waits: the queries, the calls of a model and the tokens of one message; what runs one after
+     another and could run together; what is computed again for every message; a query that reads a whole table (`explain analyze`).
+   - Slower elsewhere: the commands that use a changed function run before and after. A lock of 2027-01-01 made `make compare-agent`
+     almost twice as slow, and no test was red.
+   Speed is corrected only with a measurement before and after on the same data; without a gain the simpler code stays. A change of
+   shape keeps the behaviour: the same tests are green before it and after it.
 
 ## Output
 

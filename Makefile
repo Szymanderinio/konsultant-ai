@@ -96,5 +96,7 @@ github-links:  ## after a merge: every link of the README and CONTRIBUTING.md, a
 ci: lint docs-check audit-due test  ## what every commit must pass
 
 ci-fresh:  ## before a push: `make ci` as GitHub runs it, in a new clone of the last commit
-	@d=$$(mktemp -d) && (git clone -q . "$$d/repo" && cd "$$d/repo" && uv sync --locked -q && $(MAKE) ci); \
+	@# Port 9 has nothing behind it: the services and the models of this laptop are out of reach.
+	@d=$$(mktemp -d) && export HF_HOME="$$d/models" QDRANT_URL=http://127.0.0.1:9 \
+		REDIS_URL=redis://127.0.0.1:9 POSTGRES_DSN=postgresql://127.0.0.1:9/none && (git clone -q . "$$d/repo" && cd "$$d/repo" && uv sync --locked -q && $(MAKE) ci); \
 	code=$$?; rm -rf "$${d:?}"; exit $$code

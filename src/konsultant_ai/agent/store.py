@@ -211,9 +211,10 @@ def upgrade(dsn: str) -> None:
         command.upgrade(config, "head")
 
 
-async def _locked(connection: AsyncConnection) -> bool:
-    """Until the connection closes."""
-    found = await connection.execute("select pg_try_advisory_lock(%s)", (TABLES_LOCK,))
+async def lock_tables(connection: AsyncConnection) -> bool:
+    """Until the connection closes. Of one schema: `make compare-agent` has many at once."""
+    query = "select pg_try_advisory_lock(%s, hashtext(coalesce(current_schema(), '')))"
+    found = await connection.execute(query, (TABLES_LOCK,))
     return await found.fetchone() == (True,)
 
 
@@ -221,12 +222,12 @@ async def create_tables(dsn: str, policies: Sequence[Policy]) -> None:
     """A policy that is already there stays as it is. Without a deadline: an index of LangGraph is
     built when every transaction in the database has ended, and each answer to a customer is one."""
     async with (
-        await AsyncConnection.connect(dsn, autocommit=True) as alone,
+        await AsyncConnection.connect(dsn, autocommit=True, connect_timeout=WAIT_S) as alone,
         open_pool(dsn, 1, deadline=False) as pool,
     ):
         # LangGraph takes no lock for its tables. Asked again and again: a query that waits for a
         # lock is a transaction too, and the index of the one who has it would wait for its end.
-        while not await _locked(alone):  # noqa: ASYNC110 (the other one may be in another process)
+        while not await lock_tables(alone):  # noqa: ASYNC110 (the other one may be in another process)
             await asyncio.sleep(0.1)
         await AsyncPostgresSaver(pool).setup()
         await asyncio.to_thread(upgrade, dsn)

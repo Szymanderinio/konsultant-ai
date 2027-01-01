@@ -55,7 +55,8 @@ a person got none, and the next one got an error (found by an audit on 2027-01-0
 [Squawk](https://github.com/sbdchd/squawk/blob/master/docs/docs/safe_migrations.md) says one second for example and to try again,
 [GitLab](https://docs.gitlab.com/development/migration_style_guide/) tries up to 50 times by itself.
 
-**LangGraph makes its tables without a lock,** so two `make tables` at once on an empty database broke. `create_tables` lets in one at a time.
+**LangGraph makes its tables without a lock,** so two `make tables` at once on an empty database broke. `create_tables` lets in one at a time for
+each schema. One for the whole database made `make compare-agent`, where every conversation has a schema, almost twice as slow (36 s against 21 s).
 
 `tests/integration/test_migrations.py` has the four columns of the table above, and a database from before Alembic.
 
@@ -72,6 +73,8 @@ a person got none, and the next one got an error (found by an audit on 2027-01-0
 
 - One more dependency, and SQLAlchemy comes with it: the service loads it at start and makes no query with it.
 - While many customers are being answered a step may have to be run several times: it does not try again by itself.
+- A step with `autocommit_block()`, the way of Alembic to build an index `concurrently`, loses the limit, the lock and "all or none" from there on. No step
+  does it today; the first one that does sets `lock_timeout` again.
 - There is no way back: a step has no `downgrade`. A mistake is corrected by the next step.
 - Nobody writes the step for us: without models Alembic cannot compare, so a person writes `op.add_column` and the view.
 - SQL by hand is not protected by a library. Values still go in as parameters of psycopg, never into the text of a query.

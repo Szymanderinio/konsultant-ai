@@ -23,7 +23,14 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 from konsultant_ai.agent import store
 from konsultant_ai.agent.handoff import HandOff
 from konsultant_ai.agent.migrations.versions.v0001_first_tables import TABLES
-from konsultant_ai.agent.store import Store, create_tables, in_schema, open_pool, upgrade
+from konsultant_ai.agent.store import (
+    Store,
+    create_tables,
+    in_schema,
+    lock_tables,
+    open_pool,
+    upgrade,
+)
 from konsultant_ai.config import Settings
 from tests.fakes import POLICY
 
@@ -123,7 +130,7 @@ async def test_a_step_gives_up_before_a_customer_has_to(
         service = Store(pool, turns)
         async with service.turn(await service.start("PZU", "pl")) as conversation:
             step = asyncio.create_task(asyncio.to_thread(upgrade, dsn))
-            while not await ask(dsn, waiting):  # noqa: ASYNC110 (Postgres sends no event)
+            while not step.done() and not await ask(dsn, waiting):  # noqa: ASYNC110 (Postgres sends no event)
                 await asyncio.sleep(0.05)
             hand_off = HandOff(reason="customer_asked", tools=[], failed=[])
             await service.hand_off(conversation, hand_off)
@@ -138,6 +145,13 @@ async def test_the_first_tables_can_be_made_by_several_at_once(dsn: str) -> None
     """LangGraph takes no lock for its own."""
     _ = await asyncio.gather(*(create_tables(dsn, [POLICY]) for _ in range(3)))
     assert await ask(dsn, "select number from policies") == [(POLICY.number,)]
+
+
+async def test_the_tables_of_one_schema_do_not_wait_for_another(dsn: str) -> None:
+    other = in_schema(Settings().postgres_dsn.get_secret_value(), "somebody_else")
+    async with await AsyncConnection.connect(other, autocommit=True) as busy, asyncio.timeout(10):
+        assert await lock_tables(busy)
+        await create_tables(dsn, [POLICY])
 
 
 async def test_the_steps_do_not_run_on_the_event_loop(
@@ -165,7 +179,7 @@ async def test_a_command_in_the_terminal_changes_the_database_of_the_settings(ds
     assert await ask(dsn, "select version_num from alembic_version") == [("0001",)]
 
 
-def test_steps_that_two_people_wrote_at_the_same_time_can_be_joined(tmp_path: Path) -> None:
+async def test_steps_that_two_people_wrote_at_the_same_time_can_be_joined(tmp_path: Path) -> None:
     steps = tmp_path / "steps"
     shutil.copytree(store.MIGRATIONS, steps)
     for name in ("a", "b"):
@@ -174,7 +188,12 @@ def test_steps_that_two_people_wrote_at_the_same_time_can_be_joined(tmp_path: Pa
     config = Config()
     config.set_main_option("script_location", str(steps))
     _ = command.merge(config, ["a", "b"], message="both", rev_id="c")
-    assert ScriptDirectory.from_config(config).get_heads() == ["c"]
+    script = ScriptDirectory.from_config(config)
+    assert script.get_heads() == ["c"]
+    # What the template writes passes `make lint`.
+    lint = ("uv", "run", "--no-sync", "ruff", "format", "--check", "--config", "pyproject.toml")
+    run = await asyncio.create_subprocess_exec(*lint, script.get_revision("c").path)
+    assert await run.wait() == 0
 
 
 async def test_two_copies_of_the_service_can_start_together(
