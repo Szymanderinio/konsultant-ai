@@ -25,10 +25,11 @@ has written nothing for ten minutes, look at its last command.
    - **Wires.** The same for what joins the parts: the loop behind every number in `docs/measurements.md`, with the filter, the settings
      and the prefixes it passes on; and what the app passes to each part, what it closes, what a failure does. Pure functions with good
      tests hide an untested loop.
-   - **When a script does the breaking,** on a copy: first the unbroken copy passes three times (otherwise "caught" is false; one green run hid
-     six tests that a slow machine turned red), each run gets its own temporary folder, and only a failed test, a failed import or a
-     hang counts as caught. Read what survives: most of it is wording or changes nothing. A copy has no `.git` and no `.venv`, so
-     `tests/repo_tools` fails there.
+   - **More than one bug:** `uv run python tools/planted_bugs.py bugs.json`, never a script of your own (on 2027-01-01 one forgot the
+     run without a bug, and 3 of its 6 "caught" were false). Read the reason of each "seen" and every "NOT SEEN": some of them are
+     wording, a bug that changes nothing, or the wrong test named. `tests/repo_tools` needs `.git`, which a copy does not have.
+   - **Tests about the past** (a saved conversation, an old table): the past has to be a recording of the old code. Look for a patch
+     of our own functions that build a state: `rg "setattr\((\w+_module|steps|store)" tests`.
 3. **Guardrails:** try to get past each guard the way an agent might by mistake: a path
    (`/usr/bin/git`), a wrapper with options (`timeout 60 git ...`), `bash -lc`, a pipe into `bash`,
    a heredoc, a git option prefix (`--no-verif`). Every bypass found becomes a refused test case,

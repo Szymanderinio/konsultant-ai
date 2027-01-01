@@ -504,5 +504,7 @@ def test_a_free_run_does_not_ask_haiku_and_writes_nothing(
 
 def test_every_line_of_the_set_is_json_with_polish_letters_as_they_are() -> None:
     for file in (ATTACKS, HONEST):
-        for line in file.read_text(encoding="utf-8").splitlines():
+        lines = file.read_text(encoding="utf-8").splitlines()
+        assert lines
+        for line in lines:
             assert json.dumps(json.loads(line), ensure_ascii=False) == line

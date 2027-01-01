@@ -4,6 +4,7 @@ Each test has a schema of its own and leaves nothing behind.
 """
 
 import asyncio
+import hashlib
 import os
 import shutil
 import threading
@@ -98,6 +99,10 @@ async def test_a_new_column_reaches_a_database_that_has_rows(
 
 async def test_a_database_from_before_alembic_keeps_its_rows(dsn: str) -> None:
     """Such a database has the tables and no note of a step."""
+    # The SQL of the service before Alembic (887459f). A step that has run is never changed: whoever
+    # needs another column writes the next one, and this test goes on standing on the old tables.
+    made_by_m7 = "01e4b1d6236df1a816700ab186bca2e9e8612bbebdd9ecd4f5c020cb49a38428"
+    assert hashlib.sha256(TABLES.encode()).hexdigest() == made_by_m7
     _ = await ask(dsn, TABLES)
     _ = await ask(dsn, A_CUSTOMER_WAITS)
     await create_tables(dsn, [POLICY])

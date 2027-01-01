@@ -71,7 +71,7 @@ tests/
   corpus/       quotes, chunks and tables of the converted documents (`make test-corpus`)
 eval/         golden.jsonl (137 questions), scenarios.jsonl (20 conversations) and how they were made
 data/         sources.toml (URLs and SHA-256, committed); raw/, converted/, cache/, models/ are git-ignored
-tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, readme_media.py
+tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, planted_bugs.py, readme_media.py
 docs/         spec, status, measurements, architecture, decisions/, testing, lessons, audits/
 ```
 

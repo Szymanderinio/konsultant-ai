@@ -101,6 +101,7 @@ testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+empty_parameter_set_mark = "fail_at_collect"  # a glob that finds nothing is no passed test
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra", "-m", "not integration and not corpus"]
 markers = [
     "integration: needs the services from compose.yaml (make up)",
