@@ -40,7 +40,8 @@ has written nothing for ten minutes, look at its last command.
    what a guard does names the cases, and each case is a test; `docs/status.md`
    matches the code; `CLAUDE.md` rules still describe how work is done; module docstrings match. A number from somebody else's
    page is read there again: the text says what it counts, and on which data. Every outside link of a changed document is opened: does it
-   answer, and does the page say what we say it does?
+   answer, and does the page say what we say it does? "Others do it so" names the part that they do: their code is opened and that part is
+   looked for, not only the name of the tool.
    Cold start: give a fresh agent only the repository and ask it to plan the next milestone (files,
    layer, criteria, commands, cost, how it reaches `main`). Each wrong or missing answer is a defect of
    the docs.

@@ -1,11 +1,12 @@
-"""How does a new column reach a database that already has rows? Three ways on a real Postgres.
+"""How does a new column reach a database that already has rows? Four ways on a real Postgres.
 
     docker compose up -d --wait postgres
     uv run --with alembic==1.20.1 python -m experiments.new_column
 
 The tables of today get a customer and a hand-off, then `hand_offs` gets a column `topic`. The ways:
-SQL with numbers and a small loop of our own; Alembic with SQL written by hand; Alembic with models
-of SQLAlchemy, which writes the change itself. LangGraph has its tables in the same database, so
+SQL with numbers and a small loop of our own; Alembic with SQL written by hand; Alembic with its own
+functions, and SQL only for the view; Alembic with models of SQLAlchemy, which writes the change
+itself. LangGraph has its tables in the same database, so
 each one has them too. Everything happens in databases of its own, which are dropped at the end.
 """
 
@@ -30,6 +31,19 @@ VIEW: LiteralString = TABLES[TABLES.index("create or replace view") :]
 ADD: LiteralString = "alter table hand_offs add column topic text not null default 'other';"
 WITH_VIEW: LiteralString = f"{ADD}\ndrop view for_consultant;\n{VIEW}"
 BROKEN: LiteralString = "alter table hand_offs add column half text; select no_such_function();"
+# The same two steps in the functions of Alembic, which has none for a view.
+OWN = {
+    WITH_VIEW: f"""
+    topic = sa.Column("topic", sa.Text(), nullable=False, server_default="other")
+    op.add_column("hand_offs", topic)
+    op.execute("drop view for_consultant")
+    op.execute(sa.text({VIEW!r}))
+""",
+    BROKEN: """
+    op.add_column("hand_offs", sa.Column("half", sa.Text()))
+    op.execute("select no_such_function()")
+""",
+}
 
 NUMBERED = """
 import sys
@@ -170,6 +184,14 @@ def alembic_with_a_lock(folder: Path, dsn: str, steps: Sequence[str]) -> list[st
     return alembic(folder, dsn, steps, lock=lock)
 
 
+def alembic_own_functions(folder: Path, dsn: str, steps: Sequence[str]) -> list[str]:
+    command = alembic_with_a_lock(folder, dsn, steps)
+    step = folder / "migrations" / "versions" / "001.py"
+    head, _, _ = step.read_text(encoding="utf-8").partition("    op.execute")
+    _ = step.write_text(head + OWN[steps[1]].lstrip("\n"), encoding="utf-8")
+    return command
+
+
 def alembic_with_models(
     folder: Path, dsn: str, steps: Sequence[str], *, every: bool = False
 ) -> list[str]:
@@ -187,6 +209,7 @@ WAYS: dict[str, Way] = {
     "numbered SQL, a loop of our own": numbered,
     "Alembic, SQL by hand": alembic,
     "Alembic, SQL by hand, with a lock": alembic_with_a_lock,
+    "Alembic, its own functions, with a lock": alembic_own_functions,
     "Alembic, SQLAlchemy models": alembic_with_models,
 }
 
