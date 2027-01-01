@@ -32,6 +32,9 @@ How others do it, read on 2027-01-01:
 
 "Two at once" is two copies of the service that start together. The lock is one line in `env.py` (`pg_advisory_xact_lock`).
 
+**A fifth way, written down before it ran:** Alembic with its own functions (`op.add_column`), SQL by hand only for the view, and the same lock.
+It takes the place of SQL by hand when all four columns read the same as in the row in bold.
+
 ## Decision
 
 Alembic, with SQL written by hand in each step and the lock. The first step is today's `TABLES`, so a new database and an old one go the
