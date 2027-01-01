@@ -230,6 +230,26 @@ def test_a_picture_and_a_link_to_a_file_that_is_no_python_are_committed(repo: Pa
 
 
 @pytest.mark.parametrize(
+    ("staged", "committed"), [("a.py", False), ("pyproject.toml", False), ("docs/a.md", True)]
+)
+def test_a_type_warning_anywhere_stops_a_commit_of_code(
+    repo: Path, staged: str, committed: bool
+) -> None:
+    (repo / ".venv/bin").mkdir(parents=True)
+    (repo / ".venv/bin/basedpyright").symlink_to(ROOT / ".venv/bin/basedpyright")
+    # `make lint` refuses a warning too, and that one is easy to miss.
+    (repo / "other.py").write_text("def f(a):\n    return a\n")
+    (repo / staged).parent.mkdir(exist_ok=True)
+    (repo / staged).write_text("")
+    git(repo, "add", staged)
+
+    result = git(repo, "commit", "-m", "feat: x")
+
+    assert (result.returncode == 0) == committed, result.stderr
+    assert committed or ("the types are wrong" in result.stderr and "other.py" in result.stderr)
+
+
+@pytest.mark.parametrize(
     ("staged", "check", "committed"),
     [
         ("eval/labels.jsonl", "assert False", False),

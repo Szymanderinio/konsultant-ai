@@ -78,7 +78,7 @@ Silicon: `pip install "basal-engine[mlx]==3.0.7"` in an environment of its own, 
   `test`, `refactor`, `perf`, `build`, `ci`, `chore`.
 - Body: what changed and why, a few short points.
 - No AI attribution lines. The `commit-msg` hook refuses them; the `pre-commit` hook refuses secrets,
-  `.env` files, raw data, files over 1 MB, Python that ruff refuses, and red unit tests when code,
+  `.env` files, raw data, files over 1 MB, Python that ruff refuses, wrong types, and red unit tests when code,
   tests or data change (12 s), or red tests of the tools when those, the settings or the numbers of the README change (45 s).
 
 ## Guardrails

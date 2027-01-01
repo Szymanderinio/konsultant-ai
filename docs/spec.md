@@ -448,6 +448,7 @@ go there from the laptop.
 - TEI serves bge-m3 and the reranker: batch size against latency.
 - The reranker with 20 and with 50 chunks: p95, and whether the first 5 are the same as on the laptop
   (decision 0017).
+- Before the session, on the laptop: LiteLLM 1.116.0 and Langfuse 5.4.0. They stay when the tests are green and `make gate` passes.
 - The judge of M6: the same 15 marks as on the laptop first (`experiments/judge_again.py`), then its second exam, and only when it
   passes, the answers of Sonnet (`experiments/words_of_answers.py`). The rules are in M6 above, and decision 0022 waits for them.
 

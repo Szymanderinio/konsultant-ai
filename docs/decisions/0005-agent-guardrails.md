@@ -33,7 +33,8 @@ Rules that must always hold are enforced by mechanisms, each tested in `tests/re
   2026-12-21: a `!` negation applies to the rules listed before it).
 - Git hooks (`.githooks/`, installed by `make install`): `pre-commit` refuses `.env` files, raw data,
   files over 1 MB, key-shaped added lines (Anthropic, Langfuse, Hugging Face, AWS, private keys), Python that ruff
-  refuses and, since 2026-12-30, red unit tests, and red tests of the tools when the commit touches them or the documents whose numbers they compare;
+  refuses, since 2026-12-30 red unit tests, and red tests of the tools when the commit touches them or the documents whose numbers they compare, and
+  since 2027-01-01 wrong types anywhere in the repository, warnings too: `make lint` had been red for 19 commits and nobody saw it;
   `commit-msg` enforces English conventional subjects and refuses AI attribution lines.
 - An audit clock: `make ci` fails after 20 commits without a new dated report in `docs/audits/`
   (editing an old report does not reset it; a staged new report lets its own commit pass).
