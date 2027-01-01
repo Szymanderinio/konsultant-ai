@@ -82,9 +82,6 @@ Limits of the parts:
    least 131 of 137 good replies (134 on 2026-12-28; one question changed its mark over three runs, decision 0019; 3 fewer
    is the room we leave, not a computed limit). Otherwise 1.114.2 stays and the order of the blocks is mended by us.
    Result, 2026-12-29: 133, so 1.114.3 stays. The one lost question (q110) changed its mark in decision 0019 too.
-   **1.116.0** (2027-01-01) knows Claude Sonnet 5.6, so the entry that we copied from Sonnet 5.5 goes. Written before the run: it stays when all
-   tests are green, `make gate` passes (at least 19 of 20, decision 0021), and in
-   `experiments/agent_history.py` the API takes a conversation whose older part is as it was.
 
 ## Evidence
 

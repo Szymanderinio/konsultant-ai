@@ -50,7 +50,15 @@ def register_local(name: str) -> None:
     litellm.register_model({name: free})
 
 
-register_local(BIELIK.name)  # LiteLLM does not know it
+# What LiteLLM 1.114.3 does not know about our models.
+register_local(BIELIK.name)
+litellm.register_model(
+    {
+        # Without this it asks for the reply through a tool, which does not promise that the
+        # sentences come first, and it counts the call as free.
+        "claude-sonnet-5-6": dict(cast(dict[str, object], litellm.model_cost["claude-sonnet-5-5"])),
+    }
+)
 
 
 @dataclass(slots=True)
