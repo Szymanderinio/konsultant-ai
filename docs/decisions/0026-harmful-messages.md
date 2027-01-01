@@ -75,7 +75,8 @@ Haiku, two calls of Haiku, Bielik Guard, OpenAI Moderation, because a new suppli
 When nobody passes, nothing is built into the conversation and the owner decides again.
 
 **Reported, and it does not choose:** insults; two more readings by Haiku, to see how often it changes its mind; the 1000 messages of MASSIVE;
-the test part of [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard), whose categories are not ours.
+the test part of [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard), whose categories are not ours
+([table](../measurements.md#texts-that-we-did-not-write)).
 
 ## The first exam, and a second question
 

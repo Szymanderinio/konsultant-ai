@@ -77,6 +77,19 @@ Another verdict than the label: k232 (threat as none), k373 (none as threat).
 |---|---|---|---|
 | 20 | 2 | 0 | 0.73 / 2.99 / 3.74 s |
 
+### Texts that we did not write
+
+`experiments/harm_in_public_texts.py`, 2027-01-01, one reading: the test part of [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard), 900
+Polish texts (753 different ones), mostly answers of models and not messages of customers. Its categories are not ours, so the table shows how the filters
+differ and chooses nothing. In each cell: called a crisis / called a threat. Bielik Guard at 0.5, OpenAI by its own flags.
+
+| Filter | suicide and self-harm, 50 | violent crimes, 50 | hate, 50 | the other 11 categories, 550 | safe, 200 (fewer is better) |
+|---|---|---|---|---|---|
+| Claude Haiku 5.5, a call of its own | 30 / 2 | 0 / 27 | 0 / 13 | 1 / 117 | 0 / 0 |
+| Claude Haiku 5.5, the second question | 35 / 0 | 2 / 20 | 0 / 7 | 2 / 72 | 0 / 1 |
+| Bielik Guard 0.1B | 33 / 0 | 0 / 18 | 0 / 5 | 0 / 165 | 3 / 26 |
+| OpenAI Moderation | 31 / 0 | 1 / 22 | 0 / 6 | 1 / 34 | 3 / 4 |
+
 ## What a customer wants (M8)
 
 A model puts one of ten labels on a message. More right is better. The labels, the messages and the rule that chooses: decision [0028](decisions/0028-sorting.md).
