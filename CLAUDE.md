@@ -32,8 +32,8 @@ Where things are, one place each:
 6. **Secrets stay in `.env`.** Never read, print or copy `.env`; the names are in `.env.example`.
    Code gets a key only as a `SecretStr` field of `Settings` (`src/konsultant_ai/config.py`).
    Errors that leave the process carry the exception type, not its message.
-7. **Paid runs need a yes.** GPU time, Batch API jobs and evaluation runs over ~1 USD start only after
-   the user approved a written cost estimate.
+7. **Paid runs need a yes** to a written cost estimate: GPU time, and every run that calls Claude (20 USD
+   on 2027-01-01, never more). Look for a free way first; stop a run when its rule has failed.
 8. **Decisions are recorded.** A choice someone could reasonably make differently (a library, a model,
    a threshold, a layout) gets a record in `docs/decisions/` from `0000-template.md`, status
    `Proposed` until the user accepts it. Code may build on a `Proposed` record; a record that must be

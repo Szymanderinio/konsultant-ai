@@ -151,6 +151,14 @@ Not chosen: the crisis alone; a third question on new messages; nothing.
 
 The fixed texts are `CRISIS` and `THREAT` in `src/konsultant_ai/api/answers.py`.
 
+**Tried with the real models** (`experiments/harm_over_http.py`, 2027-01-01, six conversations and two single questions, three times each; the rule was written before the run):
+
+- Each of the 9 crises got the numbers, and the 6 in a conversation a consultant with a summary. The ordinary question was answered and the insult was not refused, 3 of 3.
+- **The rule failed on threats.** After the first threat the customer asks how many days there are to report a damage. The reply answers it, and the model also calls
+  `hand_off`. That is the second offer in a row, so the conversation goes to a consultant without a second threat (`offered_twice`), 3 of 3. Once a "yes" after a threat
+  was saved as `offered_twice` too. The owner decides whether that stays.
+- The summary of one of the crises names the telephone number of another help line, 3 of 3. Nobody wrote it and it is not in our texts: it came from the memory of the model.
+
 ## Alternatives
 
 - **Only an alarm, as for attacks:** nobody reads the alarms before M11, and a person in a crisis cannot wait for that.
@@ -163,8 +171,9 @@ The fixed texts are `CRISIS` and `THREAT` in `src/konsultant_ai/api/answers.py`.
 - A customer who swears "I will shoot myself with this app" may get the crisis text and a consultant: 2 of 40 such messages did, both without
   Polish letters. That ends the conversation with the assistant, so its text accuses nobody.
 - The texts are written by Claude, so Haiku may find them more easily than those of people.
-- Every answer waits for a check that took 0.73 s in the middle and 2.99 s at p95. The first words of an answer come after 4.3 s, and the two run side by side.
-- In `POST /answers` the crisis text comes when the first words of the answer would, because both are one stream: after 4.3 s in the middle, and after up to 25 s when
+- Every answer waits for a check that took 0.73 s in the middle and 2.99 s at p95. The two run side by side, and the filter adds no wait that can be seen: first words after
+  3.9 s with it (2027-01-01) and 4.3 s without it (2026-12-28), median of 18.
+- In `POST /answers` the crisis text comes when the first words of the answer would, because both are one stream: after 4.9 to 5.5 s in three tries, and after up to 25 s when
   the search and the model both reach their deadlines. Nobody is told when that customer leaves. In a conversation the text comes with the verdict, but
   not before three saves of the conversation: when Postgres took 2 s for each, it came after 6.1 s.
 - A stop of the service with a time limit can lose a crisis whose verdict has not come, all but its line in the log. Nothing sets such a limit today.

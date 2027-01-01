@@ -55,16 +55,16 @@ known weakness that no milestone removes.
 - **M11:** The originals of phone and plate numbers are kept for good: no job deletes them. A consultant reads them in the view
   `for_consultant`; there is no page.
 - **M11:** Alarms of the filters for attacks and for harm, and the messages that they could not check, are in the log and in Langfuse, and nobody is told.
-- **M8:** The filter for harm is in the conversation, tested with a scripted model. Two runs of the whole service with the real models wait, because the Claude
-  account had no credit on 2027-01-01: `experiments/harm_over_http.py` (what a crisis, a threat and an ordinary message get, and the summary for the consultant) and
-  `experiments/over_http.py` (the wait for the first words, 4.3 s without the filter).
+- **M8:** After a threat the model hands the conversation over at the next ordinary question, 3 of 3, and the owner asked for that only at the second threat
+  ([0026](decisions/0026-harmful-messages.md)). The owner decides whether it stays.
+- **Limit:** A summary for the consultant can hold a number that nobody said: 3 of 12 in the run of 2027-01-01, the telephone number of another help line.
 - **Limit:** A hand-off is a row in a table, and no consultant reads it: a customer in a crisis gets the numbers 112 and 116 123 and nobody else. The project has
   no consultants.
 - **Limit:** The filter for harm calls 2 of 40 figures of speech a crisis and 1 of 300 ordinary messages a threat; the owner accepted both
   ([0026](decisions/0026-harmful-messages.md)). A change of its question needs new messages, because all have been read.
 - **M9:** LiteLLM 1.116.0 and Langfuse 5.4.0 wait for `make gate`: the tests are green with both, and the Claude account had no credit on 2027-01-01
   ([audit](audits/2027-01-01.md)).
-- **M8:** Speech is not measured: `experiments/speech.py` is ready and waits for ten sentences read by the owner ([0029](decisions/0029-speech.md)).
+- **M10:** Speech is not measured: `experiments/speech.py` is ready and waits for ten sentences read by the owner ([0029](decisions/0029-speech.md)).
 - **M11:** The label of what a customer wants is chosen (basal-3.0-mini, decision [0028](decisions/0028-sorting.md)) and nothing in the service asks for it.
 - **M9:** basal-3.0-mini was measured as the 8-bit version for Apple Silicon. The version for an NVIDIA card has not read the 300 messages.
 - **Limit:** `check_policy` tells the car and the dates of any policy to anybody who types its number. No filter closes that: it needs

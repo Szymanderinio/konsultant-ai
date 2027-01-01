@@ -25,9 +25,9 @@ What makes it worth showing:
 
 - **Data:** OWU PDFs are public but not ours: they stay out of git (`data/raw/`), and the repo holds
   their URLs and a download script. Customer data in tests is synthetic, with valid checksums.
-- **Costs:** GPU time, Batch API runs and evaluations over ~1 USD start after the user approved a
-  written estimate (`CLAUDE.md`, rule 7). Budgets: GPU at most 20 USD (prepaid credit), Claude API
-  at most 200 USD (raised by the owner on 2026-12-28; the kept answers of M4 cost 14.57 USD).
+- **Costs:** every run that is paid starts after the user approved a written estimate (`CLAUDE.md`, rule 7).
+  Budgets: GPU at most 20 USD (prepaid credit); Claude API 20 USD from 2027-01-01 to the end of the project,
+  and the owner can pay no more.
 - **Models:** each model id below was checked on Hugging Face on 2026-12-21 (exists; gate; license).
   A gated model is noted; a non-commercial or copyleft license is noted where it constrains use.
 
@@ -428,8 +428,7 @@ with the rule that chooses between the two models: ten sentences are too few for
   - [Azure](https://learn.microsoft.com/en-us/azure/ai-services/content-safety/language-support), which does not name Polish among the languages it
     was trained on. OpenAI [names it](https://openai.com/index/upgrading-the-moderation-api-with-our-new-multimodal-moderation-model/).
   - [Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-content-filters.html), with no category for self-harm.
-- Speech (`experiments/speech.py`): Whisper on sound as a phone sends it; whole numbers, wrong digits and wrong words apart. A policy number has no check digit, so
-  the agent reads it back and the customer says yes. Decision [0029](decisions/0029-speech.md).
+- Speech (`experiments/speech.py`) is prepared here and measured in M10, when the owner records anyway. Decision [0029](decisions/0029-speech.md).
 - Sorting (`make compare-sorting`): one label of ten on a message, by a small model, an LLM and a trained classifier; right answers, time and cost. The owner
   chose basal-3.0-mini. Decision [0028](decisions/0028-sorting.md).
 - Events (`experiments/events_twice.py`): a consumer that is killed in the middle gives each customer one task. Decision [0027](decisions/0027-events.md).
@@ -499,5 +498,7 @@ words needs a metric of its own.
 
 - README opens with three decisions and their numbers.
 - (manual) A 3-minute recording.
+- Speech (`experiments/speech.py`): ten sentences read by the owner, and Whisper on sound as a phone sends it; whole numbers, wrong digits and wrong words
+  apart. A policy number has no check digit, so the agent reads it back and the customer says yes. Decision [0029](decisions/0029-speech.md).
 - (manual) A live task shows the workflow: spec → session → a hook refuses a command → a red gate → fix →
   review by an agent that did not write the code.

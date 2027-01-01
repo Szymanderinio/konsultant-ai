@@ -457,9 +457,9 @@ search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth
 - **Sonnet costs 17 times as much as Haiku.** For that 9 questions are won and 1 is lost, p = 0.021 (exact sign test).
   Three earlier runs, on other versions of LiteLLM and of the cut: 9 won and 2 lost, p = 0.065; 9 won and 1 lost, p = 0.021;
   10 won and 1 lost, p = 0.012.
-- **The customer waits 4.3 seconds** for the first text (20 questions one by one, median of the 18 that got an
-  answer, slowest 6.5), with the search on a laptop included: `experiments/over_http.py`, 2026-12-28. The table above
-  is the model alone.
+- **The customer waits 3.9 seconds** for the first text (20 questions one by one, median of the 18 that got an
+  answer, slowest 5.2), with the search on a laptop and the filter for harm included: `experiments/over_http.py`, 2027-01-01. Without the
+  filter it was 4.3 on 2026-12-28, slowest 6.5. The table above is the model alone.
 - **A batch costs half and answers as well:** `make compare-answers BATCH=1`, 2026-12-30, before the cut was changed: 133 of 137 good for 0.84 USD,
   live 133 for 1.69 USD, and no question has another mark, though only 26 replies have the same text
   (`experiments/batch_and_live.py`). It took 2 minutes 20 seconds; Anthropic promises 24 hours. A batch has no seconds to measure, so the table comes from live answers.

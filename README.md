@@ -14,7 +14,7 @@ person.
 | 122 questions that the terms answer | 108 answered from the right sentence, 11 times "I can't find it", 3 from a wrong place |
 | 15 questions that the terms do not answer | 15 times "I can't find it" |
 | 20 scripted conversations with the agent, 4 times each | 78 of 80 went as they should, 0 claims without the customer's yes |
-| Wait for the first words of an answer, on a laptop | 4.3 s (median of 18 answers, 2026-12-28, without the harm filter) |
+| Wait for the first words of an answer, on a laptop | 3.9 s (median of 18 answers, 2027-01-01, with the harm filter) |
 | Price of 1000 questions, Claude Sonnet 5.6 | 12.33 USD |
 
 **What this does not prove:** AI agents wrote the questions and the test messages; a person has read 10 of the 137.
