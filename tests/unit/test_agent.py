@@ -1053,8 +1053,14 @@ async def test_a_crisis_goes_to_a_consultant_at_once_and_the_model_says_nothing(
     assert (talk.hand_off.reason, talk.hand_off.summary) == ("crisis", "Klient pyta o szkodę.")
     assert "is being connected with a consultant now" in str(talk.history()[-1])
     assert "Przykro mi" not in str(talk.model.asked)
-    with pytest.raises(HandedOffError):
-        await talk.says("Halo")
+
+
+@pytest.mark.parametrize("then", ["Halo?", "tak", True])
+async def test_after_a_crisis_every_message_gets_the_numbers_again(then: str | bool) -> None:
+    talk = Talk([says("Przykro mi."), hands_off("customer_asked")], harm=Notices(HARMS))
+    await talk.says(CRISIS)
+    assert await talk.says(then) == [Crisis(), HandedOff("crisis")]
+    assert talk.model.replies == []
 
 
 async def test_a_crisis_without_a_summary_still_reaches_the_consultant() -> None:
@@ -1104,6 +1110,7 @@ async def test_a_crisis_in_a_turn_that_breaks_gets_the_numbers_and_a_consultant(
     assert seen.count(Crisis()) == 1
     assert seen[0] == Crisis()
     assert talk.hand_off.reason == "crisis"
+    assert await talk.says("tak") == [Crisis(), HandedOff("crisis")]
 
 
 @pytest.mark.parametrize("started", [True, False])
@@ -1125,6 +1132,24 @@ async def test_a_crisis_reaches_a_consultant_when_the_customer_has_left(
     looks.may.set()
     await agent.close()
     assert [hand_off.reason for hand_off in talk.records.hand_offs.values()] == handed
+
+
+async def test_a_crisis_of_a_customer_who_left_has_the_facts_and_the_reason() -> None:
+    policy = calls(("check_policy", {"policy_number": POLICY.number}))
+    looks = Notices(HARMS)
+    replies = [policy, says("Jest ważna."), says("Przykro mi."), hands_off("customer_asked")]
+    talk = Talk(replies, harm=looks)
+    await talk.says("Czy polisa jest ważna?")
+    agent = talk.agent()
+    assert talk.id
+    async with agent.turn(talk.id, CRISIS):
+        looks.may.clear()
+    looks.may.set()
+    await agent.close()
+    found = talk.hand_off
+    assert (found.reason, found.policy_number, found.tools) == (
+        "crisis", POLICY.number, ["check_policy"],
+    )  # fmt: skip
 
 
 async def test_a_crisis_that_nobody_will_see_is_in_the_log(

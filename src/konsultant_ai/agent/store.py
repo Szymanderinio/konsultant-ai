@@ -24,7 +24,7 @@ from psycopg.errors import LockNotAvailable
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
 
-from konsultant_ai.agent.handoff import HandOff
+from konsultant_ai.agent.handoff import HandOff, Reason
 from konsultant_ai.agent.policies import Policy, load_policies
 from konsultant_ai.config import Settings
 
@@ -71,7 +71,7 @@ class Conversation:
     id: uuid.UUID
     insurer: str
     language: Language
-    handed_off: bool  # a person answers now
+    handed_off: Reason | None  # why a person answers now
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,7 +133,8 @@ class Store:
         """The conversation, locked until its message is answered. The stronger `for update` would
         make a new claim or hand-off wait: their foreign key looks at this row."""
         query = """
-            select insurer, language, exists (select from hand_offs where conversation = id) as over
+            select insurer, language,
+                   (select reason from hand_offs where conversation = conversations.id) as over
             from conversations where id = %s for no key update nowait
         """
         async with self._turns.connection() as connection, connection.transaction():
@@ -147,7 +148,7 @@ class Store:
                 conversation,
                 cast(str, row["insurer"]),
                 cast(Language, row["language"]),
-                cast(bool, row["over"]),
+                cast(Reason | None, row["over"]),
             )
 
     async def originals(self, conversation: Conversation) -> dict[str, str]:
@@ -177,7 +178,7 @@ class Store:
 
     async def hand_off(self, conversation: Conversation, hand_off: HandOff) -> None:
         """Saved when the customer is told, and again when the model has written the summary. No
-        text takes the place of one that is there."""
+        text takes the place of one that is there, and a crisis is the reason that stays."""
         query = """
             insert into hand_offs (conversation, reason, customer_wants, summary, policy_number,
                                    claim_number, tools, failed)
@@ -186,7 +187,9 @@ class Store:
             on conflict (conversation) do update
             set customer_wants =
                     coalesce(nullif(excluded.customer_wants, ''), hand_offs.customer_wants),
-                summary = coalesce(nullif(excluded.summary, ''), hand_offs.summary)
+                summary = coalesce(nullif(excluded.summary, ''), hand_offs.summary),
+                reason = case excluded.reason when 'crisis' then 'crisis'
+                         else hand_offs.reason end
         """
         async with self._pool.connection() as connection:
             await connection.execute(

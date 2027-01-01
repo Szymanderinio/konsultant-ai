@@ -203,6 +203,8 @@ class Memory:
         first = self.hand_offs.setdefault(conversation.id, hand_off)
         texts = {"customer_wants": hand_off.customer_wants, "summary": hand_off.summary}
         written = {name: text for name, text in texts.items() if text}
+        if hand_off.reason == "crisis":
+            written["reason"] = "crisis"
         self.hand_offs[conversation.id] = first.model_copy(update=written)
 
     async def originals(self, conversation: Conversation) -> dict[str, str]:
@@ -239,7 +241,7 @@ class Memory:
             raise BusyError
         self.busy.add(conversation)
         try:
-            over = conversation in self.hand_offs
+            over = found.reason if (found := self.hand_offs.get(conversation)) else None
             yield Conversation(conversation, *self.conversations[conversation], over)
             await self._works("end of turn")
         finally:

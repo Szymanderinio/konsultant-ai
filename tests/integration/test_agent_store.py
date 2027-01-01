@@ -243,7 +243,7 @@ async def test_the_tables_can_be_made_again_without_a_change_to_the_customers(ds
         assert await Store(pool, pool).policy(POLICY.number, "PZU") == POLICY
 
 
-async def test_a_summary_changes_only_the_texts_of_a_hand_off(dsn: str) -> None:
+async def test_a_later_hand_off_changes_only_the_texts_and_the_reason_to_a_crisis(dsn: str) -> None:
     first = HandOff(
         reason="too_long", customer_wants="", summary="", policy_number=None, claim_number=None,
         tools=["search_terms"], failed=[],
@@ -252,12 +252,18 @@ async def test_a_summary_changes_only_the_texts_of_a_hand_off(dsn: str) -> None:
     async with open_pool(dsn, 1) as pool:
         store = Store(pool, pool)
         id = await store.start("PZU", "pl")
-        conversation = Conversation(id, "PZU", "pl", handed_off=False)
+        conversation = Conversation(id, "PZU", "pl", handed_off=None)
         await store.hand_off(conversation, first)
         await store.hand_off(conversation, first.model_copy(update={**texts, "reason": "upset"}))
         await store.hand_off(conversation, first)  # without texts
-    saved = await rows(dsn, "select reason, customer_wants, summary, tools from hand_offs")
-    assert saved == [("too_long", "duplikat", "Zgubiona polisa.", ["search_terms"])]
+        saved = await rows(dsn, "select reason, customer_wants, summary, tools from hand_offs")
+        assert saved == [("too_long", "duplikat", "Zgubiona polisa.", ["search_terms"])]
+        await store.hand_off(conversation, first.model_copy(update={"reason": "crisis"}))
+        await store.hand_off(conversation, first)
+        async with store.turn(id) as found:
+            assert found.handed_off == "crisis"
+    saved = await rows(dsn, "select customer_wants, summary from hand_offs")
+    assert saved == [("duplikat", "Zgubiona polisa.")]
 
 
 async def test_a_crisis_is_handed_over_when_the_customer_leaves_and_the_service_stops(
@@ -318,7 +324,7 @@ async def test_only_the_first_message_after_a_claim_can_be_its_yes(dsn: str) -> 
     async with open_pool(dsn, 1) as pool:
         store = Store(pool, pool)
         id = await store.start("PZU", "pl")
-        conversation = Conversation(id, "PZU", "pl", handed_off=False)
+        conversation = Conversation(id, "PZU", "pl", handed_off=None)
         assert not await store.take_sent_claim(conversation)
         for _ in range(2):  # the same claim can be shown again
             await store.claim_was_sent(conversation)

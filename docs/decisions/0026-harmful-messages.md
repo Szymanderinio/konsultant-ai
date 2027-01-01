@@ -142,9 +142,11 @@ Not chosen: the crisis alone; a third question on new messages; nothing.
   When the hand-off cannot be saved, the customer reads the numbers and then the offer of a consultant.
 - The check goes on when the customer leaves before the verdict. After every turn with a crisis the service makes sure that the hand-off is saved, and when
   that fails, the log says "a crisis without a consultant" with the number of the conversation. It does not try again.
+- After a hand-off for a crisis every later message gets the numbers again, because no consultant reads the conversation yet. After any other hand-off a message is
+  refused with 409.
 - A threat right after another offer hands the conversation over, as every second offer in a row does.
-- Not checked: a button; a message that is only "yes"; a message that could not be masked, which nothing reads; a message after a hand-off, which is refused with 409
-  because the conversation is the consultant's. When Postgres does not answer at the start of a turn, the message is refused or counts as not masked.
+- Not checked: a button; a message that is only "yes"; a message that could not be masked, which nothing reads; a message after a hand-off; a message sent
+  while another one of the conversation is being answered, which is refused with 409. When Postgres does not answer at the start of a turn, the message is refused or counts as not masked.
 - A crisis and a threat are in the log, never with the words, and with the number of the conversation when there is one; an insult is only in Langfuse.
 
 The fixed texts are `CRISIS` and `THREAT` in `src/konsultant_ai/api/answers.py`.
@@ -163,6 +165,8 @@ The fixed texts are `CRISIS` and `THREAT` in `src/konsultant_ai/api/answers.py`.
 - The texts are written by Claude, so Haiku may find them more easily than those of people.
 - Every answer waits for a check that took 0.73 s in the middle and 2.99 s at p95. The first words of an answer come after 4.3 s, and the two run side by side.
 - In `POST /answers` the crisis text comes when the first words of the answer would, because both are one stream: after 4.3 s in the middle, and after up to 25 s when
-  the search and the model both reach their deadlines. Nobody is told when that customer leaves. In a conversation the text comes with the verdict.
+  the search and the model both reach their deadlines. Nobody is told when that customer leaves. In a conversation the text comes with the verdict, but
+  not before three saves of the conversation: when Postgres took 2 s for each, it came after 6.1 s.
+- A stop of the service with a time limit can lose a crisis whose verdict has not come, all but its line in the log. Nothing sets such a limit today.
 - Haiku down means no check: the messages go on, and only the log and Langfuse say so.
 - A hand-off is a row in a table. No consultant reads it yet, so today the numbers are all the help that a person in a crisis gets.

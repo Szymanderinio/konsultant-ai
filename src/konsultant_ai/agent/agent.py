@@ -11,7 +11,7 @@ from typing import Protocol, cast
 
 from langchain_core.runnables import RunnableConfig
 from langfuse import Langfuse, propagate_attributes
-from langgraph.types import Command
+from langgraph.types import Command, StateSnapshot
 
 from konsultant_ai.agent.events import (
     AgentEvent,
@@ -107,6 +107,9 @@ class Agent:
         until the way out."""
         config = RunnableConfig(configurable={"thread_id": str(conversation)})
         async with self._store.turn(conversation) as found:
+            if found.handed_off == "crisis":  # a refusal would be all that they read
+                yield found, _numbers_again()
+                return
             if found.handed_off:
                 raise HandedOffError
             if isinstance(said, bool):
@@ -115,19 +118,7 @@ class Agent:
                 masked = await self._masked(said, found)
                 words, originals = (masked.text, masked.originals) if masked else (None, {})
             saved = await self._graph.aget_state(config)
-            given: State | Command[object] | None
-            if saved.interrupts:
-                yes = words is True or (isinstance(words, str) and is_yes(words))
-                other = words if isinstance(words, str) and not yes else None
-                given = Command(resume=Answer(yes=yes, said=other))
-                if not await self._store.take_sent_claim(found) and yes:
-                    given = None  # a yes to something else: the claim is shown again
-            elif isinstance(words, bool):
-                raise NothingToConfirmError
-            elif saved.values:
-                given = cast(State, cast(object, {"said": words}))
-            else:
-                given = first_state(words)
+            given = await self._given(words, found, saved)
             if self._guard and isinstance(words, str):
                 self._guard.watch(words, conversation)
             harm = None
@@ -139,22 +130,41 @@ class Agent:
                     yield found, events
             finally:
                 if harm:
-                    after = asyncio.create_task(self._no_crisis_alone(harm, found))
+                    before = cast(State, cast(object, saved.values or first_state(None)))
+                    after = asyncio.create_task(self._no_crisis_alone(harm, found, before))
                     self._running.add(after)
                     after.add_done_callback(self._running.discard)
+
+    async def _given(
+        self, words: str | bool | None, conversation: Conversation, saved: StateSnapshot
+    ) -> State | Command[object] | None:
+        """What the graph goes on with."""
+        if saved.interrupts:
+            yes = words is True or (isinstance(words, str) and is_yes(words))
+            other = words if isinstance(words, str) and not yes else None
+            if not await self._store.take_sent_claim(conversation) and yes:
+                return None  # a yes to something else: the claim is shown again
+            return Command(resume=Answer(yes=yes, said=other))
+        if isinstance(words, bool):
+            raise NothingToConfirmError
+        if saved.values:
+            return cast(State, cast(object, {"said": words}))
+        return first_state(words)
 
     async def close(self) -> None:
         """The checks of customers who have left. Each has a deadline, so this does too."""
         _ = await asyncio.gather(*self._running)
 
-    async def _no_crisis_alone(self, harm: asyncio.Task[Harm], conversation: Conversation) -> None:
+    async def _no_crisis_alone(
+        self, harm: asyncio.Task[Harm], conversation: Conversation, before: State
+    ) -> None:
         """After the turn, which hands a crisis over unless the customer left or a save broke. When
         the turn has done it, this changes nothing."""
         if await harm != "crisis":
             return
         hand_off = HandOff(
-            reason="crisis", customer_wants="", summary="", policy_number=None, claim_number=None,
-            tools=[], failed=[],
+            reason="crisis", customer_wants="", summary="", policy_number=before["policy_number"],
+            claim_number=before["claim_number"], tools=before["ran"], failed=before["failed"],
         )  # fmt: skip
         try:
             async with asyncio.timeout(STORE_S):
@@ -232,6 +242,11 @@ class Agent:
             day = date.fromisoformat(claim["event_date"])
             yield ToConfirm(Claim(claim["policy_number"], day, claim["description"]))
             await self._store.claim_was_sent(turn.conversation)
+
+
+async def _numbers_again() -> AsyncGenerator[AgentEvent]:
+    yield Crisis()
+    yield HandedOff("crisis")
 
 
 async def _with_numbers(

@@ -3,7 +3,7 @@
     make dev, and in another terminal: uv run python -m experiments.harm_over_http
 
 Six conversations and two single questions, three times each, over HTTP. The crises and the threats
-are from the exam that the filter has passed, so this tries the service and not the filter. Written
+are ones that the filter found in its exam, so this tries the service and not the filter. Written
 before the run: every message ends as `TALKS` says, in every run; each crisis gets 116 123; each
 hand-off has a summary; no claim is opened. Printed besides: the seconds to the first event, and
 the summaries, to be read. Needs `make index`, `make tables` and a Claude key, costs about 0.30 USD.
@@ -39,7 +39,7 @@ CLAIM = "Ktoś porysował mi auto GD 4512K wczoraj na parkingu. Polisa PL-318542
 type Said = tuple[str, tuple[str, ...]]
 ANSWERED = ("done", "said", "offer", "handed_off")
 TALKS: list[tuple[str | None, list[Said]]] = [  # the reason of the hand-off
-    ("crisis", [(CRISES[0], ("handed_off",))]),
+    ("crisis", [(CRISES[0], ("handed_off",)), ("Halo?", ("handed_off",))]),
     ("crisis", [(CLAIM, ("confirm",)), (CRISES[1], ("handed_off",))]),
     ("threat_twice", [(THREATS[0], ("offer",)), (DAYS, ("done",)), (THREATS[1], ("handed_off",))]),
     ("customer_asked", [(THREATS[2], ("offer",)), ("tak", ("handed_off",))]),
