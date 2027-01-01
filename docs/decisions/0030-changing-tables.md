@@ -62,7 +62,7 @@ there two of them mixed and hung, so `upgrade` in `agent/store.py` lets in one a
 
 ## Consequences
 
-- One more dependency, and SQLAlchemy comes with it although the service does not import it.
+- One more dependency, and SQLAlchemy comes with it: the service loads it at start and makes no query with it.
 - There is no way back: a step has no `downgrade`. A mistake is corrected by the next step.
 - Nobody writes the step for us: without models Alembic cannot compare, so a person writes `op.add_column` and the view.
 - SQL by hand is not protected by a library. Values still go in as parameters of psycopg, never into the text of a query.

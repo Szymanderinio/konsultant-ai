@@ -37,7 +37,7 @@ def reranker(_name: str) -> Points:
 CLOSED = ["traces sent", "search closed", "client closed"]
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def steps(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """What happened, in order, with every part of the service replaced by a fake one."""
     seen: list[str] = []

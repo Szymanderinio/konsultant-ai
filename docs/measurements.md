@@ -11,7 +11,7 @@ do not promise the same on new questions. The search is told the customer's insu
 |---|---|---|
 | Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (96 and 92 of 122), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | a reranker: from 96 to 107 of 122; BM25 beside it: a tie, with or without lemmatisation (108 and 106), table below |
-| Does the hand-off summary spare the consultant a question back to the customer? | M6 | 40 of 40 hand-offs hold every fact, 39 in the run before; 0 have a number that nobody said, table below |
+| Does the hand-off summary spare the consultant a question back to the customer? | M6 | 40 of 40 hand-offs hold every fact, 39 in the run before; 0 have a number that nobody said, table below. After a crisis or a threat 3 of 12 have one (`experiments/harm_over_http.py`, 2027-01-01), decision [0026](decisions/0026-harmful-messages.md) |
 | How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 134 of 137; the model's first words after 2.6 s; 12.33 USD per 1000 questions, table below |
 | Does the agent take the right step, and is a claim opened only after a yes? | M5 | 78 of 80 conversations as they should be, 0 claims without a yes, table below |
 | Do the words of the answer say what its quote says? | M6 | not measured yet: the judge passed an exam with no bad answer of Sonnet in it, below |
@@ -21,7 +21,7 @@ do not promise the same on new questions. The search is told the customer's insu
 | Which filter notices a customer in a crisis or a threat, without a false alarm? | M8 | none; the owner accepted the best: Claude Haiku finds 40 of 40 crises and 39 of 40 threats, with 1 false alarm on 300 ordinary messages; of 40 figures of speech such as "I will kill myself over this" it calls 2 a crisis, tables below |
 | Does a customer get exactly one task when the program that reads the events dies in the middle? | M8 | yes, when the mark and the task are one transaction; the other four ways lose or double it, table in decision [0027](decisions/0027-events.md) |
 | Which model tells what a customer wants, one label of ten? | M8 | basal-3.0-mini, chosen by the owner: 286 of 300; Claude Haiku 5.5 289, Bielik 7B 264, a trained classifier 241, table below |
-| How often does a number survive speech recognition over the phone? | M8 | not measured yet: it waits for a recording of the owner, decision [0029](decisions/0029-speech.md) |
+| How often does a number survive speech recognition over the phone? | M10 | not measured yet: it waits for a recording of the owner, decision [0029](decisions/0029-speech.md) |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
 
 ## Harmful messages (M8)

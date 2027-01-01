@@ -57,13 +57,19 @@ known weakness that no milestone removes.
 - **M11:** Alarms of the filters for attacks and for harm, and the messages that they could not check, are in the log and in Langfuse, and nobody is told.
 - **M8:** After a threat the model hands the conversation over at the next ordinary question, 3 of 3, and the owner asked for that only at the second threat
   ([0026](decisions/0026-harmful-messages.md)). The owner decides whether it stays.
-- **Limit:** A summary for the consultant can hold a number that nobody said: 3 of 12 in the run of 2027-01-01, the telephone number of another help line.
+- **Limit:** A summary for the consultant can hold a number that nobody said: 3 of 12 after a crisis or a threat (`experiments/harm_over_http.py`, 2027-01-01), the
+  telephone number of another help line. In the 40 of `make hand-offs` no one did.
+- **Limit:** The 20 conversations of `make compare-agent` ran on 2026-12-31, before the filter for harm, and the command does not pass it. The filter was
+  tried in other conversations ([0026](decisions/0026-harmful-messages.md)). Another run costs 1.25 USD.
+- **Limit:** The service sends no events. One task for a message that comes twice is shown only in `experiments/events_twice.py`
+  ([0027](decisions/0027-events.md)).
+- **M9:** `make compare-answers` still asks Bielik 7B on the laptop, which does not answer customers (0023). Bielik 11B on the card takes its row.
 - **Limit:** A hand-off is a row in a table, and no consultant reads it: a customer in a crisis gets the numbers 112 and 116 123 and nobody else. The project has
   no consultants.
 - **Limit:** The filter for harm calls 2 of 40 figures of speech a crisis and 1 of 300 ordinary messages a threat; the owner accepted both
   ([0026](decisions/0026-harmful-messages.md)). A change of its question needs new messages, because all have been read.
-- **M9:** LiteLLM 1.116.0 and Langfuse 5.4.0 wait for `make gate`: the tests are green with both, and the Claude account had no credit on 2027-01-01
-  ([audit](audits/2027-01-01.md)).
+- **M9:** LiteLLM 1.116.0 and Langfuse 5.4.0 wait for `make gate` (about 0.25 USD): the tests are green with both ([audit](audits/2027-01-01.md)). It is
+  run once, just before the session, with the versions of that day.
 - **M10:** Speech is not measured: `experiments/speech.py` is ready and waits for ten sentences read by the owner ([0029](decisions/0029-speech.md)).
 - **M11:** The label of what a customer wants is chosen (basal-3.0-mini, decision [0028](decisions/0028-sorting.md)) and nothing in the service asks for it.
 - **M9:** basal-3.0-mini was measured as the 8-bit version for Apple Silicon. The version for an NVIDIA card has not read the 300 messages.

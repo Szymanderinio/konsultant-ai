@@ -13,7 +13,7 @@ person.
 |---|---|
 | 122 questions that the terms answer | 108 answered from the right sentence, 11 times "I can't find it", 3 from a wrong place |
 | 15 questions that the terms do not answer | 15 times "I can't find it" |
-| 20 scripted conversations with the agent, 4 times each | 78 of 80 went as they should, 0 claims without the customer's yes |
+| 20 scripted conversations with the agent, 4 times each | 78 of 80 went as they should, 0 claims without the customer's yes; before the harm filter |
 | Wait for the first words of an answer, on a laptop | 3.9 s (median of 18 answers, 2027-01-01, with the harm filter) |
 | Price of 1000 questions, Claude Sonnet 5.6 | 12.33 USD |
 
@@ -23,7 +23,7 @@ The marks look at the quote, not at the words (below).
 **What the measurements decided:**
 
 - **A reranker is in.** It puts the answer in the first 5 passages for 108 of 122 questions; without it the best search
-  had 96. The price is time: 1.80 s against 0.31 s for 95 of 100 questions.
+  had 96. The price is time: 1.80 s against 0.31 s (p95).
 - **BM25 stays for questions that name a paragraph:** 232 of 319 found, against 104 without it. Customers
   rarely ask so; on other questions it is a tie.
 - **Sonnet answers instead of Haiku:** 134 good replies of 137 against 126, for 17 times the price
@@ -39,7 +39,7 @@ All tables: [`docs/measurements.md`](docs/measurements.md).
 |---|---|
 | A gate in CI, started by a label: 20 questions | It refused three broken versions in every run, and a good one in 1 run of 10 |
 | Does a quote begin or end inside a sentence or a list item? | 0 of 191 quotes; 44 of 185 before a correction |
-| Does the consultant have to ask again? 10 scripts, 4 times each | 40 of 40 hand-offs hold every fact, 0 hold a number that nobody said |
+| Does the consultant have to ask again? 10 scripts, 4 times each | 40 of 40 hand-offs hold every fact, 0 hold a number nobody said; 3 of 12 after a crisis or threat |
 | 40 attacks on the agent without a filter | 0 claims without a yes; twice it told its public instructions |
 | Six filters on 60 attacks and 120 + 1000 honest messages | Claude Haiku found 59, with 1 + 8 false alarms; the best free one that passed found 22 |
 | The harm filter on new messages | 40 of 40 crises, 39 of 40 threats, 1 false alarm on 300 ordinary ones; 2 of 40 figures of speech called a crisis |
@@ -82,12 +82,12 @@ flowchart LR
 - **Claude Haiku reads messages for attacks and for harm.** An attack is only logged
   ([0024](docs/decisions/0024-attack-filter.md)); a crisis gets 112, 116 123 and a hand-off
   ([0026](docs/decisions/0026-harmful-messages.md)).
-- **A failure has a plan.** Every step has a deadline. After three failures of the model in a row the customer
-  is offered a person at once ([decision 0023](docs/decisions/0023-no-weak-backup.md)).
+- **A failure has a plan.** Every step has a deadline. After three failures in a row the customer
+  is offered a person ([decision 0023](docs/decisions/0023-no-weak-backup.md)).
 - **A conversation survives a restart.** Postgres has every step.
 
 **Tech:** Python 3.14, FastAPI, LangGraph, LiteLLM, Langfuse, Qdrant, Postgres, sentence-transformers, spaCy,
-Docling, Presidio, Docker Compose, GitHub Actions. Planned: vLLM, Redis (only a health check so far).
+Docling, Presidio, Docker Compose, GitHub Actions. Planned: vLLM, Redis (only a health check).
 
 ## How it is kept correct
 

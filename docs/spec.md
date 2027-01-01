@@ -27,7 +27,7 @@ What makes it worth showing:
   their URLs and a download script. Customer data in tests is synthetic, with valid checksums.
 - **Costs:** every run that is paid starts after the user approved a written estimate (`CLAUDE.md`, rule 7).
   Budgets: GPU at most 20 USD (prepaid credit); Claude API 20 USD from 2027-01-01 to the end of the project,
-  and the owner can pay no more.
+  and the owner can pay no more. Used so far: about 0.55 USD on 2027-01-01, an estimate (the two runs of M8 through the service).
 - **Models:** each model id below was checked on Hugging Face on 2026-12-21 (exists; gate; license).
   A gated model is noted; a non-commercial or copyleft license is noted where it constrains use.
 
@@ -439,16 +439,20 @@ column to a database that already has rows.
 ### M9 GPU session
 
 One rented [RTX 5090, 32 GB, at RunPod](https://www.runpod.io/gpu-models/rtx-5090): 0.69 USD an hour (Community) or 1.39 (Secure), read on 2026-12-21. The
-plan of the runs is ready before the card is rented. The answers of Sonnet that the judge reads are in `data/cache/answers`, which is not in git: they
+plan of the runs is ready before the card is rented. 6 to 8 hours are 4.14 to 5.52 USD (Community) or 8.34 to 11.12 (Secure), of 20 USD prepaid. The answers of Sonnet that the judge reads are in `data/cache/answers`, which is not in git: they
 go there from the laptop.
 
-- vLLM serves `speakleash/Bielik-11B-v3.0-Instruct` (Apache-2.0; gated, auto-approved) in bf16, FP8 and
-  NVFP4; quality on the golden set,
+- To write on the laptop before the card is rented: the script for 1, 8 and 32 requests at once, the one for TEI, the reading of the memory, the
+  switch of `make compare-sorting` to another server, and the 60 answers for the second exam of the judge.
+- vLLM serves Bielik 11B in three versions, all Apache-2.0 (read on 2027-01-01): bf16 `speakleash/Bielik-11B-v3.0-Instruct` (gated: the owner accepts
+  the terms, no waiting), FP8 `speakleash/Bielik-11B-v3.0-Instruct-FP8-Dynamic`, and NVFP4 `norecyc/Bielik-11B-v3.0-Instruct-NVFP4`, which is made by a
+  private person. It is only reported: Bielik does not answer customers (decision 0023), so there is no pass mark. Its row
+  replaces the one of Bielik 7B in `make compare-answers`. Quality on the golden set,
   time to first token and p95 at 1, 8 and 32 concurrent requests; memory per variant.
 - TEI serves bge-m3 and the reranker: batch size against latency.
 - The reranker with 20 and with 50 chunks: p95, and whether the first 5 are the same as on the laptop
   (decision 0017).
-- basal-3.0-mini in its version for NVIDIA: the same 300 messages under the marks of decision 0028 (270 right, 28 of 30 on the road), and the time of
+- basal-3.0-mini in its version for NVIDIA (`Remek/basal-3.0-mini`): the same 300 messages under the marks of decision 0028 (270 right, 28 of 30 on the road), and the time of
   one message. The laptop ran the 8-bit version for Apple Silicon.
 - Before the session, on the laptop: LiteLLM 1.116.0 and Langfuse 5.4.0. They stay when the tests are green and `make gate` passes.
 - The judge of M6: the same 15 marks as on the laptop first (`experiments/judge_again.py`), then its second exam, and only when it
@@ -477,8 +481,8 @@ words needs a metric of its own.
   answer, went to a consultant or failed.
 - What customers ask about: the label of decision [0028](decisions/0028-sorting.md), from basal-3.0-mini, on the trace of a conversation, and how many there are of each.
   Open: the first message only, or every one.
-- An alarm of the filter for attacks, and a message that it could not check, reach a person: today they are only in the log and in
-  Langfuse.
+- An alarm of the filters for attacks and for harm, a message that they could not check, and a crisis whose hand-off was not saved
+  reach a person: today they are only in the log, and the alarms in Langfuse.
 - The originals of phone and plate numbers are deleted some days after the conversation; the number of days is a setting. Open: how many days,
   after reading how others do it, and what runs the job.
 - `/health/ready` reads one point of the index. An index built before the shape of its points changed breaks every search, and the
@@ -486,7 +490,8 @@ words needs a metric of its own.
 - No words of a customer leave the service unmasked: a test with a PESEL and a plate number reads what is exported.
 - The judge of M6 reads a sample of the traces, and its marks are saved next to them.
 - Two objectives with thresholds taken from a measurement, one for the time to the first words and one for failures, each
-  with an alert. A script asks questions regularly, so that one failure is not half of the traffic.
+  with an alert. A script asks questions, so that one failure is not half of the traffic. It runs only during the
+  drill and has a limit of questions: one every 5 minutes would cost 3.55 USD a day (12.33 USD per 1000).
 - A drill, in a table: Qdrant stopped, the main model cut off, the main model slow. For each: whether the alert came, after
   how many minutes, and where the cause is visible.
 - p95 of an answer with the telemetry and without it.

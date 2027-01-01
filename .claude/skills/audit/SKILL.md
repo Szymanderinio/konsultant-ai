@@ -12,7 +12,8 @@ has written nothing for ten minutes, look at its last command.
 
 ## Checklist
 
-1. **Gates:** `make ci` and `make test-integration` pass. Any `# pyright: ignore`, `# noqa` or
+1. **Gates:** `make ci` and `make test-integration` pass, and `uv run pytest` also in a copy made of `git ls-files`: it has
+   no `data/`, like GitHub, so a test that needs a model from this disk fails there. Any `# pyright: ignore`, `# noqa` or
    per-file ignore added since the last audit has a reason next to it, or goes.
 2. **Tests:** for each test file changed since the last audit, pick its most important test, break the
    code it guards for a moment, and confirm it fails (then restore). Report any test that did not.
