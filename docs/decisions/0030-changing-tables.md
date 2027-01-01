@@ -49,6 +49,14 @@ Alembic with its own functions, SQL by hand for what they do not cover (the view
 Alembic keeps what it is doing in variables of its module. `make compare-agent` gives tables to several conversations at once in one process, and
 there two of them mixed and hung, so `upgrade` in `agent/store.py` lets in one at a time.
 
+**A step gives up after one second of waiting for a table** (`lock_timeout` in `env.py`) and leaves nothing behind; then `make tables` is run again. Without
+that limit a step that changes `hand_offs` waits for the customer who is being answered, and everybody else waits behind the step: the customer who asked for
+a person got none, and the next one got an error (found by an audit on 2027-01-01, 2 of 2 tries). Others limit it too, read on the same day:
+[Squawk](https://github.com/sbdchd/squawk/blob/master/docs/docs/safe_migrations.md) says one second for example and to try again,
+[GitLab](https://docs.gitlab.com/development/migration_style_guide/) tries up to 50 times by itself.
+
+**LangGraph makes its tables without a lock,** so two `make tables` at once on an empty database broke. `create_tables` lets in one at a time.
+
 `tests/integration/test_migrations.py` has the four columns of the table above, and a database from before Alembic.
 
 ## Alternatives
@@ -63,6 +71,7 @@ there two of them mixed and hung, so `upgrade` in `agent/store.py` lets in one a
 ## Consequences
 
 - One more dependency, and SQLAlchemy comes with it: the service loads it at start and makes no query with it.
+- While many customers are being answered a step may have to be run several times: it does not try again by itself.
 - There is no way back: a step has no `downgrade`. A mistake is corrected by the next step.
 - Nobody writes the step for us: without models Alembic cannot compare, so a person writes `op.add_column` and the view.
 - SQL by hand is not protected by a library. Values still go in as parameters of psycopg, never into the text of a query.

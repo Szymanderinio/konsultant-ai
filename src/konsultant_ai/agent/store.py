@@ -29,6 +29,7 @@ from konsultant_ai.agent.policies import Policy, load_policies
 from konsultant_ai.config import Settings
 
 MIGRATIONS = Path(__file__).parent / "migrations"  # the steps that make the tables (0030)
+TABLES_LOCK = 31  # next to the one in `migrations/env.py`
 ONE_UPGRADE = threading.Lock()  # Alembic keeps what it is doing in variables of its module
 WAIT_S = 2  # for a free connection: then the customer is asked to try again
 QUERY_MS = 5000
@@ -205,15 +206,28 @@ def in_schema(dsn: str, schema: str) -> str:
 def upgrade(dsn: str) -> None:
     """Every step that this database has not had yet, all of them or none."""
     config = Config(attributes={"dsn": dsn})
-    config.set_main_option("script_location", str(MIGRATIONS))
+    config.set_main_option("script_location", str(MIGRATIONS).replace("%", "%%"))
     with ONE_UPGRADE:
         command.upgrade(config, "head")
+
+
+async def _locked(connection: AsyncConnection) -> bool:
+    """Until the connection closes."""
+    found = await connection.execute("select pg_try_advisory_lock(%s)", (TABLES_LOCK,))
+    return await found.fetchone() == (True,)
 
 
 async def create_tables(dsn: str, policies: Sequence[Policy]) -> None:
     """A policy that is already there stays as it is. Without a deadline: an index of LangGraph is
     built when every transaction in the database has ended, and each answer to a customer is one."""
-    async with open_pool(dsn, 1, deadline=False) as pool:
+    async with (
+        await AsyncConnection.connect(dsn, autocommit=True) as alone,
+        open_pool(dsn, 1, deadline=False) as pool,
+    ):
+        # LangGraph takes no lock for its tables. Asked again and again: a query that waits for a
+        # lock is a transaction too, and the index of the one who has it would wait for its end.
+        while not await _locked(alone):  # noqa: ASYNC110 (the other one may be in another process)
+            await asyncio.sleep(0.1)
         await AsyncPostgresSaver(pool).setup()
         await asyncio.to_thread(upgrade, dsn)
         async with pool.connection() as connection, connection.cursor() as cursor:

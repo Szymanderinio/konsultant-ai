@@ -10,6 +10,8 @@ from sqlalchemy.pool import NullPool
 from konsultant_ai.config import Settings
 
 LOCK = 30  # any number: every copy of the program asks Postgres for the same one
+# A step that waits for a table makes every customer behind it wait too.
+GIVE_UP = "1s"
 
 
 def dsn() -> str:
@@ -27,4 +29,5 @@ with engine.connect() as connection:
     with context.begin_transaction():
         # Two copies that start together: the second waits, and then finds nothing to do.
         connection.exec_driver_sql(f"select pg_advisory_xact_lock({LOCK})")
+        connection.exec_driver_sql(f"set local lock_timeout = '{GIVE_UP}'")
         context.run_migrations()

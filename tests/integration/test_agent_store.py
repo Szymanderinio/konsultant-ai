@@ -105,7 +105,6 @@ async def rows(dsn: str, query: str) -> list[tuple[object, ...]]:
         return await (await connection.execute(query.encode())).fetchall()
 
 
-SCHEMAS = "select count(*) from pg_namespace where nspname like 'talk_%'"
 CLAIMS = "select policy_number, event_date, description from claims order by id"
 
 
@@ -284,7 +283,8 @@ async def test_a_crisis_is_handed_over_when_the_customer_leaves_and_the_service_
         customer = await agent.start("PZU", "pl")
         async with agent.turn(customer, "Nie chcę już żyć"):
             pass
-        leaves.set()
+        # After the way out of `open_agent` has begun: the service has to wait for the verdict.
+        _ = asyncio.get_running_loop().call_later(0.3, leaves.set)
     assert await rows(dsn, "select conversation, reason from hand_offs") == [(customer, "crisis")]
 
 
@@ -360,9 +360,16 @@ async def test_a_scripted_conversation_is_measured_as_it_went(
     )  # fmt: skip
     tools = Tools(dsn, model, NoSearch(), [])  # pyright: ignore[reportArgumentType]
     monkeypatch.setattr(comparison, "TODAY", date(2026, 12, 28))
-    before = await rows(dsn, SCHEMAS)
+    made: list[str] = []
+
+    def noted(whole: str, schema: str) -> str:
+        made.append(schema)
+        return in_schema(whole, schema)
+
+    monkeypatch.setattr(comparison, "in_schema", noted)
     seen = await talk(script, tools)
-    assert await rows(dsn, SCHEMAS) == before
+    assert len(made) == 1
+    assert (made[0],) not in await rows(dsn, "select nspname from pg_namespace")
     kinds = [[type(event) for event in turn.events] for turn in seen.turns]
     assert kinds == [[Said, ToConfirm], [Said], [Said, ToConfirm], [Opened]]
     assert seen.refused == "NothingToConfirmError"

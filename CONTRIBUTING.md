@@ -64,7 +64,7 @@ Silicon: `pip install "basal-engine[mlx]==3.0.7"` in an environment of its own, 
 4. `make ci` green; commit with explicit paths.
 5. At the end of a milestone: the `audit` skill, then `wrapup`; after a change of the answering prompt or model also the
    label `gate` on the pull request.
-6. A milestone goes to `main` through a pull request: `git push -u origin <branch>`,
+6. A milestone goes to `main` through a pull request: first `make ci-fresh`, then `git push -u origin <branch>`,
    `gh pr create`, CI green, `gh pr merge --squash --delete-branch`. The owner confirms each of the three:
    the guard stops an agent there, and the agent first says what goes out and which checks passed. CI runs on pull
    requests and on pushes to `main`; pushing a branch alone runs nothing. After the merge `make github-links` follows every

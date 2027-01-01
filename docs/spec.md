@@ -485,6 +485,8 @@ words needs a metric of its own.
   reach a person: today they are only in the log, and the alarms in Langfuse.
 - The originals of phone and plate numbers are deleted some days after the conversation; the number of days is a setting. Open: how many days,
   after reading how others do it, and what runs the job.
+- `/health/ready` says ready on a database without our tables, and then every conversation ends with an error: it compares the step of the database
+  (`alembic_version`) with the newest one of the code.
 - `/health/ready` reads one point of the index. An index built before the shape of its points changed breaks every search, and the
   service says that it is ready.
 - No words of a customer leave the service unmasked: a test with a PESEL and a plate number reads what is exported.

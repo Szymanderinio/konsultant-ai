@@ -118,9 +118,16 @@ async def test_the_filter_for_harm_has_the_key_and_the_traces_of_the_service(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     built: list[tuple[object, ...]] = []
-    monkeypatch.setattr(service, "HarmFilter", lambda *parts: built.append(parts))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+    the_filter = object()
+
+    def build(*parts: object) -> object:
+        built.append(parts)
+        return the_filter
+
+    monkeypatch.setattr(service, "HarmFilter", build)
     async with service.open_answerer(Settings(anthropic_api_key=SecretStr("the-key"))) as answerer:
         assert built == [(SecretStr("the-key"), answerer.traces)]
+        assert answerer.harm is the_filter
 
 
 async def test_everything_is_closed_when_the_app_fails(steps: list[str]) -> None:

@@ -2,18 +2,24 @@
 
 import json
 import uuid
-from collections.abc import Sequence
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import asynccontextmanager
 
 import httpx
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
+from pydantic import SecretStr
+from starlette.requests import Request
 
 from konsultant_ai.agent.agent import Agent
 from konsultant_ai.agent.graph import build
 from konsultant_ai.agent.steps import Steps
 from konsultant_ai.agent.tools import Sent
 from konsultant_ai.answering.answer import Answerer, Event, Failed, Text
-from konsultant_ai.answering.harm import Harm, Looks
+from konsultant_ai.answering.gateway import SONNET, GatewayModel
+from konsultant_ai.answering.guard import Guard
+from konsultant_ai.answering.harm import Harm, HarmFilter, Looks
+from konsultant_ai.api import app as app_module
 from konsultant_ai.api.answers import get_answerer
 from konsultant_ai.api.app import create_app
 from konsultant_ai.api.conversations import Started, get_agent
@@ -284,3 +290,30 @@ async def test_a_yes_that_postgres_did_not_hear_can_be_given_again() -> None:
     assert not chat.records.claims
     chat.records.broken = set()
     assert [name for name, _ in await chat.send(confirm=True)] == ["opened"]
+
+
+async def test_the_agent_gets_every_part_of_the_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each part has tests of its own, and a missing wire between them breaks none of those."""
+    key, where = SecretStr("the-key"), "postgresql://the-database"
+    guard, harm = Guard(key, NO_TRACES), HarmFilter(key, NO_TRACES)
+    answerer = Answerer(NoSearch(), [], [SOURCE], NO_TRACES, guard, harm)
+    the_agent = object()
+    given: list[tuple[tuple[object, ...], dict[str, object]]] = []
+
+    @asynccontextmanager
+    async def opens_answerer(_settings: Settings) -> AsyncGenerator[Answerer]:
+        yield answerer
+
+    @asynccontextmanager
+    async def opens_agent(*parts: object, **named: object) -> AsyncGenerator[object]:
+        given.append((parts, named))
+        yield the_agent
+
+    monkeypatch.setattr(app_module, "open_agent", opens_agent)
+    app = create_app(Settings(anthropic_api_key=key, postgres_dsn=SecretStr(where)), opens_answerer)
+    async with app.router.lifespan_context(app):
+        request = Request({"type": "http", "app": app})
+        assert get_agent(request) is the_agent
+        assert get_answerer(request) is answerer
+    parts = (where, GatewayModel(SONNET, key), answerer, {"PZU"}, NO_TRACES)
+    assert given == [(parts, {"guard": guard, "harm": harm})]

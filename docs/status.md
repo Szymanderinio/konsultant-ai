@@ -47,6 +47,7 @@ known weakness that no milestone removes.
   of the 191 quotes is; a change of the rule changes prompts, so it is measured with the next one.
 - **M11:** An index built before the shape of its points changed breaks every search with a `KeyError`, and `/health/ready` says ready: a
   customer hears "I can't answer now" until `make index` runs.
+- **M11:** `/health/ready` says ready on a database without our tables, and `POST /conversations` then ends with an error.
 - **Limit:** In the count of numbers "since 3.12 480 zł" reads as 12480; no hand-off had it.
 - **M9:** The judge of M6 has not been tried on mistakes of Sonnet, and it has not read the answers of Sonnet: both are in M9, on the
   rented GPU, and decision 0022 stays proposed until then.

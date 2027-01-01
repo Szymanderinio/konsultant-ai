@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration test-corpus docs-check github-links audit-due readme-media corpus lemma-model index tables compare compare-search compare-answers compare-agent compare-guards compare-harm compare-sorting compare-masking hand-offs judge gate ci
+.PHONY: help install up down dev format lint test test-integration test-corpus docs-check github-links audit-due readme-media corpus lemma-model index tables compare compare-search compare-answers compare-agent compare-guards compare-harm compare-sorting compare-masking hand-offs judge gate ci ci-fresh
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -94,3 +94,7 @@ github-links:  ## after a merge: every link of the README and CONTRIBUTING.md, a
 	uv run python tools/github_links.py
 
 ci: lint docs-check audit-due test  ## what every commit must pass
+
+ci-fresh:  ## before a push: `make ci` as GitHub runs it, in a new clone of the last commit
+	@d=$$(mktemp -d) && (git clone -q . "$$d/repo" && cd "$$d/repo" && uv sync --locked -q && $(MAKE) ci); \
+	code=$$?; rm -rf "$${d:?}"; exit $$code

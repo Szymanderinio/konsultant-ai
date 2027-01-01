@@ -4,20 +4,26 @@ Each test has a schema of its own and leaves nothing behind.
 """
 
 import asyncio
+import os
 import shutil
+import threading
 import uuid
 from collections.abc import AsyncGenerator
 from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from psycopg import AsyncConnection
-from psycopg.errors import UndefinedFunction
+from psycopg.errors import LockNotAvailable, UndefinedFunction
 from psycopg.sql import SQL, Identifier
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from konsultant_ai.agent import store
+from konsultant_ai.agent.handoff import HandOff
 from konsultant_ai.agent.migrations.versions.v0001_first_tables import TABLES
-from konsultant_ai.agent.store import create_tables, in_schema, upgrade
+from konsultant_ai.agent.store import Store, create_tables, in_schema, open_pool, upgrade
 from konsultant_ai.config import Settings
 from tests.fakes import POLICY
 
@@ -63,10 +69,11 @@ async def ask(dsn: str, query: str) -> list[tuple[object, ...]]:
 
 
 def with_a_step(text: str, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The steps of the service and one more."""
-    shutil.copytree(store.MIGRATIONS, folder / "steps")
-    (folder / "steps" / "versions" / "vtest.py").write_text(text, encoding="utf-8")
-    monkeypatch.setattr(store, "MIGRATIONS", folder / "steps")
+    """The steps of the service and one more, in a folder whose name Alembic could misread."""
+    steps = folder / "100% steps"
+    shutil.copytree(store.MIGRATIONS, steps)
+    (steps / "versions" / "vtest.py").write_text(text, encoding="utf-8")
+    monkeypatch.setattr(store, "MIGRATIONS", steps)
 
 
 async def test_a_new_column_reaches_a_database_that_has_rows(
@@ -101,6 +108,73 @@ async def test_a_step_that_breaks_leaves_nothing_behind(
     assert await ask(dsn, "select version_num from alembic_version") == [("0001",)]
     with pytest.raises(Exception, match="topic"):
         _ = await ask(dsn, "select topic from hand_offs")
+
+
+async def test_a_step_gives_up_before_a_customer_has_to(
+    dsn: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A turn has read `hand_offs`, the step waits for the whole table, and the turn then waits
+    behind the step to save its hand-off. Postgres sees no deadlock: the turn has two connections.
+    """
+    await create_tables(dsn, [POLICY])
+    with_a_step(NEW_COLUMN, tmp_path, monkeypatch)
+    waiting = "select 1 from pg_locks where not granted and relation = 'hand_offs'::regclass"
+    async with open_pool(dsn, 2) as pool, open_pool(dsn, 1) as turns, asyncio.timeout(20):
+        service = Store(pool, turns)
+        async with service.turn(await service.start("PZU", "pl")) as conversation:
+            step = asyncio.create_task(asyncio.to_thread(upgrade, dsn))
+            while not await ask(dsn, waiting):  # noqa: ASYNC110 (Postgres sends no event)
+                await asyncio.sleep(0.05)
+            hand_off = HandOff(reason="customer_asked", tools=[], failed=[])
+            await service.hand_off(conversation, hand_off)
+        with pytest.raises(OperationalError) as gave_up:
+            await step
+    assert isinstance(gave_up.value.orig, LockNotAvailable)
+    assert await ask(dsn, "select reason from hand_offs") == [("customer_asked",)]
+    assert await ask(dsn, "select version_num from alembic_version") == [("0001",)]
+
+
+async def test_the_first_tables_can_be_made_by_several_at_once(dsn: str) -> None:
+    """LangGraph takes no lock for its own."""
+    _ = await asyncio.gather(*(create_tables(dsn, [POLICY]) for _ in range(3)))
+    assert await ask(dsn, "select number from policies") == [(POLICY.number,)]
+
+
+async def test_the_steps_do_not_run_on_the_event_loop(
+    dsn: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`make compare-agent` talks to others while one conversation gets its tables."""
+    threads: list[threading.Thread] = []
+
+    def noted(where: str) -> None:
+        threads.append(threading.current_thread())
+        upgrade(where)
+
+    monkeypatch.setattr(store, "upgrade", noted)
+    await create_tables(dsn, [POLICY])
+    assert len(threads) == 1
+    assert threads != [threading.current_thread()]
+
+
+async def test_a_command_in_the_terminal_changes_the_database_of_the_settings(dsn: str) -> None:
+    command_line = ("uv", "run", "--no-sync", "alembic", "upgrade", "head")
+    run = await asyncio.create_subprocess_exec(
+        *command_line, env=os.environ | {"POSTGRES_DSN": dsn}
+    )
+    assert await run.wait() == 0
+    assert await ask(dsn, "select version_num from alembic_version") == [("0001",)]
+
+
+def test_steps_that_two_people_wrote_at_the_same_time_can_be_joined(tmp_path: Path) -> None:
+    steps = tmp_path / "steps"
+    shutil.copytree(store.MIGRATIONS, steps)
+    for name in ("a", "b"):
+        step = f'revision, down_revision = "{name}", "0001"\n'
+        (steps / "versions" / f"v{name}.py").write_text(step, encoding="utf-8")
+    config = Config()
+    config.set_main_option("script_location", str(steps))
+    _ = command.merge(config, ["a", "b"], message="both", rev_id="c")
+    assert ScriptDirectory.from_config(config).get_heads() == ["c"]
 
 
 async def test_two_copies_of_the_service_can_start_together(
