@@ -74,7 +74,8 @@ has written nothing for ten minutes, look at its last command.
 not a reason to leave one: what can be fixed in the milestone is fixed before it is called done. A finding stays open only when a coming
 milestone takes it, and then `docs/spec.md` names it there, or when nobody will remove it (a **Limit:**). Both are rows in `docs/status.md`
 "Open items"; the owner is told about each new one. After the fixes one agent reads their diff, and what it finds is fixed too. Another
-round is for the owner to decide: a new reader always finds something. Commit the report: that resets the clock in `tools/audit_due.py`.
+round is for the owner to decide: a new reader always finds something. Before the push, `git log <last commit that was read>..HEAD -- src tools`
+names what nobody has read: a change that came later, also one that the owner asked for, gets one reader. Commit the report: that resets the clock in `tools/audit_due.py`.
 
 ## Stop
 

@@ -2,6 +2,7 @@
 
 import asyncio
 import operator
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -25,6 +26,9 @@ class SavedClaim(TypedDict):
 
 
 YES = {"tak", "yes"}
+AGREED = YES | {"ok", "okej", "okay", "dobrze", "jasne", "poproszę", "proszę", "sure", "please"}
+REFUSED = {"nie", "no", "not", "don't"}
+PERSON = ("konsultant", "człowiek", "consultant", "human", "person")
 
 
 class Answer(TypedDict):
@@ -112,6 +116,24 @@ def next_turn(state: State) -> Update:
 def is_yes(said: str) -> bool:
     """Only the word itself: "tak, ale data jest zła" is not a yes."""
     return said.strip().rstrip(".!").casefold() in YES
+
+
+def agrees(said: str) -> bool:
+    """To a person, in other words than a yes. A list of words, so it only counts next to a model
+    that wants a person too."""
+    words: list[str] = re.findall(r"[\w']+", said.casefold())
+    if not words or REFUSED & set(words):
+        return False
+    return (words[0] in AGREED and "?" not in said) or any(w.startswith(PERSON) for w in words)
+
+
+def says_yes_to_the_offer(state: State) -> bool:
+    """Not when the model has asked something after the offer: the yes may be for that. A message
+    that could not be masked is not in the history, and its offer is the last thing said."""
+    if not state["offered"] or not is_yes(state["said"] or ""):
+        return False
+    asked_since = state["messages"][-1]["role"] == "assistant"
+    return not asked_since or bool(state["failures"].get("masking"))
 
 
 def from_customer(said: str | None, today: date, notes: Sequence[str]) -> Sent:

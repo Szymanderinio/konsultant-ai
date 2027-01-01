@@ -321,11 +321,14 @@ def test_asks_before_destroying_uncommitted_work(command: str) -> None:
         "git send-pack origin main",
         "curl -X PUT https://api.github.com/repos/o/r/pulls/8/merge",
         "uv run python -c 'from dotenv import dotenv_values; print(dotenv_values())'",
+        "for f in {work}/scripts/*.py; do python3 $f; done",
+        "uv run --directory {work}/scripts python page.py",
+        "cd {work}/scripts; bash -c 'python3 page.py'",
     ],
 )
-def test_known_misses_listed_in_decision_0005(command: str) -> None:
+def test_known_misses_listed_in_decision_0005(command: str, work: Path) -> None:
     """Not a wish: the list in the decision record must match what the guard really does."""
-    assert decide(command) == (0, "")
+    assert decide(command.replace("{work}", str(work))) == (0, "")
 
 
 @pytest.mark.parametrize(
@@ -436,6 +439,14 @@ def work(tmp_path: Path) -> Path:
         "python3 {work}/scripts/page.py",
         "uv run python -B {work}/scripts/page.py",
         "cd {work}/scripts && python3 page.py",
+        "uv run --no-sync {work}/scripts/page.py",
+        "{work}/scripts/page.py",
+        "F={work}/scripts/page.py; python3 $F",
+        "python3 -X dev {work}/scripts/page.py",
+        "python3 -Werror -u {work}/scripts/page.py",
+        "cd {work}/scripts && python3 -c 'import page'",
+        "cd {work}/scripts && python3 -m page",
+        "cd {work}/scripts && python3 - < page.py",
     ],
 )
 def test_a_script_cannot_take_the_place_of_a_module_of_python(command: str, work: Path) -> None:
@@ -454,6 +465,9 @@ def test_a_script_cannot_take_the_place_of_a_module_of_python(command: str, work
         "python3 -I {work}/scripts/page.py",
         "PYTHONPATH={work}/scripts python3 -I {work}/scripts/page.py",
         "python3 -m pytest {work}/scripts/page.py",
+        "python3 -P {work}/scripts/page.py",
+        "cd {work}/scripts && python3 -Ic 'import page'",
+        "cd {work}/plugin && python3 -X importtime repeat.py",
         "ls {work}/scripts; cat {work}/scripts/page.py",
     ],
 )

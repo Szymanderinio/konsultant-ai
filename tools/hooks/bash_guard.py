@@ -9,7 +9,8 @@ Reads one hook payload (JSON on stdin), splits the command into simple commands 
   in `-c`, `--config-env`, `git config` or a `GIT_CONFIG_*` variable), reading a secrets file
   (`.env`, `.env.*` other than `.env.example`, also as a glob, a redirect or inside inline code)
   and letting Python import from a folder where a file has the name of a module of Python itself
-  (`PYTHONPATH`, or the folder of the script): that file then runs in its place;
+  (`PYTHONPATH`, the folder of the script, or the folder of the shell for `-c` and `-m`): that
+  file then runs in its place;
 - asks the user first (exit 0 with `permissionDecision: "ask"`) before paid GPU time
   (`runpodctl pod create|start`, `runpodctl serverless create` and the legacy `create|start pod`,
   all in the runpodctl docs/ folder, github.com/runpod/runpodctl, read 2026-12-21) and before git
@@ -31,7 +32,6 @@ Stdlib only, so it runs as `python3 -I tools/hooks/bash_guard.py`.
 from __future__ import annotations
 
 import fnmatch
-import itertools
 import json
 import os.path
 import re
@@ -235,7 +235,8 @@ def resolve(argv: list[str]) -> tuple[list[str], list[str]]:
         elif name == "uv" and argv[1:2] == ["run"]:
             argv = after_wrapper(argv[2:], assignments)
         else:
-            return assignments, [name, *argv[1:]]
+            # The folder of a script says what it can import.
+            return assignments, [argv[0] if name.endswith(".py") else name, *argv[1:]]
     return assignments, []
 
 
@@ -457,23 +458,42 @@ class Shell:
             self.names[name] = VARIABLE.sub(lambda m: self.names.get(m[1] or m[2], ""), value)
 
 
-def import_folders(assignments: list[str], argv: list[str]) -> list[str]:
-    """Where Python looks before its own modules: PYTHONPATH and the folder of the script."""
-    python = argv[:1] != [] and argv[0].startswith("python")
-    options = list(itertools.takewhile(lambda a: a.startswith("-"), argv[1:])) if python else []
-    if "I" in short_flags(options):
+def python_start(args: list[str]) -> tuple[set[str], str]:
+    """The short options, and the script: "" for `-c`, `-m`, `-` or none."""
+    flags: set[str] = set()
+    rest = iter(args)
+    for arg in rest:
+        if arg[:2] in {"-X", "-W"}:  # with a value, in the same word or in the next
+            _ = next(rest, None) if len(arg) == 2 else None
+        elif not arg.startswith("-"):
+            return flags, arg
+        else:
+            flags |= short_flags([arg])
+            if arg == "-" or {"c", "m"} & flags:
+                break
+    return flags, ""
+
+
+def import_folders(assignments: list[str], argv: list[str], shell: Shell) -> list[str]:
+    """Where Python looks before its own modules: PYTHONPATH, then the folder of the script, or the
+    folder of the shell when there is no script."""
+    script = argv[0] if argv and argv[0].endswith(".py") else None
+    flags: set[str] = set()
+    if argv and argv[0].startswith("python") and script is None:
+        flags, script = python_start(argv[1:])
+    if "I" in flags:
         return []
     given = [*assignments, *(argv[1:] if argv and argv[0] in DECLARE else [])]
     paths = [item.partition("=")[2] for item in given if item.startswith("PYTHONPATH=")]
-    folders = [folder for path in paths for folder in path.split(":") if folder]
-    if python and not {"c", "m"} & short_flags(options):
-        folders += [os.path.dirname(script) for script in argv[len(options) + 1 :][:1]]
+    folders = [shell.path(folder) for path in paths for folder in path.split(":") if folder]
+    if script is not None and "P" not in flags:
+        folders.append(os.path.dirname(shell.path(script)))
     return folders
 
 
 def import_refusal(assignments: list[str], argv: list[str], shell: Shell) -> str | None:
     standard = cast(frozenset[str], getattr(sys, "stdlib_module_names", ()))  # from 3.10
-    for folder in map(shell.path, import_folders(assignments, argv)):
+    for folder in import_folders(assignments, argv, shell):
         try:
             names = sorted(os.listdir(folder))
         except OSError:

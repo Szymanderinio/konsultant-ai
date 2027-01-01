@@ -26,7 +26,7 @@ Rules that must always hold are enforced by mechanisms, each tested in `tests/re
   pull request, a file or a branch written through `gh api`; the owner's rule of 2026-12-30) and before git commands that throw away work: `reset --hard`, `clean -f`, `branch -D` (or `-d` with
   `--force`), `stash drop|clear`, `restore` of the working tree, `checkout -- | . | -f`,
   `switch -f|--discard-changes`. Input it cannot parse passes: a guard bug must not block work.
-  Since 2027-01-01 it also refuses to let Python import from a folder (`PYTHONPATH`, or the folder of the script) where a file has the name of a module of
+  Since 2027-01-01 it also refuses to let Python import from a folder (`PYTHONPATH`, the folder of the script, or the folder of the shell for `-c`, `-m` and a heredoc) where a file has the name of a module of
   Python, such as `code.py`: pytest asked for that module and ran an old script that edits this repository. Ruff has the same rule for a project
   ([A005](https://docs.astral.sh/ruff/rules/stdlib-module-shadowing/)), and it does not see the folders of a command.
 - `permissions.ask` repeats the push rules: an ask rule [stops for the user in every mode](https://code.claude.com/docs/en/permission-modes.md#actions-no-mode-auto-approves),
@@ -73,9 +73,10 @@ The bash hook stops mistakes, not an adversary. Known misses, by design:
 - another way to GitHub than `git push` and `gh`: `git send-pack`, `curl` to its API;
 - a merge or a revert without a conflict: git runs no `pre-commit` hook for it, so `make ci` is what stops red tests;
 - input with unbalanced quotes (`cat ".env`), passed rather than guessed;
+- a script whose folder the line does not say: a name from a loop (`for f in ...; do python3 $f`), `uv run --directory`, or a `cd` before `bash -c`;
 - a script with the name of an installed package (`build.py`), and every name when the first `python3` is older than 3.10: it has no list of its modules.
 
-False alarms it keeps on purpose: a heredoc fed to `python3 -` that mentions `.env` (the guard cannot
+False alarms it keeps on purpose: a `cd` inside brackets, which the guard takes for the rest of the line too; a heredoc fed to `python3 -` that mentions `.env` (the guard cannot
 tell code from a string; try the guard through pytest), `git -c core.hooksPath=...` with any value,
 `git config core.hooksPath ./.githooks` (only the exact value `.githooks` is allowed),
 and any `.env.*` name but `.env.example`, which matches `.gitignore`.

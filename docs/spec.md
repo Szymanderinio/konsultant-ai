@@ -142,8 +142,9 @@ Search code for M4 to use and a comparison of its variants; the service does not
   pair gets 409. A second claim for the same policy and day gets the number of the first.
 - A yes to an unknown conversation gives 404, to one that does not wait 409, and nothing runs.
 - The conversation survives a restart: a new process with a new pool takes the yes, 1 claim, the same history.
-- The customer asks for a person: connected in the same turn, no question first. The second empty search in a row,
-  the second failure and the second offer in a row connect by code, whatever the model writes.
+- The customer asks for a person: connected in the same turn, no question first. A plain yes to the offer, the second
+  empty search in a row, the second failure and the second offer in a row (after a threat: the second threat) connect by
+  code, whatever the model writes.
 - `search_terms` and `check_policy` never ask for a yes.
 
 `make test`:
@@ -151,7 +152,7 @@ Search code for M4 to use and a comparison of its variants; the service does not
 - The history only grows: each request to the model starts with the whole previous one, byte for byte. A reply
   `thinking, text, thinking, tool_use` goes back in the same order.
 - The hand-off has a fixed shape: the policy, the claim, the tools that ran and failed come from code, and the reason
-  too, except that the customer asked for a person: the model reads that. What the customer wants and a summary of at
+  too, except that the customer asked for a person: the model reads that, and code a plain yes to the offer. What the customer wants and a summary of at
   most 500 characters come from the model.
 - Token budget: from 10,000 tokens or 30 messages of the customer on, the next message leads to a hand-off with a
   summary; nothing is cut from the history.

@@ -35,11 +35,12 @@ from konsultant_ai.agent.state import (
     State,
     Turn,
     Update,
+    agrees,
     counted,
     from_customer,
-    is_yes,
     later,
     next_turn,
+    says_yes_to_the_offer,
 )
 from konsultant_ai.agent.store import Claim, Conversation
 from konsultant_ai.agent.tools import (
@@ -145,7 +146,10 @@ class Steps:
         notes = [prompt.JUST_OFFERED] if state["offered"] else []
         # A crisis comes first, and the next step knows what to do with it.
         long = state["tokens"] >= TOKENS or state["heard"] >= HEARD
-        if long and await _verdict(runtime.context) != "crisis":
+        if says_yes_to_the_offer(state):
+            update |= await self._connect(state, runtime, "customer_asked")
+            notes = [prompt.CONNECTING]
+        elif long and await _verdict(runtime.context) != "crisis":
             update |= await self._connect(state, runtime, "too_long")
             notes = [prompt.CONNECTING]
         update["messages"] = [*rules, *late]
@@ -250,10 +254,11 @@ class Steps:
             empty=empty,
             policy_number=policy,
         )
-        if because and _asks_for_a_person(calls):
-            update |= await self._connect(later(state, update), runtime, "customer_asked", because)
+        after = later(state, update)
+        if _asks_for_a_person(calls) and (because or _failed_twice(after)):
+            update |= await self._connect(after, runtime, "customer_asked", because)
         else:
-            update |= await self._settle(later(state, update), runtime, because)
+            update |= await self._settle(after, runtime, because)
         connected = bool(update.get("reason"))
         told = [end.content for _, end in ends]
         if connected:
@@ -303,7 +308,7 @@ class Steps:
         """Runs again from its first line when the customer answers, so it does nothing else."""
         answer = cast(Answer, interrupt(state["claim"]))
         if answer["yes"]:
-            return next_turn(state) | Update(confirmed=True, claim=state["claim"])
+            return next_turn(state) | Update(confirmed=True, claim=state["claim"], said=None)
         [call] = open_calls(state["messages"])
         messages = [result(call, prompt.NOT_CONFIRMED)]
         return Update(confirmed=False, messages=messages, said=answer["said"])
@@ -420,11 +425,11 @@ class Steps:
         texts: HandOffTo | None = None,
     ) -> Update:
         """Offers a consultant, or connects one when this was the second time in a row."""
-        if sum(state["failures"].values()) >= TWICE:
+        if _failed_twice(state):
             return await self._connect(state, runtime, "failed_twice", because or "failed", texts)
         if because is None or state["offered"]:
             return Update()
-        if state["offered_before"] and is_yes(state["said"] or ""):
+        if state["offered_before"] and agrees(state["said"] or ""):
             return await self._connect(state, runtime, "customer_asked", because, texts)
         if state["empty"] >= TWICE:
             return await self._connect(state, runtime, "no_answer_twice", because, texts)
@@ -454,6 +459,10 @@ class Steps:
         with _tool(turn, "hand_off", hand_off.model_dump()):
             async with asyncio.timeout(STORE_S):
                 await self._records.hand_off(turn.conversation, hand_off)
+
+
+def _failed_twice(state: State) -> bool:
+    return sum(state["failures"].values()) >= TWICE
 
 
 def _asks_for_a_person(calls: Sequence[ToolCall]) -> bool:

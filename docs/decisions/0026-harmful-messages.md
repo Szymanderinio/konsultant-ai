@@ -144,7 +144,7 @@ Not chosen: the crisis alone; a third question on new messages; nothing.
   that fails, the log says "a crisis without a consultant" with the number of the conversation. It does not try again.
 - After a hand-off for a crisis every later message gets the numbers again, because no consultant reads the conversation yet. After any other hand-off a message is
   refused with 409.
-- A threat right after another offer hands the conversation over, as every second offer in a row does.
+- The first threat hands the conversation over when it comes right after another offer: until then two offers in a row connect.
 - Not checked: a button; a message that is only "yes"; a message that could not be masked, which nothing reads; a message after a hand-off; a message sent
   while another one of the conversation is being answered, which is refused with 409. When Postgres does not answer at the start of a turn, the message is refused or counts as not masked.
 - A crisis and a threat are in the log, never with the words, and with the number of the conversation when there is one; an insult is only in Langfuse.
@@ -168,8 +168,17 @@ ordinary questions, both answered and none handed over, then a second threat wit
 - **Only the second threat handed over, 3 of 3.** Both questions were answered each time. The question about a consultant came after the first answer and not
   after the second.
 - **The rule failed on one word.** Each of the 3 customers who wrote "yes" got a consultant, but one was saved as `offered_twice`: the model called `hand_off`
-  with another reason. Code knows a plain yes, so it writes `customer_asked` itself now. A unit test has that reply of the model; the trial was not paid for again.
+  with another reason. Unit tests have such replies of the model; the trial was not paid for again.
 - Three of the 6 summaries name 112, which nobody wrote. No other number in them is new.
+
+**What a reader of this change found** (the same day, with scripted models). Two offers in a row had also been what saved a customer whose agreement the model
+did not report. Without them "Tak, poproszę" or "ok" could get the same question again, up to the limit of 30 messages. And a plain "tak" connected
+nobody when the model only wrote "I am connecting you"; that was so before this change.
+
+- A message that is only "tak" or "yes", right after the offer, connects before the model is asked. When the model has asked something after the offer, the
+  model reads the yes.
+- When the model offers a person again and the customer has just agreed in other words, or has named a consultant or a person, code connects
+  (`agrees` in `agent/state.py`). That is a short list of words: other words get the question once more, and a plain yes always connects.
 
 ## Alternatives
 
