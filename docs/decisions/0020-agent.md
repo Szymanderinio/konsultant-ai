@@ -74,7 +74,7 @@ Limits of the parts:
    second empty answer in a row, the second failure, a second offer in a row (not after a threat, [0026](0026-harmful-messages.md)) and at the limit of point 8.
 7. **Summary.** The model writes what the customer wants and at most 500 characters. Code adds the reason, the policy
    number, the claim number, the tools that ran and what failed. In two trial runs the model chose a wrong reason
-   from a list, so a reason that code knows is never the model's. Without a reply of the model the hand-off goes
+   from a list, so a reason that code knows is never the model's (a plain yes to the offer too, since 2027-01-01). Without a reply of the model the hand-off goes
    without its two texts.
 8. **Token budget.** Nothing is cut from the history. The passages never enter it (point 2). At 10,000 tokens or 30
    customer messages the conversation goes to a consultant with a summary.

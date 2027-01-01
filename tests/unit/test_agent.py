@@ -1231,7 +1231,7 @@ async def test_a_yes_after_a_threat_connects() -> None:
 async def test_a_yes_after_a_threat_connects_whatever_reason_the_model_writes() -> None:
     talk = Talk([says("Spokojnie."), hands_off("upset")], harm=Notices(HARMS))
     await talk.says(THREAT)
-    assert await talk.says("Tak.") == [HandedOff("offered_twice", "upset")]
+    assert await talk.says("Tak.") == [HandedOff("customer_asked", "upset")]
 
 
 TEXTS = {"customer_wants": "termin", "summary": "Pyta o termin."}
@@ -1261,7 +1261,8 @@ async def test_a_yes_connects_also_when_the_same_reply_finds_no_answer(before: s
     )
     talk = Talk([hands_off("upset"), both], [NOTHING_FOUND], harm=Notices(HARMS))
     await talk.says(before)
-    assert await talk.says("tak") == [Checking(), HandedOff("customer_asked", "not_in_terms")]
+    seen = await talk.says("Tak, poproszę")
+    assert seen == [Checking(), HandedOff("customer_asked", "not_in_terms")]
     assert (talk.hand_off.reason, talk.hand_off.summary) == ("customer_asked", TEXTS["summary"])
 
 

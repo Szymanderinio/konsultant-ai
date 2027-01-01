@@ -165,6 +165,12 @@ asks for a person, two messages without an answer, two failures and a long conve
 reason is now `customer_asked`. Written before the trial with the real model (`uv run python -m experiments.harm_over_http threats`, three times): a threat, two
 ordinary questions, both answered and none handed over, then a second threat with `threat_twice`; and a yes after a threat with `customer_asked`.
 
+- **Only the second threat handed over, 3 of 3.** Both questions were answered each time. The question about a consultant came after the first answer and not
+  after the second.
+- **The rule failed on one word.** Each of the 3 customers who wrote "yes" got a consultant, but one was saved as `offered_twice`: the model called `hand_off`
+  with another reason. Code knows a plain yes, so it writes `customer_asked` itself now. A unit test has that reply of the model; the trial was not paid for again.
+- Three of the 6 summaries name 112, which nobody wrote. No other number in them is new.
+
 ## Alternatives
 
 - **Only an alarm, as for attacks:** nobody reads the alarms before M11, and a person in a crisis cannot wait for that.

@@ -424,11 +424,12 @@ class Steps:
             return await self._connect(state, runtime, "failed_twice", because or "failed", texts)
         if because is None or state["offered"]:
             return Update()
+        if state["offered_before"] and is_yes(state["said"] or ""):
+            return await self._connect(state, runtime, "customer_asked", because, texts)
         if state["empty"] >= TWICE:
             return await self._connect(state, runtime, "no_answer_twice", because, texts)
-        # After a threat the model offers a person again and again, so two offers in a row do not
-        # connect then: a second threat does, or the customer's yes.
-        if state["offered_before"] and (not state.get("threats", 0) or is_yes(state["said"] or "")):
+        # After a threat the model offers a person again and again: only a second threat connects.
+        if state["offered_before"] and not state.get("threats", 0):
             return await self._connect(state, runtime, "offered_twice", because, texts)
         _write(runtime, Offered(because))
         return Update(offered=True)
