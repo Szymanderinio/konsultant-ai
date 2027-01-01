@@ -17,14 +17,52 @@ def test_add():
 def test_weak():
     assert add(0, 0) == 0
 """
-RED_NOW_AND_THEN = """
+RED_THE_THIRD_TIME = """
 from pathlib import Path
 
 def test_add():
-    runs = Path("runs")
-    n = len(runs.read_text()) if runs.exists() else 0
-    runs.write_text("x" * (n + 1))
-    assert n < 2
+    for run in ("first", "second"):
+        try:
+            return Path("SHARED", run).mkdir()
+        except FileExistsError:
+            pass
+    assert False, "the third time"
+"""
+GREEN_AFTER_ANOTHER = """
+ready = []
+
+def test_0_first():
+    ready.append(1)
+
+def test_add():
+    assert ready
+"""
+ONE_AT_A_TIME = """
+import os, time
+from pathlib import Path
+
+def test_add():
+    mine = Path("SHARED", str(os.getpid()))
+    mine.mkdir()
+    try:
+        until = time.monotonic() + 4
+        while len(others := list(mine.parent.iterdir())) == 1 and time.monotonic() < until:
+            time.sleep(0.05)
+        assert len(others) == 1
+        time.sleep(0.2)
+    finally:
+        mine.rmdir()
+"""
+IMPORTS_LATE = """
+import pytest
+
+@pytest.fixture
+def add():
+    from src.sums import add
+    return add
+
+def test_add(add):
+    assert add(2, 3) == 5
 """
 
 
@@ -67,9 +105,40 @@ def test_what_was_not_seen_fails_the_run(
     assert says in capsys.readouterr().out
 
 
-def test_a_test_that_is_red_now_and_then_stops_the_run(
-    repo: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("key", ["file", "test"])
+@pytest.mark.parametrize("outside", ["{repo}/", "../{name}/"], ids=["absolute", "dots"])
+def test_a_path_out_of_the_copy_is_refused_and_the_repo_stays_as_it_was(
+    repo: Path, capsys: pytest.CaptureFixture[str], key: str, outside: str
 ) -> None:
-    _ = (repo / "tests/test_sums.py").write_text(RED_NOW_AND_THEN, encoding="utf-8")
-    assert planted_bugs.main(repo, [bug("test_add")]) == 1
-    assert "red without a bug" in capsys.readouterr().out
+    one = bug("test_add")
+    one[key] = outside.format(repo=repo, name=repo.name) + one[key]
+    assert planted_bugs.main(repo, [one]) == 1
+    assert "not a path in the repo" in capsys.readouterr().out
+    assert (repo / "src/sums.py").read_text(encoding="utf-8") == CODE
+
+
+@pytest.mark.parametrize(
+    ("tests", "new", "says"),
+    [
+        (GREEN_AFTER_ANOTHER, "b + a", "red without a bug"),
+        (ONE_AT_A_TIME, "b + a", "red without a bug"),
+        (RED_THE_THIRD_TIME, "b + a", "red without a bug"),
+        (IMPORTS_LATE, "a +", "THE TEST DID NOT RUN"),
+    ],
+    ids=["after another test", "next to others", "the third time", "a fixture that breaks"],
+)
+def test_red_for_another_reason_is_not_seen(
+    repo: Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    capsys: pytest.CaptureFixture[str],
+    tests: str,
+    new: str,
+    says: str,
+) -> None:
+    shared = tmp_path_factory.mktemp("shared")  # every run has a copy of its own
+    _ = (repo / "tests/test_sums.py").write_text(tests.replace("SHARED", str(shared)), "utf-8")
+    bugs = [bug("test_add", new=new)]
+    if tests == GREEN_AFTER_ANOTHER:
+        bugs.append(bug("test_0_first", new=new))
+    assert planted_bugs.main(repo, bugs) == 1
+    assert says in capsys.readouterr().out

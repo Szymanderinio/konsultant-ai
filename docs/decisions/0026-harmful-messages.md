@@ -183,6 +183,8 @@ nobody when the model only wrote "I am connecting you"; that was so before this 
 - **After a threat the third offer in a row connects** (the owner, 2027-01-01), so nobody reads the same question for ever: "Nie chcę bota, dajcie mi
   konsultanta" is left to the model, and when it writes another reason twice, code connects. The price: two ordinary questions after a threat, each with an
   offer of the model, hand the conversation over without a second threat. In the three conversations of the trial the model did not offer at the second question.
+- **Limit:** a list of words misses on both sides. "Czy to ok?" counts as an agreement, and "Tak, poprosze" without Polish letters or "Oczywiście" does not.
+  The first connects a consultant at the second offer instead of the third, the others at the third instead of the second.
 - **Limit:** when the turn with the offer could not be saved, code does not know of it, and the model reads the yes.
 
 ## Alternatives

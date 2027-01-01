@@ -6,9 +6,9 @@ The file is a list of {"file", "old", "new", "test"}: a text that the file has o
 with the bug, and the test that has to see it (`tests/unit/test_agent.py::test_name`).
 
 Two things made "caught" false before, so the tool does not leave them to memory. Every test runs
-three times on the copy without a bug first, and a test that is red there stops the run. And each
-bug has its own test: another one that goes red says nothing about it. Read the line with the
-reason: a test can also be red for something that is not the bug.
+three times without a bug first, alone and next to others, as it will with the bug: a test that is
+red there stops the run. And each bug has its own test: another one that goes red says nothing about
+it. Read the line with the reason: a test can also be red for something that is not the bug.
 
 Exit 1: a bug was not seen, or the run says nothing. Stdlib only.
 """
@@ -26,7 +26,6 @@ from typing import cast
 
 CLEAN_RUNS = 3
 AT_ONCE = 4
-FAILED = 1  # what pytest exits with when a test failed; 2 to 5 say that it did not run
 
 
 def copy_of(repo: Path, to: Path) -> Path:
@@ -40,13 +39,28 @@ def copy_of(repo: Path, to: Path) -> Path:
     return to
 
 
-def run(copy: Path, *tests: str) -> tuple[int, str]:
-    """The exit code of pytest and the first line that says why."""
-    options = ["-q", "-p", "no:cacheprovider", "-o", "pythonpath=src ."]
-    command = [sys.executable, "-m", "pytest", *options, *tests]
+def leaves(name: str) -> bool:
+    """Out of the copy, where a bug would stay in the repo itself."""
+    path = Path(name.split("::")[0])
+    return path.is_absolute() or ".." in path.parts
+
+
+def run(copy: Path, test: str) -> tuple[str, str]:
+    """ "passed", "failed" or "did not run", and the first line that says why. A fixture that breaks
+    has the exit code of a test that failed, so the summary of pytest decides."""
+    options = ["-q", "-rfE", "-p", "no:cacheprovider", "-o", "pythonpath=src ."]
+    command = [sys.executable, "-m", "pytest", *options, test]
     done = subprocess.run(command, cwd=copy, check=False, capture_output=True, text=True)
-    lines = [line for line in done.stdout.splitlines() if line.startswith(("E  ", "ERROR"))]
-    return done.returncode, lines[0].removeprefix("E  ").strip() if lines else ""
+    lines = done.stdout.splitlines()
+    why = [line.removeprefix("E  ").strip() for line in lines if line.startswith(("E  ", "ERROR"))]
+    failed = any(line.startswith("FAILED") for line in lines)
+    how = "passed" if done.returncode == 0 else "failed" if failed else "did not run"
+    return how, why[0] if why else ""
+
+
+def try_clean(repo: Path, test: str) -> tuple[str, str]:
+    with tempfile.TemporaryDirectory() as folder:
+        return run(copy_of(repo, Path(folder)), test)
 
 
 def try_bug(repo: Path, bug: dict[str, str]) -> tuple[bool, str]:
@@ -56,22 +70,24 @@ def try_bug(repo: Path, bug: dict[str, str]) -> tuple[bool, str]:
         if text.count(bug["old"]) != 1:
             return False, f"NOT PLANTED: {text.count(bug['old'])} places in {bug['file']}"
         _ = (copy / bug["file"]).write_text(text.replace(bug["old"], bug["new"]), encoding="utf-8")
-        code, why = run(copy, bug["test"])
-    if code == FAILED:
+        how, why = run(copy, bug["test"])
+    if how == "failed":
         return True, f"seen: {why}"
-    return False, "NOT SEEN" if code == 0 else f"THE TEST DID NOT RUN: {why}"
+    return False, "NOT SEEN" if how == "passed" else f"THE TEST DID NOT RUN: {why}"
 
 
 def main(repo: Path, bugs: list[dict[str, str]]) -> int:
-    tests = sorted({bug["test"] for bug in bugs})
-    with tempfile.TemporaryDirectory() as folder:
-        copy = copy_of(repo, Path(folder))
-        for _ in range(CLEAN_RUNS):
-            code, why = run(copy, *tests)
-            if code:
-                print(f"red without a bug, so nothing below would mean a thing: {why}")
-                return 1
+    for name in [bug[key] for bug in bugs for key in ("file", "test")]:
+        if leaves(name):
+            print(f"not a path in the repo: {name}")
+            return 1
+    tests = sorted({bug["test"] for bug in bugs}) * CLEAN_RUNS
     with ThreadPoolExecutor(AT_ONCE) as pool:
+        clean = list(pool.map(try_clean, [repo] * len(tests), tests))
+        for test, (how, why) in zip(tests, clean, strict=True):
+            if how != "passed":
+                print(f"red without a bug, so the rest would mean nothing: {test}: {why}")
+                return 1
         results = list(pool.map(try_bug, [repo] * len(bugs), bugs))
     for bug, (_, says) in zip(bugs, results, strict=True):
         print(f"{bug['test'].split('::')[-1]} | {bug['old']} -> {bug['new']} | {says}"[:300])
