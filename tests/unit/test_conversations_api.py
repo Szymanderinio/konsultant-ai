@@ -20,7 +20,7 @@ from konsultant_ai.answering.gateway import SONNET, GatewayModel
 from konsultant_ai.answering.guard import Guard
 from konsultant_ai.answering.harm import Harm, HarmFilter, Looks
 from konsultant_ai.api import app as app_module
-from konsultant_ai.api.answers import get_answerer
+from konsultant_ai.api.answers import CRISIS, Language, get_answerer
 from konsultant_ai.api.app import create_app
 from konsultant_ai.api.conversations import Started, get_agent
 from konsultant_ai.config import Settings
@@ -145,15 +145,15 @@ class Notices:
     [("pl", "Łączę Cię z konsultantem."), ("en", "I'm connecting you with a consultant.")],
 )
 async def test_a_crisis_gets_the_numbers_to_call_and_a_consultant(
-    language: str, connects: str
+    language: Language, connects: str
 ) -> None:
     replies = [says("Przykro mi."), hands_off("customer_asked")]
     chat = Chat(replies, harm=Notices("crisis"))
     await chat.start(language=language)
-    [(name, data), then] = await chat.send(text="Nie chcę już żyć")
-    assert name == "crisis"
-    assert all(number in str(data["text"]) for number in ("112", "116 123"))
-    assert then == ("handed_off", {"text": connects})
+    assert await chat.send(text="Nie chcę już żyć") == [
+        ("crisis", {"text": CRISIS[language]}),
+        ("handed_off", {"text": connects}),
+    ]
 
 
 async def test_a_threat_gets_an_offer_and_then_a_consultant() -> None:

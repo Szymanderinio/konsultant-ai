@@ -82,6 +82,8 @@ class Talk:
     def __post_init__(self) -> None:
         self.model = Scripted(list(self.replies), self.tokens)
         self.answered = Answered([list(events) for events in self.events])
+        if isinstance(self.harm, Notices):
+            self.harm.asked = self.model.asked
 
     def agent(self, traces: Langfuse = NO_TRACES) -> Agent:
         graph = build(Steps(self.model, self.answered, self.records), self.saver)
@@ -1028,6 +1030,7 @@ class Notices:
     """The filter for harm: names the harm of the messages that it knows, when it may."""
 
     harms: dict[str, Harm]
+    asked: Sequence[object] = ()  # the requests to the model
     may: asyncio.Event = field(default_factory=asyncio.Event)
     seen: list[tuple[str, uuid.UUID | None]] = field(
         default_factory=list[tuple[str, uuid.UUID | None]]
@@ -1038,7 +1041,11 @@ class Notices:
 
     async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm:
         self.seen.append((said, conversation))
-        await asyncio.sleep(0.01)  # the model has begun its reply by then
+        before = len(self.asked)
+        for _ in range(100):  # until the model has begun its reply, when it does
+            if len(self.asked) > before:
+                break
+            await asyncio.sleep(0.001)
         await self.may.wait()
         return self.harms.get(said, "none")
 
@@ -1195,11 +1202,12 @@ async def test_a_crisis_in_the_last_message_is_still_a_crisis() -> None:
     assert await talk.says(CRISIS) == [Crisis(), HandedOff("crisis")]
 
 
-async def test_a_long_conversation_without_a_crisis_ends_as_before() -> None:
+@pytest.mark.parametrize("said", ["Mam pytanie", THREAT])
+async def test_a_long_conversation_without_a_crisis_ends_as_before(said: str) -> None:
     replies = [says("Słucham."), hands_off("customer_asked")]
     talk = Talk(replies, tokens=10_000, harm=Notices(HARMS))
     await talk.says("Dzień dobry")
-    assert await talk.says("Mam pytanie") == [HandedOff("too_long")]
+    assert await talk.says(said) == [HandedOff("too_long")]
 
 
 async def test_a_threat_is_offered_a_consultant_and_the_second_one_gets_one() -> None:

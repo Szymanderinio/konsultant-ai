@@ -25,7 +25,7 @@ from konsultant_ai.agent.events import (
 from konsultant_ai.agent.graph import Graph, build
 from konsultant_ai.agent.handoff import HandOff
 from konsultant_ai.agent.state import Answer, SavedClaim, State, Turn, first_state
-from konsultant_ai.agent.steps import STORE_S, Answers, Records, StepModel, Steps
+from konsultant_ai.agent.steps import STORE_S, Answers, Records, StepModel, Steps, facts
 from konsultant_ai.agent.store import Claim, Conversation, Language, Store, open_pool, open_saver
 from konsultant_ai.answering.answer import Text
 from konsultant_ai.answering.guard import Watch
@@ -162,13 +162,9 @@ class Agent:
         the turn has done it, this changes nothing."""
         if await harm != "crisis":
             return
-        hand_off = HandOff(
-            reason="crisis", customer_wants="", summary="", policy_number=before["policy_number"],
-            claim_number=before["claim_number"], tools=before["ran"], failed=before["failed"],
-        )  # fmt: skip
         try:
             async with asyncio.timeout(STORE_S):
-                await self._store.hand_off(conversation, hand_off)
+                await self._store.hand_off(conversation, facts(before, "crisis"))
         except Exception as error:
             log.warning(
                 "a crisis without a consultant, conversation %s: %s",

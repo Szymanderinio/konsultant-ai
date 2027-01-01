@@ -101,7 +101,11 @@ class Store:
 
     async def policy(self, number: str, insurer: str) -> Policy | None:
         """The line of one insurer does not see the customers of another."""
-        query = "select * from policies where number = %s and insurer = %s"
+        # By name: a step can add a column while the service runs.
+        query = """
+            select number, insurer, covers, car, valid_from, valid_to from policies
+            where number = %s and insurer = %s
+        """
         async with self._pool.connection() as connection:
             row = await (await connection.execute(query, (number, insurer))).fetchone()
         return Policy.model_validate(row) if row else None

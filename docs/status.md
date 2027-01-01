@@ -65,6 +65,7 @@ known weakness that no milestone removes.
 - **Limit:** The service sends no events. One task for a message that comes twice is shown only in `experiments/events_twice.py`
   ([0027](decisions/0027-events.md)).
 - **M9:** `make compare-answers` still asks Bielik 7B on the laptop, which does not answer customers (0023). Bielik 11B on the card takes its row.
+- **Limit:** The filter for harm has three rare gaps, two when the customer leaves before the verdict and one when two saves fail ([0026](decisions/0026-harmful-messages.md)).
 - **Limit:** A hand-off is a row in a table, and no consultant reads it: a customer in a crisis gets the numbers 112 and 116 123 and nobody else. The project has
   no consultants.
 - **Limit:** The filter for harm calls 2 of 40 figures of speech a crisis and 1 of 300 ordinary messages a threat; the owner accepted both

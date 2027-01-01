@@ -173,9 +173,12 @@ The fixed texts are `CRISIS` and `THREAT` in `src/konsultant_ai/api/answers.py`.
 - The texts are written by Claude, so Haiku may find them more easily than those of people.
 - Every answer waits for a check that took 0.73 s in the middle and 2.99 s at p95. The two run side by side, and the filter adds no wait that can be seen: first words after
   3.9 s with it (2027-01-01) and 4.3 s without it (2026-12-28), median of 18.
-- In `POST /answers` the crisis text comes when the first words of the answer would, because both are one stream: after 4.9 to 5.5 s in three tries, and after up to 25 s when
-  the search and the model both reach their deadlines. Nobody is told when that customer leaves. In a conversation the text comes with the verdict, but
+- In `POST /answers` the crisis text comes with the verdict too, since 2027-01-01. Before, it waited for the first words of the answer: with scripted models that take as long as
+  the real ones it came after 4.97 s and now after 0.80 s, and Sonnet is no longer asked for an answer that nobody reads. Nobody is told when that customer leaves. In a conversation the text comes with the verdict, but
   not before three saves of the conversation: when Postgres took 2 s for each, it came after 6.1 s.
+- Three rare cases, found by reading the code and tried with scripted models. A customer in a crisis who loses the connection and writes again before the verdict gets an
+  ordinary answer to the second message, and the numbers after the third. A threat whose writer leaves before the verdict is not counted, so the next one gets an offer. When both saves
+  of the hand-off of a crisis fail and the customer then says yes to the offer, the reason is saved as `customer_asked`, and later messages get a 409 instead of the numbers.
 - A stop of the service with a time limit can lose a crisis whose verdict has not come, all but its line in the log. Nothing sets such a limit today.
 - Haiku down means no check: the messages go on, and only the log and Langfuse say so.
 - A hand-off is a row in a table. No consultant reads it yet, so today the numbers are all the help that a person in a crisis gets.

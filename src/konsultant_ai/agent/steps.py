@@ -443,18 +443,22 @@ class Steps:
     async def _save(
         self, state: State, turn: Turn, reason: Reason, texts: HandOffTo | None
     ) -> None:
-        hand_off = HandOff(
-            reason=reason,
-            customer_wants=texts.customer_wants[:WANTS] if texts else "",
-            summary=texts.summary[:SUMMARY] if texts else "",
-            policy_number=state["policy_number"],
-            claim_number=state["claim_number"],
-            tools=state["ran"],
-            failed=state["failed"],
-        )
+        hand_off = facts(state, reason, texts)
         with _tool(turn, "hand_off", hand_off.model_dump()):
             async with asyncio.timeout(STORE_S):
                 await self._records.hand_off(turn.conversation, hand_off)
+
+
+def facts(state: State, reason: Reason, texts: HandOffTo | None = None) -> HandOff:
+    return HandOff(
+        reason=reason,
+        customer_wants=texts.customer_wants[:WANTS] if texts else "",
+        summary=texts.summary[:SUMMARY] if texts else "",
+        policy_number=state["policy_number"],
+        claim_number=state["claim_number"],
+        tools=state["ran"],
+        failed=state["failed"],
+    )
 
 
 async def _verdict(turn: Turn) -> Harm:

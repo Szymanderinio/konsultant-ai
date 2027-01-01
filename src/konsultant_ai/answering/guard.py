@@ -82,11 +82,15 @@ def as_data(text: str) -> str:
     return escape(text, quote=False)
 
 
-async def is_attack(where: Where, text: str, key: SecretStr | None, call: Call) -> bool:
-    sent: list[Message] = [
-        {"role": "system", "content": PROMPTS[where]},
+def about(prompt: str, text: str) -> list[Message]:
+    return [
+        {"role": "system", "content": prompt},
         {"role": "user", "content": f"<text>\n{as_data(text)}\n</text>"},
     ]
+
+
+async def is_attack(where: Where, text: str, key: SecretStr | None, call: Call) -> bool:
+    sent = about(PROMPTS[where], text)
     async with aclosing(reply_pieces(HAIKU, sent, key, call, Verdict)) as pieces:
         raw = "".join([piece async for piece in pieces])
     return Verdict.model_validate_json(raw).attack

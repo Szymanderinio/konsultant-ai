@@ -431,3 +431,29 @@ async def test_only_the_consultant_gets_the_phone_and_the_plate(dsn: str) -> Non
         for number in ("601 234 567", "601234567", "44051401359", "GD 4512K", "502 345 678"):
             assert number not in saved
             assert number.encode().hex() not in saved
+
+
+async def test_a_new_column_breaks_nothing_in_a_service_that_runs(dsn: str) -> None:
+    phone = {"[TELEFON_1]": "601 234 567"}
+    async with open_pool(dsn, 1) as pool, open_pool(dsn, 1) as turns:
+        store = Store(pool, turns)
+
+        async def everything() -> None:
+            async with store.turn(await store.start("PZU", "pl")) as conversation:
+                assert await store.policy(POLICY.number, "PZU") == POLICY
+                _ = await store.open_claim(ASKS.claim, conversation)
+                await store.keep_originals(conversation, phone)
+                assert await store.originals(conversation) == phone
+                await store.claim_was_sent(conversation)
+                assert await store.take_sent_claim(conversation)
+                await store.hand_off(conversation, HandOff(reason="too_long", tools=[], failed=[]))
+
+        for _ in range(6):  # psycopg prepares a query that it has seen five times
+            await everything()
+        for (table,) in await rows(
+            dsn, "select tablename from pg_tables where schemaname = current_schema()"
+        ):
+            async with await AsyncConnection.connect(dsn) as connection:
+                new = SQL("alter table {} add column later text").format(Identifier(str(table)))
+                await connection.execute(new)
+        await everything()

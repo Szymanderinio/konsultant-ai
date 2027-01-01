@@ -7,7 +7,7 @@ import logging
 import uuid
 from collections.abc import AsyncGenerator, Mapping, MutableMapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import override
 
 import httpx
@@ -19,7 +19,7 @@ from konsultant_ai.answering.gateway import Call
 from konsultant_ai.answering.guard import Guard
 from konsultant_ai.answering.harm import Harm, HarmFilter
 from konsultant_ai.answering.prompt import Message
-from konsultant_ai.api.answers import ASK, get_answerer, open_traces
+from konsultant_ai.api.answers import ASK, CRISIS, THREAT, Language, get_answerer, open_traces
 from konsultant_ai.api.app import create_app
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.sources import Disputed, Source
@@ -329,33 +329,73 @@ async def test_the_filter_reads_the_question_that_was_masked() -> None:
     assert seen == ["[TELEFON_1], ile mam dni?"]
 
 
-CALL = "112", "116 123"
+@dataclass
+class Looks:
+    harm: Harm
+    read: list[str] = field(default_factory=list[str])
+
+    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm:
+        assert conversation is None
+        self.read.append(said)
+        await asyncio.sleep(0.01)
+        return self.harm
 
 
+class Hangs(Writes):
+    """A model that has not written a word yet."""
+
+    def __init__(self) -> None:
+        super().__init__("", first_words_s=60)
+        self.began: asyncio.Event = asyncio.Event()
+        self.stopped: asyncio.Event = asyncio.Event()
+
+    @override
+    async def reply(self, messages: Sequence[Message], call: Call) -> AsyncGenerator[str]:
+        self.began.set()
+        try:
+            _ = await asyncio.Event().wait()
+            yield ""
+        finally:
+            self.stopped.set()
+
+
+def checked_client(model: Writes, looks: Looks) -> httpx.AsyncClient:
+    app = create_app(Settings())
+    answerer = Answerer(Search(), [model], SOURCES, NO_TRACES, None, looks)
+    app.dependency_overrides[get_answerer] = lambda: answerer
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+
+
+@pytest.mark.parametrize(("reply", "names"), [(GOOD, ["text", "done"]), ("not JSON", ["failed"])])
 @pytest.mark.parametrize("language", ["pl", "en"])
 @pytest.mark.parametrize("harm", ["crisis", "threat", "insult", "none"])
 async def test_a_crisis_or_a_threat_gets_its_sentences_and_no_answer(
-    harm: Harm, language: str
+    harm: Harm, language: Language, reply: str, names: list[str]
 ) -> None:
-    read: list[str] = []
-
-    class Looks:
-        async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm:
-            assert conversation is None
-            read.append(said)
-            await asyncio.sleep(0.01)
-            return harm
-
-    app = create_app(Settings())
-    answerer = Answerer(Search(), [Writes(GOOD)], SOURCES, NO_TRACES, None, Looks())
-    app.dependency_overrides[get_answerer] = lambda: answerer
-    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+    looks = Looks(harm)
+    client = checked_client(Writes(reply), looks)
     events = await ask(client, insurer="PZU", question="601 234 567, halo", language=language)
-    assert read == ["[TELEFON_1], halo"]
+    assert looks.read == ["[TELEFON_1], halo"]
     if harm in ("insult", "none"):
-        assert [name for name, _ in events] == ["text", "done"]
+        assert [name for name, _ in events] == names
         return
-    [(name, data)] = events
+    said = {"crisis": CRISIS, "threat": THREAT}[harm][language]
+    assert events == [("refused", {"text": f"{said} {ASK[language]}"})]
+
+
+async def test_the_numbers_to_call_do_not_wait_for_the_answer() -> None:
+    model = Hangs()
+    async with asyncio.timeout(5):
+        [(name, _)] = await ask(checked_client(model, Looks("crisis")), insurer="PZU")
     assert name == "refused"
-    assert all(number in str(data) for number in CALL) == (harm == "crisis")
-    assert ASK["pl" if language == "pl" else "en"] in str(data)
+    assert model.stopped.is_set()
+
+
+async def test_a_customer_who_leaves_before_the_first_words_stops_the_model() -> None:
+    model = Hangs()
+    asking = asyncio.create_task(ask(checked_client(model, Looks("none")), insurer="PZU"))
+    async with asyncio.timeout(5):
+        _ = await model.began.wait()
+        _ = asking.cancel()
+        _ = await asyncio.gather(asking, return_exceptions=True)
+    assert model.stopped.is_set()

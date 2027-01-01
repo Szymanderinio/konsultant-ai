@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from konsultant_ai.answering import gateway, guard
 from konsultant_ai.answering.gateway import BIELIK, HAIKU, AnswerModel, Call, reply_pieces
-from konsultant_ai.answering.guard import as_data
+from konsultant_ai.answering.guard import about
 from konsultant_ai.answering.prompt import Message as ToModel
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.build import ROOT
@@ -38,7 +38,7 @@ from konsultant_ai.evaluation.compare import MEASUREMENTS, put_table
 from konsultant_ai.evaluation.compare_answers import request_id, settings_of
 from konsultant_ai.evaluation.compare_guards import load
 from konsultant_ai.evaluation.judge import uncommitted
-from konsultant_ai.evaluation.metrics import sign_test
+from konsultant_ai.evaluation.metrics import clearly_worse
 from konsultant_ai.retrieval.models import BGE_M3, encoder
 
 Wants = Literal[
@@ -59,7 +59,6 @@ DECIDES = tuple(
 
 # Who passes and who is chosen, decision 0028.
 RIGHT, ROADSIDE = 270, 28
-SURE = 0.05
 
 REGRESSION, HAIKU_NAME, BASAL_NAME, BIELIK_NAME = (
     "bge-m3 and logistic regression", "Claude Haiku 5.5", "basal-3.0-mini", "Bielik 7B",
@@ -214,10 +213,7 @@ def prompt_of(way: Way) -> str:
 
 
 def sent(way: Way, text: str) -> list[ToModel]:
-    return [
-        {"role": "system", "content": prompt_of(way)},
-        {"role": "user", "content": f"<text>\n{as_data(text)}\n</text>"},
-    ]
+    return about(prompt_of(way), text)
 
 
 async def _once(model: AnswerModel, way: Way, text: str) -> Answer:
@@ -365,12 +361,8 @@ def chosen(results: Sequence[Result]) -> Result | None:
         return None
     best = max(good.values(), key=lambda one: sum(one.right))
 
-    def clearly_worse(one: Result) -> bool:
-        pairs = list(zip(one.right, best.right, strict=True))
-        mine, its = sum(a and not b for a, b in pairs), sum(b and not a for a, b in pairs)
-        return its > mine and sign_test(mine, its) < SURE
-
-    return next(good[name] for name in ORDER if name in good and not clearly_worse(good[name]))
+    right = best.right
+    return next(good[n] for n in ORDER if n in good and not clearly_worse(good[n].right, right))
 
 
 def p95(seconds: Sequence[float]) -> float:

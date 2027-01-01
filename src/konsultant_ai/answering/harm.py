@@ -13,8 +13,7 @@ from langfuse import Langfuse
 from pydantic import BaseModel, ConfigDict, SecretStr
 
 from konsultant_ai.answering.gateway import HAIKU, AnswerModel, Call, reply_pieces
-from konsultant_ai.answering.guard import as_data, checked
-from konsultant_ai.answering.prompt import Message
+from konsultant_ai.answering.guard import about, checked
 
 log = logging.getLogger(__name__)
 
@@ -67,11 +66,7 @@ async def read[T: BaseModel](
     call: Call,
     model: AnswerModel = CHECKS_WITH,
 ) -> T:
-    sent: list[Message] = [
-        {"role": "system", "content": prompt},
-        {"role": "user", "content": f"<text>\n{as_data(text)}\n</text>"},
-    ]
-    async with aclosing(reply_pieces(model, sent, key, call, verdict)) as pieces:
+    async with aclosing(reply_pieces(model, about(prompt, text), key, call, verdict)) as pieces:
         raw = "".join([piece async for piece in pieces])
     return verdict.model_validate_json(raw)
 

@@ -75,6 +75,7 @@ each schema. One for the whole database made `make compare-agent`, where every c
 - While many customers are being answered a step may have to be run several times: it does not try again by itself.
 - A step with `autocommit_block()`, the way of Alembic to build an index `concurrently`, loses the limit, the lock and "all or none" from there on. No step
   does it today; the first one that does sets `lock_timeout` again.
+- A step can add a column while the service runs, so its queries name their columns: a `select *` broke every check of a policy until a restart. A test adds a column to every table.
 - There is no way back: a step has no `downgrade`. A mistake is corrected by the next step.
 - Nobody writes the step for us: without models Alembic cannot compare, so a person writes `op.add_column` and the view.
 - SQL by hand is not protected by a library. Values still go in as parameters of psycopg, never into the text of a query.

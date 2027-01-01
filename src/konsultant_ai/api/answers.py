@@ -163,10 +163,16 @@ async def _answered(asked: Asked, answerer: Answerer) -> AsyncGenerator[Event | 
         aclosing(put_back(events, masked.originals, (Text,))) as whole,
         looking(answerer.harm, masked.text) as check,
     ):
-        async for event in whole:
+        first = asyncio.ensure_future(anext(whole))  # the answer begins next to the check
+        try:
             if check and (harm := await check) in ("crisis", "threat"):
                 yield Refused(harm)
                 return
+            yield await first
+        finally:
+            _ = first.cancel()
+            _ = await asyncio.gather(first, return_exceptions=True)
+        async for event in whole:
             yield event
 
 

@@ -15,6 +15,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+from alembic.util import CommandError
 from psycopg import AsyncConnection
 from psycopg.errors import LockNotAvailable, UndefinedFunction
 from psycopg.sql import SQL, Identifier
@@ -139,6 +140,21 @@ async def test_a_step_gives_up_before_a_customer_has_to(
     assert isinstance(gave_up.value.orig, LockNotAvailable)
     assert await ask(dsn, "select reason from hand_offs") == [("customer_asked",)]
     assert await ask(dsn, "select version_num from alembic_version") == [("0001",)]
+    await create_tables(dsn, [POLICY])  # run again, when nobody is being answered
+    assert await ask(dsn, "select reason, topic from hand_offs") == [("customer_asked", "other")]
+
+
+async def test_a_database_newer_than_the_code_is_left_alone(
+    dsn: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The code of yesterday, after the steps of today."""
+    with monkeypatch.context() as today:
+        with_a_step(NEW_COLUMN, tmp_path, today)
+        await create_tables(dsn, [POLICY])
+    with pytest.raises(CommandError, match="test"):
+        await create_tables(dsn, [POLICY])
+    assert await ask(dsn, "select version_num from alembic_version") == [("test",)]
+    assert await ask(dsn, "select topic from hand_offs") == []
 
 
 async def test_the_first_tables_can_be_made_by_several_at_once(dsn: str) -> None:
@@ -150,7 +166,7 @@ async def test_the_first_tables_can_be_made_by_several_at_once(dsn: str) -> None
 async def test_the_tables_of_one_schema_do_not_wait_for_another(dsn: str) -> None:
     other = in_schema(Settings().postgres_dsn.get_secret_value(), "somebody_else")
     async with await AsyncConnection.connect(other, autocommit=True) as busy, asyncio.timeout(10):
-        assert await lock_tables(busy)
+        _ = await lock_tables(busy)  # no, when another run of this test has it: held all the same
         await create_tables(dsn, [POLICY])
 
 
