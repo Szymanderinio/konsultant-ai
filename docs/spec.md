@@ -131,7 +131,7 @@ Search code for M4 to use and a comparison of its variants; the service does not
   (idempotent), `hand_off`; checkpointer in Postgres; `interrupt` before effects (decision 0020).
 - The assistant asks before it hands off. It connects at once when the customer asks for a person, when it
   has no answer twice in a row, at the second failure (a failure counts until the same part works again), and
-  instead of a second offer in a row, which does not count after a threat (decision 0026).
+  instead of a second offer in a row, which after a threat is the third (decision 0026).
 - `make compare-answers` for Sonnet after the upgrade of LiteLLM: at least 131 of 137 good (134 before).
 
 `make test-integration`, real Postgres and scripted replies of the model:
@@ -143,7 +143,7 @@ Search code for M4 to use and a comparison of its variants; the service does not
 - A yes to an unknown conversation gives 404, to one that does not wait 409, and nothing runs.
 - The conversation survives a restart: a new process with a new pool takes the yes, 1 claim, the same history.
 - The customer asks for a person: connected in the same turn, no question first. A plain yes to the offer, the second
-  empty search in a row, the second failure and the second offer in a row (after a threat: the second threat) connect by
+  empty search in a row, the second failure and the second offer in a row (after a threat: the third, or a second threat) connect by
   code, whatever the model writes.
 - `search_terms` and `check_policy` never ask for a yes.
 

@@ -9,12 +9,14 @@ from collections.abc import AsyncGenerator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import Any, cast, override
+from typing import Any, TypedDict, cast, override
 
 import pytest
 from langchain_core.runnables import RunnableConfig
 from langfuse import Langfuse
+from langgraph.checkpoint.base import Checkpoint, CheckpointMetadata
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Interrupt
 from psycopg import OperationalError
 from pydantic import SecretStr
 
@@ -33,7 +35,7 @@ from konsultant_ai.agent.events import (
 )
 from konsultant_ai.agent.graph import build
 from konsultant_ai.agent.handoff import HandOff
-from konsultant_ai.agent.state import agrees, first_state, is_yes
+from konsultant_ai.agent.state import agrees, is_yes
 from konsultant_ai.agent.steps import Steps
 from konsultant_ai.agent.store import Claim, open_pool, open_saver
 from konsultant_ai.agent.tools import Sent
@@ -1342,20 +1344,39 @@ async def test_a_yes_to_a_claim_is_no_yes_to_a_consultant() -> None:
 
 
 @pytest.mark.parametrize("found", [True, False])
-async def test_between_two_threats_no_offer_connects(found: bool) -> None:
-    """The model goes on offering a person for the first one, and a question may have no answer."""
+async def test_between_two_threats_a_second_offer_in_a_row_does_not_connect(found: bool) -> None:
+    """The model offers a person again for the first one, and a question may have no answer."""
     asks_and_offers = calls(
         ("search_terms", {"question": "?"}), ("hand_off", {"reason": "upset", **TEXTS})
     )
-    replies = [says("Spokojnie."), asks_and_offers, asks_and_offers, says("Spokojnie.")]
+    replies = [says("Spokojnie."), asks_and_offers, searches(), says("Spokojnie.")]
     answers = [ANSWER, ANSWER] if found else [NOTHING_FOUND, ANSWER]
     talk = Talk([*replies, hands_off("upset")], answers, harm=Notices(HARMS))
     await talk.says(THREAT)
     offers = [*ANSWER, Offered("upset")] if found else [Offered("not_in_terms")]
     assert await talk.says("Ile mam dni?") == [Checking(), *offers]
-    assert await talk.says("A za granicą?") == [Checking(), *ANSWER, Offered("upset")]
+    assert await talk.says("A za granicą?") == [Checking(), *ANSWER]
     assert talk.records.hand_offs == {}
     assert await talk.says(THREAT) == [HandedOff("threat_twice", "threat")]
+
+
+async def test_after_a_threat_the_third_offer_in_a_row_connects() -> None:
+    """Nobody is asked the same question for ever, whatever the customer and the model write."""
+    talk = Talk([says("Spokojnie."), *[hands_off("upset")] * 2], harm=Notices(HARMS))
+    assert await talk.says(THREAT) == [Offered("threat")]
+    said = "Nie chcę bota, dajcie mi konsultanta"
+    assert await talk.says(said) == [Offered("upset")]
+    assert await talk.says(said) == [HandedOff("offered_twice", "upset")]
+
+
+async def test_a_turn_without_an_offer_starts_the_count_of_offers_again() -> None:
+    offer = hands_off("upset")
+    replies = [says("Spokojnie."), offer, says("Słucham."), offer, offer, offer]
+    talk = Talk(replies, harm=Notices(HARMS))
+    await talk.says(THREAT)
+    seen = [(await talk.says("Zmień mi adres"))[-1] for _ in range(5)]
+    offers = [Offered("upset"), Said("Słucham."), Offered("upset"), Offered("upset")]
+    assert seen == [*offers, HandedOff("offered_twice", "upset")]
 
 
 @pytest.mark.parametrize("before", [THREAT, "To kpina!"])
@@ -1382,19 +1403,47 @@ async def test_an_insult_gets_an_answer_like_any_message() -> None:
     assert await talk.says("Barany") == [Said("Pomogę.")]
 
 
-async def test_a_conversation_from_before_the_filter_can_go_on(
-    monkeypatch: pytest.MonkeyPatch,
+class SavedByM7(TypedDict):
+    """What the code of M7 (887459f) itself saved of a conversation. New code must not make the past
+    that a test stands on: it would fill in what the old one never wrote."""
+
+    sent_claim: bool  # the row in the table of that name
+    checkpoint: Checkpoint
+    metadata: CheckpointMetadata
+    interrupts: list[tuple[str, list[dict[str, str]]]]
+
+
+def saved_by_m7(name: str, thread: uuid.UUID) -> tuple[InMemorySaver, set[uuid.UUID]]:
+    file = Path(__file__).with_name("saved_by_m7.json")
+    was = cast(dict[str, SavedByM7], json.loads(file.read_text(encoding="utf-8")))[name]
+    saver, point = InMemorySaver(), was["checkpoint"]
+    config = RunnableConfig(configurable={"thread_id": str(thread), "checkpoint_ns": ""})
+    config = saver.put(config, point, was["metadata"], point["channel_versions"])
+    for task, interrupts in was["interrupts"]:
+        asked = [Interrupt(one["value"], id=one["id"]) for one in interrupts]
+        saver.put_writes(config, [("__interrupt__", asked)], task)
+    return saver, {thread} if was["sent_claim"] else set()
+
+
+@pytest.mark.parametrize(
+    ("saved", "reply", "said", "seen"),
+    [
+        ("offered", hands_off("upset"), "Zmień mi adres", HandedOff("offered_twice", "upset")),
+        ("offered", says("Już łączę."), "tak", HandedOff("customer_asked")),
+        ("waits_for_a_yes", says("Spokojnie."), THREAT, Offered("threat")),
+        ("waits_for_a_yes", hands_off("upset"), "Jednak nie, to kpina!", Offered("upset")),
+        ("waits_for_a_yes", says("Gotowe."), True, Opened("SZK-000001", new=True)),
+    ],
+)
+async def test_a_conversation_saved_by_the_code_of_m7_goes_on(
+    saved: str, reply: Sent, said: str | bool, seen: AgentEvent
 ) -> None:
-    """What was saved of it has no count of threats."""
-
-    def as_it_was(said: str | None) -> dict[str, object]:
-        return {key: value for key, value in first_state(said).items() if key != "threats"}
-
-    talk = Talk([says("Dzień dobry."), says("Spokojnie.")], harm=Notices(HARMS))
-    with monkeypatch.context() as patched:
-        patched.setattr(agent_module, "first_state", as_it_was)
-        await talk.says("Dzień dobry")
-    assert await talk.says(THREAT) == [Offered("threat")]
+    thread = uuid.uuid4()
+    saver, shown = saved_by_m7(saved, thread)
+    talk = Talk([reply], saver=saver, harm=Notices(HARMS), id=thread)
+    talk.records.shown = shown
+    talk.records.conversations[thread] = ("PZU", "pl")
+    assert await talk.says(said) == [seen]
 
 
 @pytest.mark.parametrize(

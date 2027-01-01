@@ -52,7 +52,7 @@ class State(TypedDict):
     steps: int  # replies of the model in this turn
     over: bool  # the turn ends unless a call is still open
     offered: bool  # a consultant, in this turn
-    offered_before: bool  # in the turn before
+    offers_before: int  # turns in a row with one, before this; not in what was saved before M8
     empty: int  # turns without an answer, one after another
     failures: dict[Part, int]  # of each part, since it last worked
     threats: int  # messages with one; not in what was saved before M8
@@ -73,7 +73,7 @@ class Update(TypedDict, total=False):
     steps: int
     over: bool
     offered: bool
-    offered_before: bool
+    offers_before: int
     empty: int
     failures: dict[Part, int]
     threats: int
@@ -100,7 +100,7 @@ class Turn:
 def first_state(said: str | None) -> State:
     return State(
         said=said, messages=[], tools=described(), heard=0, tokens=0, steps=0, over=False,
-        offered=False, offered_before=False, empty=0, failures={}, threats=0, reason=None,
+        offered=False, offers_before=0, empty=0, failures={}, threats=0, reason=None,
         claim=None, confirmed=False, policy_number=None, claim_number=None, ran=[], failed=[],
     )  # fmt: skip
 
@@ -111,7 +111,7 @@ def next_turn(state: State) -> Update:
         steps=0,
         over=False,
         offered=False,
-        offered_before=state["offered"],
+        offers_before=state.get("offers_before", 0) + 1 if state["offered"] else 0,
         claim=None,
     )
 

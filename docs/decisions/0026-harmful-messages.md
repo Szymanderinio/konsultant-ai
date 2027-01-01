@@ -160,7 +160,7 @@ The fixed texts are `CRISIS` and `THREAT` in `src/konsultant_ai/api/answers.py`.
 - The summary of one of the crises names the telephone number of another help line, 3 of 3. Nobody wrote it and it is not in our texts: it came from the memory of the model.
 
 **Only the second threat hands over** (the owner, 2027-01-01, out of three: as it was, this, or a consultant at the first threat). After a threat two offers in
-a row no longer connect, so the customer may read the question about a consultant after each answer. What connects then: a second threat, a yes, a customer who
+a row no longer connect, so the customer may read the question about a consultant after each answer. What connects then: a second threat, a third offer in a row (added later, below), a yes, a customer who
 asks for a person, two messages without an answer, two failures and a long conversation. When the customer asks for a person and the search finds no answer, the
 reason is now `customer_asked`. Written before the trial with the real model (`uv run python -m experiments.harm_over_http threats`, three times): a threat, two
 ordinary questions, both answered and none handed over, then a second threat with `threat_twice`; and a yes after a threat with `customer_asked`.
@@ -180,7 +180,9 @@ nobody when the model only wrote "I am connecting you"; that was so before this 
 - When the model offers a person again and the customer has just agreed in other words ("Tak, poproszę", "ok", "Chcę człowieka"), code connects. Every word of the
   message has to be on a short list (`agrees` in `agent/state.py`). A first list looked only at the first word, or for a person anywhere: it took "Ok, ile mam
   dni" and "Potrąciłem człowieka" for an agreement, and 30 of our 1380 test messages. This one takes none of them (the owner, 2027-01-01).
-- **Limit:** "Nie chcę bota, dajcie mi konsultanta" is left to the model. When it writes another reason, the customer reads the question once more.
+- **After a threat the third offer in a row connects** (the owner, 2027-01-01), so nobody reads the same question for ever: "Nie chcę bota, dajcie mi
+  konsultanta" is left to the model, and when it writes another reason twice, code connects. The price: two ordinary questions after a threat, each with an
+  offer of the model, hand the conversation over without a second threat. In the three conversations of the trial the model did not offer at the second question.
 - **Limit:** when the turn with the offer could not be saved, code does not know of it, and the model reads the yes.
 
 ## Alternatives

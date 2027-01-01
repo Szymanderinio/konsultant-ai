@@ -424,17 +424,17 @@ class Steps:
         because: Because | None,
         texts: HandOffTo | None = None,
     ) -> Update:
-        """Offers a consultant, or connects one when this was the second time in a row."""
+        """Offers a consultant, or connects one when there were enough offers in a row."""
         if _failed_twice(state):
             return await self._connect(state, runtime, "failed_twice", because or "failed", texts)
         if because is None or state["offered"]:
             return Update()
-        if state["offered_before"] and agrees(state["said"] or ""):
+        if state["offers_before"] and agrees(state["said"] or ""):
             return await self._connect(state, runtime, "customer_asked", because, texts)
         if state["empty"] >= TWICE:
             return await self._connect(state, runtime, "no_answer_twice", because, texts)
-        # After a threat the model offers a person again and again: only a second threat connects.
-        if state["offered_before"] and not state.get("threats", 0):
+        # After a threat the model offers a person once more at the next question (decision 0026).
+        if state["offers_before"] >= (TWICE if state.get("threats", 0) else 1):
             return await self._connect(state, runtime, "offered_twice", because, texts)
         _write(runtime, Offered(because))
         return Update(offered=True)
