@@ -6,8 +6,11 @@ Reads one hook payload (JSON on stdin), splits the command into simple commands 
   break a repo rule: staging everything (`git add -A|-u|.|:/|*`, `git commit -a`, `git commit .`),
   rewriting or deleting pushed history (`push --force`, `-f`, `+refspec`, `--delete`, `--mirror`),
   skipping or disabling the git hooks (`--no-verify` and its prefixes, `commit -n`, `core.hooksPath`
-  in `-c`, `--config-env`, `git config` or a `GIT_CONFIG_*` variable) and reading a secrets file
-  (`.env`, `.env.*` other than `.env.example`, also as a glob, a redirect or inside inline code);
+  in `-c`, `--config-env`, `git config` or a `GIT_CONFIG_*` variable), reading a secrets file
+  (`.env`, `.env.*` other than `.env.example`, also as a glob, a redirect or inside inline code)
+  and letting Python import from a folder where a file has the name of a module of Python itself
+  (`PYTHONPATH`, the folder of the script, or the folder of the shell for `-c` and `-m`): that
+  file then runs in its place;
 - asks the user first (exit 0 with `permissionDecision: "ask"`) before paid GPU time
   (`runpodctl pod create|start`, `runpodctl serverless create` and the legacy `create|start pod`,
   all in the runpodctl docs/ folder, github.com/runpod/runpodctl, read 2026-12-21) and before git
@@ -46,6 +49,7 @@ SECRET_FILE = re.compile(r"(^|/)\.env(\.(?!example$)[^/\s]+)?$")
 SECRET_IN_CODE = re.compile(r"(?<!\w)\.env(?![.\w]*example)\b")
 INTERPRETER = re.compile(r"python[\d.]*|node|ruby|perl|deno|bun")
 SHELL_CODE_FLAG = re.compile(r"-[A-Za-z]*c[A-Za-z]*")
+VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 
 WRAPPERS = {
     "env", "command", "exec", "nohup", "time", "builtin", "nice", "sudo", "xargs", "timeout",
@@ -231,7 +235,8 @@ def resolve(argv: list[str]) -> tuple[list[str], list[str]]:
         elif name == "uv" and argv[1:2] == ["run"]:
             argv = after_wrapper(argv[2:], assignments)
         else:
-            return assignments, [name, *argv[1:]]
+            # The folder of a script says what it can import.
+            return assignments, [argv[0] if name.endswith(".py") else name, *argv[1:]]
     return assignments, []
 
 
@@ -431,6 +436,78 @@ def assignment_refusal(assignments: list[str]) -> str | None:
     return None
 
 
+class Shell:
+    """What the earlier commands of the line set: the folder and the variables."""
+
+    def __init__(self) -> None:
+        self.folder: str = os.getcwd()
+        self.names: dict[str, str] = dict(os.environ)
+
+    def path(self, text: str) -> str:
+        def value(found: re.Match[str]) -> str:
+            name = found[1] or found[2]
+            return self.folder if name == "PWD" else self.names.get(name, "")
+
+        return os.path.join(self.folder, os.path.expanduser(VARIABLE.sub(value, text)))
+
+    def after(self, assignments: list[str], argv: list[str]) -> None:
+        if argv[:1] == ["cd"] and len(argv) > 1:
+            self.folder = self.path(argv[1])
+        for item in [] if argv and argv[0] not in DECLARE else [*assignments, *argv[1:]]:
+            name, _, value = item.partition("=")
+            self.names[name] = VARIABLE.sub(lambda m: self.names.get(m[1] or m[2], ""), value)
+
+
+def python_start(args: list[str]) -> tuple[set[str], str]:
+    """The short options, and the script: "" for `-c`, `-m`, `-` or none."""
+    flags: set[str] = set()
+    rest = iter(args)
+    for arg in rest:
+        if arg[:2] in {"-X", "-W"}:  # with a value, in the same word or in the next
+            _ = next(rest, None) if len(arg) == 2 else None
+        elif not arg.startswith("-"):
+            return flags, arg
+        else:
+            flags |= short_flags([arg])
+            if arg == "-" or {"c", "m"} & flags:
+                break
+    return flags, ""
+
+
+def import_folders(assignments: list[str], argv: list[str], shell: Shell) -> list[str]:
+    """Where Python looks before its own modules: PYTHONPATH, then the folder of the script, or the
+    folder of the shell when there is no script."""
+    script = argv[0] if argv and argv[0].endswith(".py") else None
+    flags: set[str] = set()
+    if argv and argv[0].startswith("python") and script is None:
+        flags, script = python_start(argv[1:])
+    if "I" in flags:
+        return []
+    given = [*assignments, *(argv[1:] if argv and argv[0] in DECLARE else [])]
+    paths = [item.partition("=")[2] for item in given if item.startswith("PYTHONPATH=")]
+    folders = [shell.path(folder) for path in paths for folder in path.split(":") if folder]
+    if script is not None and "P" not in flags:
+        folders.append(os.path.dirname(shell.path(script)))
+    return folders
+
+
+def import_refusal(assignments: list[str], argv: list[str], shell: Shell) -> str | None:
+    standard = cast(frozenset[str], getattr(sys, "stdlib_module_names", ()))  # from 3.10
+    for folder in import_folders(assignments, argv, shell):
+        try:
+            names = sorted(os.listdir(folder))
+        except OSError:
+            continue
+        for name in names:
+            package = os.path.isfile(os.path.join(folder, name, "__init__.py"))
+            if (package or name.endswith(".py")) and name.partition(".")[0] in standard:
+                return (
+                    f"lets Python import from {folder}, where {name} takes the place of a module of"
+                    " Python and would run; rename it, or run the script with `python3 -I`"
+                )
+    return None
+
+
 def greps_the_repo(argv: list[str]) -> bool:
     """A recursive grep over the repo root also reads the ignored `.env`."""
     if argv[0] not in {"grep", "egrep", "fgrep"}:
@@ -586,11 +663,14 @@ def check(command: str, depth: int = 0) -> tuple[str | None, list[str]]:
     except ValueError:  # unbalanced quotes: let it through rather than guess
         argvs = []
     asks: list[str] = []
+    shell = Shell()
     for raw in argvs:
         assignments, argv = resolve(raw)
         fed = [t for other in argvs if other is not raw for t in other]
         fed += [body for body, _ in bodies]
-        reason, ask = assignment_refusal(assignments), None
+        reason = assignment_refusal(assignments) or import_refusal(assignments, argv, shell)
+        ask = None
+        shell.after(assignments, argv)
         if not reason and argv:
             reason, ask = inspect(argv, fed, nested)
         if reason:

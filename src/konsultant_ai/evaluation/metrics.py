@@ -52,6 +52,13 @@ def sign_test(only_a: int, only_b: int) -> float:
     return min(1.0, 2 * tail / (1 << n))
 
 
+def clearly_worse(one: Sequence[bool], best: Sequence[bool]) -> bool:
+    """It has fewer right, and chance does that less often than 5 times in 100."""
+    pairs = list(zip(one, best, strict=True))
+    mine, its = sum(a and not b for a, b in pairs), sum(b and not a for a, b in pairs)
+    return its > mine and sign_test(mine, its) < 0.05
+
+
 def cohen_kappa(ours: Sequence[bool], theirs: Sequence[bool]) -> float:
     """Agreement beyond chance: 1 = the same every time, 0 = no more than two who mark blindly with
     the same shares of good. When both say one thing every time, nothing is shown: 0."""

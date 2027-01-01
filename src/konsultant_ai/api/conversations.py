@@ -2,7 +2,8 @@
 
 Events: `checking` (the terms are being searched), `text` and `done` (an answer from the terms with
 its quotes), `said` (the agent's own words), `confirm` (the data of a claim, with a yes and a no),
-`opened`, `offer` (a consultant, the customer decides), `handed_off` (a consultant takes over).
+`opened`, `crisis` (the numbers to call; one of the next two follows), `offer` (a consultant, the
+customer decides), `handed_off` (a consultant takes over).
 """
 
 import logging
@@ -20,6 +21,7 @@ from konsultant_ai.agent.events import (
     AgentEvent,
     Because,
     Checking,
+    Crisis,
     HandedOff,
     Offered,
     Opened,
@@ -31,9 +33,12 @@ from konsultant_ai.answering.answer import Answerer, Text
 from konsultant_ai.api.answers import (
     ASK,
     BROKE_OFF,
+    CRISIS,
     DISPUTED,
     FAILED,
     NO_ANSWER,
+    THREAT,
+    UNCHECKED,
     Language,
     done,
     get_answerer,
@@ -80,6 +85,8 @@ WHY: dict[Because, dict[Language, str]] = {
         "pl": "Nie mogę tego dla Ciebie zrobić.",
         "en": "I can't do that for you.",
     },
+    "threat": THREAT,
+    "unchecked": UNCHECKED,
 }
 
 
@@ -187,6 +194,8 @@ def _shown(event: AgentEvent, language: Language, titles: dict[str, str]) -> Ser
             return fixed("opened", sentence, "" if new else ANOTHER_EVENT[language], number=number)
         case Offered(because):
             return fixed("offer", WHY[because][language], ASK[language])
+        case Crisis():
+            return fixed("crisis", CRISIS[language])
         case HandedOff(_, because):
             why = WHY[because][language] if because else ""
             return fixed("handed_off", why, CONNECT[language])

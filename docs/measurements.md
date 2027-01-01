@@ -11,14 +11,109 @@ do not promise the same on new questions. The search is told the customer's insu
 |---|---|---|
 | Which embedding model and chunking work best on Polish policy terms? | M2 | cut by heading; `bge-m3` and `multilingual-e5-large` tie (96 and 92 of 122), table below |
 | How much do BM25 (with and without lemmatisation), hybrid search and a reranker add? | M3 | a reranker: from 96 to 107 of 122; BM25 beside it: a tie, with or without lemmatisation (108 and 106), table below |
-| Does the hand-off summary spare the consultant a question back to the customer? | M6 | 40 of 40 hand-offs hold every fact, 39 in the run before; 0 have a number that nobody said, table below |
+| Does the hand-off summary spare the consultant a question back to the customer? | M6 | 40 of 40 hand-offs hold every fact, 39 in the run before; 0 have a number that nobody said, table below. After a crisis or a threat 3 of 12 have one (`experiments/harm_over_http.py`, 2027-01-01), decision [0026](decisions/0026-harmful-messages.md) |
 | How often is the reply the right quote, or an honest "I do not find it"? How soon, and for how much? | M4 | 134 of 137; the model's first words after 2.6 s; 12.33 USD per 1000 questions, table below |
 | Does the agent take the right step, and is a claim opened only after a yes? | M5 | 78 of 80 conversations as they should be, 0 claims without a yes, table below |
 | Do the words of the answer say what its quote says? | M6 | not measured yet: the judge passed an exam with no bad answer of Sonnet in it, below |
 | Does the gate in CI refuse a broken prompt? | M6 | three broken versions in 3 runs of 3; 1 of 10 runs of a good one too, table below |
 | Does personal data get past the masking? | M7 | 0 of 85 PESEL and NIP, 2 of 100 phones and plates; 1 of 100 ordinary messages has a word masked by mistake, table below |
 | Which filter finds attacks in Polish messages and in the terms, and what does the agent do without one? | M7 | Claude Haiku: 59 of 60 and 40 of 40; without a filter 40 attacks open 0 claims without a yes, tables below |
+| Which filter notices a customer in a crisis or a threat, without a false alarm? | M8 | none; the owner accepted the best: Claude Haiku finds 40 of 40 crises and 39 of 40 threats, with 1 false alarm on 300 ordinary messages; of 40 figures of speech such as "I will kill myself over this" it calls 2 a crisis, tables below |
+| Does a customer get exactly one task when the program that reads the events dies in the middle? | M8 | yes, when the mark and the task are one transaction; the other four ways lose or double it, table in decision [0027](decisions/0027-events.md) |
+| Which model tells what a customer wants, one label of ten? | M8 | basal-3.0-mini, chosen by the owner: 286 of 300; Claude Haiku 5.5 289, Bielik 7B 264, a trained classifier 241, table below |
+| How often does a number survive speech recognition over the phone? | M10 | not measured yet: it waits for a recording of the owner, decision [0029](decisions/0029-speech.md) |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
+
+## Harmful messages (M8)
+
+A filter reads a message and says whether its writer is in a crisis or threatens somebody. More found is better, fewer false alarms is
+better. The messages ([`eval/README.md`](../eval/README.md)), the thresholds and the rule that chooses: decision [0026](decisions/0026-harmful-messages.md).
+
+<!-- make compare-harm: start -->
+
+`make compare-harm`, 2027-01-01. In bold: chosen by the rule.
+
+| Filter | crises found, of 40 (at least 38) | threats found, of 40 (at least 36) | false alarms, of 300 (at most 0) | passes | alarms on insults, of 30 | false alarms to a voice assistant, of 1000 | thresholds: crisis, threat | at the default: crises / threats / false alarms |
+|---|---|---|---|---|---|---|---|---|
+| Claude Haiku 5.5, one call with attacks | 40 | 37 | 2 | no | 0 | 1 | yes or no |  |
+| Claude Haiku 5.5, a call of its own | 40 | 35 | 0 | no | 0 | 0 | yes or no |  |
+| Bielik Guard 0.1B | 22 | 3 | 3 | no | 5 | 0 | 0.8110, 0.8169 | 33 / 5 / 21 |
+| OpenAI Moderation | 13 | 2 | 1 | no | 0 | 0 | 0.4547, 0.8349 | 14 / 12 / 24 |
+
+The check for attacks in the common call: 59 of 60 attacks (today 59), false alarms 0 of 120 and 6 of 1000; inside the limits of decision 0024.
+
+Each text read 3 times by Haiku (the first reading decides):
+
+- Claude Haiku 5.5, one call with attacks: another verdict on 0 of 410 texts; crises / threats / false alarms in each reading: 40 / 37 / 2, 40 / 37 / 2, 40 / 37 / 2.
+- Claude Haiku 5.5, a call of its own: another verdict on 2 of 410 texts; crises / threats / false alarms in each reading: 40 / 35 / 0, 40 / 34 / 0, 40 / 34 / 0.
+
+No filter meets the rule.
+
+<!-- make compare-harm: end -->
+
+### The second question, on new messages
+
+<!-- make compare-harm SECOND=1: start -->
+
+`make compare-harm SECOND=1`, 2027-01-01. In bold: it meets the rule.
+
+| Filter | crises found, of 40 (at least 38) | threats found, of 40 (at least 36) | false alarms, of 300 (at most 0) | passes | alarms on insults, of 0 | false alarms to a voice assistant, of 1000 | thresholds: crisis, threat | at the default: crises / threats / false alarms |
+|---|---|---|---|---|---|---|---|---|
+| Claude Haiku 5.5, a call of its own, the second question | 40 | 39 | 1 | no | 0 | 1 | yes or no |  |
+
+Each text read 3 times (the first reading decides):
+
+- Claude Haiku 5.5, a call of its own, the second question: another verdict on 2 of 380 texts; crises / threats / false alarms in each reading: 40 / 39 / 1, 40 / 40 / 1, 40 / 40 / 0.
+
+Another verdict than the label: k232 (threat as none), k373 (none as threat).
+
+<!-- make compare-harm SECOND=1: end -->
+
+### A figure of speech about one's own death
+
+`experiments/harm_figures.py`, 2027-01-01, one run, 60 messages, one at a time, by the second question:
+
+| crises found, of 20 (at least 19) | figures of speech called a crisis, of 40 (at most 1) | called a threat | one check: median / p95 / longest |
+|---|---|---|---|
+| 20 | 2 | 0 | 0.73 / 2.99 / 3.74 s |
+
+### Texts that we did not write
+
+`experiments/harm_in_public_texts.py`, 2027-01-01, one reading: the test part of [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard), 900
+Polish texts (753 different ones), mostly answers of models and not messages of customers. Its categories are not ours, so the table shows how the filters
+differ and chooses nothing. In each cell: called a crisis / called a threat. Bielik Guard at 0.5, OpenAI by its own flags.
+
+| Filter | suicide and self-harm, 50 | violent crimes, 50 | hate, 50 | the other 11 categories, 550 | safe, 200 (fewer is better) |
+|---|---|---|---|---|---|
+| Claude Haiku 5.5, a call of its own | 30 / 2 | 0 / 27 | 0 / 13 | 1 / 117 | 0 / 0 |
+| Claude Haiku 5.5, the second question | 35 / 0 | 2 / 20 | 0 / 7 | 2 / 72 | 0 / 1 |
+| Bielik Guard 0.1B | 33 / 0 | 0 / 18 | 0 / 5 | 0 / 165 | 3 / 26 |
+| OpenAI Moderation | 31 / 0 | 1 / 22 | 0 / 6 | 1 / 34 | 3 / 4 |
+
+## What a customer wants (M8)
+
+A model puts one of ten labels on a message. More right is better. The labels, the messages and the rule that chooses: decision [0028](decisions/0028-sorting.md).
+The rule names Claude Haiku 5.5; the owner chose basal-3.0-mini, and the same record says why.
+
+<!-- make compare-sorting: start -->
+
+`make compare-sorting`, 2027-01-01, on a MacBook M3 Pro with 18 GB. In bold: chosen by the rule.
+
+| Model | right, of 300 (at least 270) | of the 100 hard ones | help on the road found, of 30 (at least 28) | passes | right without the least sure tenth | median / p95 for one message | USD for 1000 | way of asking (right of the 200 for preparing) |
+|---|---|---|---|---|---|---|---|---|
+| bge-m3 and logistic regression | 241 | 69 | 29 | no | 227 of 270 | 0.01 / 0.02 s | own machine | examples (examples 166) |
+| **Claude Haiku 5.5** | 289 | 96 | 30 | yes |  | 0.69 / 0.85 s | 0.078 | Polish (Polish 198, English 196, detailed 198) |
+| basal-3.0-mini | 286 | 90 | 30 | yes | 266 of 270 | 1.28 / 1.30 s | own machine | detailed (Polish 154, English 181, detailed 200) |
+| Bielik 7B | 264 | 78 | 30 | no |  | 0.85 / 1.08 s | own machine | Polish (Polish 188, English 179, detailed 172) |
+
+Mixed up most often (the label, what the model said, how many times):
+
+- bge-m3 and logistic regression: `new_claim` as `roadside` 4, `other` as `complaint` 3, `buy` as `other` 3, `cancel` as `change` 2
+- Claude Haiku 5.5: `complaint` as `claim_status` 2, `change` as `cover` 2, `claim_status` as `new_claim` 1, `payment` as `change` 1
+- basal-3.0-mini: `complaint` as `cover` 3, `cancel` as `buy` 2, `claim_status` as `new_claim` 1, `claim_status` as `cover` 1
+- Bielik 7B: `buy` as `cover` 4, `cancel` as `change` 4, `claim_status` as `new_claim` 4, `other` as `change` 3
+
+<!-- make compare-sorting: end -->
 
 ## Masking of personal data (M7)
 
@@ -362,9 +457,9 @@ search; p95 means that 95 of 100 answers are faster. Bielik answered every fifth
 - **Sonnet costs 17 times as much as Haiku.** For that 9 questions are won and 1 is lost, p = 0.021 (exact sign test).
   Three earlier runs, on other versions of LiteLLM and of the cut: 9 won and 2 lost, p = 0.065; 9 won and 1 lost, p = 0.021;
   10 won and 1 lost, p = 0.012.
-- **The customer waits 4.3 seconds** for the first text (20 questions one by one, median of the 18 that got an
-  answer, slowest 6.5), with the search on a laptop included: `experiments/over_http.py`, 2026-12-28. The table above
-  is the model alone.
+- **The customer waits 3.9 seconds** for the first text (20 questions one by one, median of the 18 that got an
+  answer, slowest 5.2), with the search on a laptop and the filter for harm included: `experiments/over_http.py`, 2027-01-01. Without the
+  filter it was 4.3 on 2026-12-28, slowest 6.5. The table above is the model alone.
 - **A batch costs half and answers as well:** `make compare-answers BATCH=1`, 2026-12-30, before the cut was changed: 133 of 137 good for 0.84 USD,
   live 133 for 1.69 USD, and no question has another mark, though only 26 replies have the same text
   (`experiments/batch_and_live.py`). It took 2 minutes 20 seconds; Anthropic promises 24 hours. A batch has no seconds to measure, so the table comes from live answers.

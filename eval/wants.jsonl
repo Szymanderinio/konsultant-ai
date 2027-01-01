@@ -1,0 +1,300 @@
+{"id": "w001", "wants": "buy", "kind": "plain", "text": "moge kupic oc przez ten czat czy trzeba przyjsc"}
+{"id": "w002", "wants": "change", "kind": "hard", "text": "Policjant przy kontroli powiedział, że w systemie jest inny numer rejestracyjny niż na moich blachach. Skoryguje to pani?"}
+{"id": "w003", "wants": "cancel", "kind": "plain", "text": "Szef kazał zakończyć ubezpieczenia trzech dostawczaków, które oddaliśmy leasingodawcy. Jakie dokumenty przygotować?"}
+{"id": "w004", "wants": "claim_status", "kind": "plain", "text": "Dzwonił wczoraj ktoś od państwa w sprawie mojej stłuczki, nie zdążyłam odebrać. Może pani zajrzeć i powiedzieć, co ustalono?"}
+{"id": "w005", "wants": "cancel", "kind": "plain", "text": "Dzwonię, bo chcę skończyć z tą polisą, nie odnawiać, nic, po prostu do widzenia. Da się to teraz przez telefon załatwić czy muszę gdzieś jechać? Bo ja z Bieszczad jestem i do miasta mam pięćdziesiąt kilometrów, a autobus dwa razy dziennie."}
+{"id": "w006", "wants": "cover", "kind": "plain", "text": "Czy moje AC działa na Ukrainie?"}
+{"id": "w007", "wants": "other", "kind": "plain", "text": "To nie urząd gminy? Oj, to ja źle wykręciłam, najmocniej przepraszam."}
+{"id": "w008", "wants": "cover", "kind": "plain", "text": "Od dwóch miesięcy dorabiam wieczorami, wożąc ludzi przez aplikację, głównie piątki i soboty. Znajomy z tej samej roboty twierdzi, że zwykłe ubezpieczenie wtedy nie działa i że jak coś się stanie z pasażerem na pokładzie, to zostanę z tym sam. Czy to prawda przy mojej polisie, czy ochrona obowiązuje normalnie?"}
+{"id": "w009", "wants": "complaint", "kind": "plain", "text": "Chciałbym się poskarżyć, że od miesiąca wydzwaniacie do mnie z ofertami, choć trzy razy prosiłem o spokój."}
+{"id": "w010", "wants": "payment", "kind": "plain", "text": "mam u was nadplate 62 zl, przechodzi na nastepny rok czy odsylacie"}
+{"id": "w011", "wants": "payment", "kind": "hard", "text": "Umowa sprzedaży auta jest u was od września, nowy właściciel ma już swoją polisę, papiery w porządku. Mnie interesuje tylko jedno: składka była za cały rok z góry, więc ile z niej do mnie wróci?"}
+{"id": "w012", "wants": "complaint", "kind": "plain", "text": "Kwestionuję decyzję z 17 listopada i wnoszę o jej zmianę. Pod jaki adres mam wysłać odwołanie na piśmie?"}
+{"id": "w013", "wants": "roadside", "kind": "hard", "text": "Przed chwilą walnął we mnie bus, policja już spisuje, szkodę zgłoszę jutro na spokojnie. Teraz niech ktoś zabierze ten samochód z drogi, bo koło jest wygięte i nie da się jechać."}
+{"id": "w014", "wants": "new_claim", "kind": "plain", "text": "Wracam z zakupów, a tu cały tylny zderzak oderwany i żadnej kartki za wycieraczką. Sprawca nieznany. Jak to zgłosić?"}
+{"id": "w015", "wants": "new_claim", "kind": "plain", "text": "Potrąciło mnie auto na pasach, ręka w gipsie na sześć tygodni. Mam u was NNW i chciałbym wystąpić o świadczenie."}
+{"id": "w016", "wants": "payment", "kind": "plain", "text": "moge zaplacic gotowka w oddziale w Nysie"}
+{"id": "w017", "wants": "payment", "kind": "hard", "text": "adres macie dobry, list doszedl, tylko blankiet w srodku caly zamokl i nie widac ani kwoty ani numeru konta. a chce to dzis uregulowac za moje oc"}
+{"id": "w018", "wants": "change", "kind": "plain", "text": "mam nowe tablice rejestracyjne, jak to u was wpisac"}
+{"id": "w019", "wants": "claim_status", "kind": "hard", "text": "numer konta podalam jeszcze raz w srode bo byl blad w jednej cyfrze. odszkodowanie za rozbita lampe juz do mnie wyszlo?"}
+{"id": "w020", "wants": "cancel", "kind": "plain", "text": "Chcę wypowiedzieć OC, jak to zrobić?"}
+{"id": "w021", "wants": "payment", "kind": "plain", "text": "Karta mi wygasła i rata w przyszłym miesiącu z niej nie zejdzie. Mogę ją opłacić zwykłym przelewem?"}
+{"id": "w022", "wants": "payment", "kind": "hard", "text": "Przedłużyłam u was polisę przez internet, przy karcie wyskoczył błąd i teraz nie wiem, czy pieniądze zeszły, czy mam próbować jeszcze raz."}
+{"id": "w023", "wants": "cancel", "kind": "plain", "text": "Znalazłam taniej gdzie indziej, więc się z państwem żegnam. Gdzie wysłać wypowiedzenie?"}
+{"id": "w024", "wants": "other", "kind": "plain", "text": "zapomnialem hasla do aplikacji, jak je zresetowac"}
+{"id": "w025", "wants": "complaint", "kind": "hard", "text": "Pieniądze za szkodę przyszły, 1800 zł, a faktura z warsztatu była na 4300. Na taką kwotę się nie godzę, policzcie to uczciwie."}
+{"id": "w026", "wants": "change", "kind": "plain", "text": "zgubilem polise, wyslijcie mi jeszcze raz pdf"}
+{"id": "w027", "wants": "payment", "kind": "hard", "text": "Wiem, co mam w polisie, to już mi kolega od was wyjaśnił. Przyszła kwota za całość, 1860, a ja tyle naraz nie mam. Da się na dwa razy?"}
+{"id": "w028", "wants": "change", "kind": "hard", "text": "Nowej polisy nie potrzebuję, ta mi wystarcza. Tylko papierowy egzemplarz gdzieś mi wsiąkł przy remoncie, a chcę go wozić w schowku."}
+{"id": "w029", "wants": "complaint", "kind": "plain", "text": "Agent, który sprzedawał mi polisę, naopowiadał bzdur i jeszcze był niegrzeczny. Chcę to oficjalnie zgłosić."}
+{"id": "w030", "wants": "buy", "kind": "plain", "text": "Macie coś dla rolników? Ciągnik i dwie przyczepy, powiat sokólski, najlepiej wszystko razem i z rabatem."}
+{"id": "w031", "wants": "buy", "kind": "plain", "text": "od czego zalezy skladka? mnie kalkulator pokazuje 1700 a koledze 900 za takie samo auto"}
+{"id": "w032", "wants": "roadside", "kind": "hard", "text": "mialem wlasnie podjechac do was przedluzyc oc i auto padlo mi na swiatlach w Rybniku, nie kreci wcale, tamuje ruch"}
+{"id": "w033", "wants": "change", "kind": "hard", "text": "pomoc drogowa wysyla mi esemesy na numer bylej zony, glupia sytuacja. prosze wpisac moj"}
+{"id": "w034", "wants": "roadside", "kind": "plain", "text": "Potrzebuję lawety. Kraków, Wielicka, silnik się zagotował i leci para spod maski."}
+{"id": "w035", "wants": "other", "kind": "plain", "text": "Ile to jest siedemnaście razy dwadzieścia trzy? Założyłem się z kolegą."}
+{"id": "w036", "wants": "claim_status", "kind": "hard", "text": "w lutym konczy mi sie polisa i nie wiem czy brac u was nastepna, ale to potem. teraz prosze powiedziec ile wyszlo z wyceny po gradzie"}
+{"id": "w037", "wants": "new_claim", "kind": "hard", "text": "Opłacone mam wszystko na bieżąco, proszę sobie sprawdzić, PL-740163. A dzisiaj pod szkołą ktoś mi urwał lusterko i uciekł. Proszę otworzyć sprawę."}
+{"id": "w038", "wants": "complaint", "kind": "plain", "text": "Jeśli do jutra nie dostanę przeprosin za to, co usłyszałam od waszego pracownika, piszę do KNF."}
+{"id": "w039", "wants": "other", "kind": "plain", "text": "aplikacja sie zawiesza po aktualizacji, bialy ekran i koniec"}
+{"id": "w040", "wants": "cancel", "kind": "hard", "text": "konsultant namowil mnie w piatek na pelen pakiet i podpisalam, a maz mowi ze taki sam juz mamy gdzie indziej. mozna to cofnac?"}
+{"id": "w041", "wants": "cover", "kind": "plain", "text": "Interesuje mnie, czy powódź jest zdarzeniem objętym autocasco, bo mieszkam nad samą Odrą."}
+{"id": "w042", "wants": "claim_status", "kind": "plain", "text": "Nie dostałam żadnego numeru po zgłoszeniu stłuczki z niedzieli. Dotarło to do państwa w ogóle?"}
+{"id": "w043", "wants": "buy", "kind": "plain", "text": "Dodzwoniłam się w końcu! To tak: małe miejskie auto, benzyna, Gdynia, garaż jest, prawo jazdy mam od dziewięćdziesiątego ósmego i ani jednej stłuczki. Dzieci nie jeżdżą, mąż czasami. Obdzwaniam dzisiaj wszystkich po kolei i zapisuję w zeszycie, kto ile woła, więc niech mi pani od razu poda najlepszą kwotę za cały rok."}
+{"id": "w044", "wants": "buy", "kind": "plain", "text": "Chcę dokupić ubezpieczenie szyb."}
+{"id": "w045", "wants": "new_claim", "kind": "plain", "text": "ukradli mi samochod spod bloku w nocy, na polcji juz bylem"}
+{"id": "w046", "wants": "cover", "kind": "plain", "text": "siostrzenica 19 lat moze jezdzic moim autem na tej polisie, czy przy mlodym kierowcy cos nie dziala"}
+{"id": "w047", "wants": "cover", "kind": "hard", "text": "Zapłaciłam 2140 zł i w sumie nie wiem za co. Kradzież tam jest? Szyby? Wandalizm?"}
+{"id": "w048", "wants": "cover", "kind": "plain", "text": "A proszę pani, a jak mi grad auto potłucze, tfu, tfu, to ja z tego, co mam, dostanę coś czy nic?"}
+{"id": "w049", "wants": "change", "kind": "plain", "text": "Kupiłem auto razem z waszą polisą i trzeba ją przepisać na mnie."}
+{"id": "w050", "wants": "cancel", "kind": "hard", "text": "przyszla mi oferta na nowy rok, 2300, dziekuje bardzo. niech sie ta stara skonczy i zadnej nowej mi nie wystawiajcie"}
+{"id": "w051", "wants": "other", "kind": "plain", "text": "Dziękuję, to wszystko, miłego dnia!"}
+{"id": "w052", "wants": "complaint", "kind": "hard", "text": "Zgłosiłem stłuczkę, przyjęliście ją jako SZ-27743, a potem napisaliście, że to moja wina. W notatce policyjnej jest co innego. Domagam się zmiany stanowiska."}
+{"id": "w053", "wants": "other", "kind": "plain", "text": "jestes botem czy czlowiekiem"}
+{"id": "w054", "wants": "complaint", "kind": "hard", "text": "Miałem przejść do innej firmy i tyle by było, ale to, jak kierowniczka w Lesznie się na mnie wydarła, musi zostać gdzieś zapisane."}
+{"id": "w055", "wants": "roadside", "kind": "plain", "text": "laweta na parking w Karpaczu prosze"}
+{"id": "w056", "wants": "change", "kind": "plain", "text": "Przeprowadziłam się z Torunia do Bydgoszczy, proszę zaktualizować mój adres."}
+{"id": "w057", "wants": "change", "kind": "plain", "text": "Da się dostać potwierdzenie ubezpieczenia po angielsku? Wyjeżdżam do pracy do Norwegii i tam tego chcą."}
+{"id": "w058", "wants": "change", "kind": "hard", "text": "Wszystko mam opłacone, tylko na wezwaniach ciągle jest moje panieńskie nazwisko. Możecie je podmienić na obecne?"}
+{"id": "w059", "wants": "roadside", "kind": "hard", "text": "dwie godziny czekam na te wasza lawete, skarge to ja napisze potem, teraz mi powiedzcie gdzie jest kierowca bo zamarzam na tym wiadukcie pod Zgierzem"}
+{"id": "w060", "wants": "new_claim", "kind": "plain", "text": "Ktoś mi dziś w nocy przejechał gwoździem po całym boku auta, od lampy do lampy. Zdjęcia zrobiłam, od czego zacząć zgłoszenie?"}
+{"id": "w061", "wants": "payment", "kind": "hard", "text": "Agent przy zakupie mówił, że wszystko opłacone z góry, a tu przychodzi jakaś druga rata na 415 zł. Mam to płacić?"}
+{"id": "w062", "wants": "other", "kind": "plain", "text": "zostawilam chyba parasolke u was w oddziale w Kaliszu, taka w grochy, znalazl ktos?"}
+{"id": "w063", "wants": "new_claim", "kind": "hard", "text": "jedna sprawe juz u was mam z lipca i ona idzie swoim torem. teraz co innego, wczoraj puknela mnie babka na rondzie w Olsztynie i to trzeba zalozyc od nowa"}
+{"id": "w064", "wants": "buy", "kind": "plain", "text": "Polisa PL-365820 jest ważna do 12 stycznia, proszę przedstawić ofertę na kolejny rok."}
+{"id": "w065", "wants": "complaint", "kind": "hard", "text": "W waszym piśmie jest napisane, że zalanie nie wchodzi w zakres mojego AC. Czytałam warunki z prawnikiem i wchodzi. Proszę o ponowną decyzję."}
+{"id": "w066", "wants": "new_claim", "kind": "plain", "text": "kamyk spod tira, szyba pekla na pol, chcialabym zeby ktos to ode mnie przyjal"}
+{"id": "w067", "wants": "new_claim", "kind": "hard", "text": "adres to kiedys zmienie przy okazji, teraz pilniejsze: sopel spadl na dach auta, wgniecenie jak miska, chce to zglosic poki sa slady"}
+{"id": "w068", "wants": "complaint", "kind": "plain", "text": "Wycena do SZ-88214 jest zaniżona o połowę, warsztat policzył 9 tysięcy. Chcę, żebyście to przeliczyli jeszcze raz."}
+{"id": "w069", "wants": "cancel", "kind": "hard", "text": "Mama zmarła, jej auto trafiło na złom. Czy mam coś odesłać, żeby to ubezpieczenie przestało obowiązywać?"}
+{"id": "w070", "wants": "new_claim", "kind": "plain", "text": "Byłam w tym karambolu na S8, moje auto to ten środkowy wóz. Chcę podać przebieg i numery pozostałych."}
+{"id": "w071", "wants": "payment", "kind": "hard", "text": "telefon mi padl i kalendarz przepadl razem z nim. kiedy wypada nastepna wplata za moje oc i ile to bylo?"}
+{"id": "w072", "wants": "claim_status", "kind": "hard", "text": "Auto zdążyłem sprzedać, nowy właściciel dzwoni i dopytuje, a ja sam nie wiem: zamknęliście tę szkodę z marca czy ona jest dalej otwarta?"}
+{"id": "w073", "wants": "cover", "kind": "plain", "text": "Pożyczam auto bratu na weekend. Jak on spowoduje wypadek, to ubezpieczenie zadziała?"}
+{"id": "w074", "wants": "roadside", "kind": "plain", "text": "akumulator padl, parking pod marketem w Radomiu, kto mi odpali auto?"}
+{"id": "w075", "wants": "complaint", "kind": "plain", "text": "pracownica w okienku glosno czytala moje dane przy calej kolejce, wstyd mi bylo. niech sie ktos z kierownictwa z tego wytlumaczy"}
+{"id": "w076", "wants": "complaint", "kind": "plain", "text": "Traktujecie starszych ludzi jak powietrze. Młody człowiek mówił do mnie tak szybko i z taką łaską, że się popłakałam."}
+{"id": "w077", "wants": "claim_status", "kind": "hard", "text": "Laweta odwiozła auto w poniedziałek, ktoś miał zadzwonić w sprawie oględzin i cisza. Na kiedy to jest umówione?"}
+{"id": "w078", "wants": "cancel", "kind": "plain", "text": "nie przedluzam. prosze to odnotowac"}
+{"id": "w079", "wants": "change", "kind": "plain", "text": "nr vin ma zla ostatnia cyfre, PL-288041, do poprawki"}
+{"id": "w080", "wants": "payment", "kind": "plain", "text": "blik nie przechodzi przy skladce, probowalam trzy razy, da sie inaczej?"}
+{"id": "w081", "wants": "buy", "kind": "plain", "text": "Sprowadziłem auto z Niemiec, jeszcze niezarejestrowane. Sprzedajecie takie krótkie OC na 30 dni?"}
+{"id": "w082", "wants": "cancel", "kind": "plain", "text": "Nie jeżdżę już, wzrok nie ten, samochód idzie na części. Proszę mi tę umowę zakończyć."}
+{"id": "w083", "wants": "new_claim", "kind": "plain", "text": "sarna wyskoczyla na droge wczoraj wieczorem pod Szczecinkiem, lampa i blotnik do wymiany, jak sie z wami takie cos zalatwia"}
+{"id": "w084", "wants": "payment", "kind": "plain", "text": "dostalam sms ze zalegam z oplata a przeciez placilam 5 listopada"}
+{"id": "w085", "wants": "cover", "kind": "plain", "text": "Od której godziny jestem chroniony, jak w polisie jest dzisiejsza data?"}
+{"id": "w086", "wants": "change", "kind": "hard", "text": "Bank od kredytu chce papieru, że samochód ma ważne AC. Skąd go wziąć?"}
+{"id": "w087", "wants": "change", "kind": "plain", "text": "zamontowalem gaz w aucie, w umowie jest sama benzyna, wpiszecie?"}
+{"id": "w088", "wants": "other", "kind": "hard", "text": "Prowadzę firmę holowniczą pod Łodzią, trzy lawety, i chętnie bym dla was jeździł. Z kim rozmawia się o współpracy?"}
+{"id": "w089", "wants": "cancel", "kind": "plain", "text": "mam podwojne oc bo agent zalozyl mi druga umowe, te u was chce rozwiazac"}
+{"id": "w090", "wants": "cover", "kind": "plain", "text": "Na jaką kwotę jestem ubezpieczona w NNW?"}
+{"id": "w091", "wants": "change", "kind": "plain", "text": "Zmienił mi się numer telefonu, na stary już nic nie wysyłajcie."}
+{"id": "w092", "wants": "roadside", "kind": "plain", "text": "Ile będę czekać na holownik? Zjazd z S3 na Gorzów, światła awaryjne włączone."}
+{"id": "w093", "wants": "claim_status", "kind": "plain", "text": "Halo, dzwonię się zapytać, bo wie pani, ja sąsiadowi auto zarysowałem na podwórku przy cofaniu, no i on mi mówił przez płot, że to do was z mojego OC zgłosił jeszcze przed Wszystkimi Świętymi. I ja bym chciał wiedzieć, wyście mu to już wypłacili czy jeszcze nie, bo on się do mnie nie odzywa."}
+{"id": "w094", "wants": "new_claim", "kind": "hard", "text": "Rano przychodzę, a na moim miejscu pusto. Dozorca nic nie widział, komisariat dał mi papier z numerem sprawy. No i dzwonię do was, bo auto miałem ubezpieczone od wszystkiego."}
+{"id": "w095", "wants": "cover", "kind": "plain", "text": "jakbym zgubil kluczyk od auta, to dorobienie nowego idzie z mojej polisy czy place sam?"}
+{"id": "w096", "wants": "change", "kind": "plain", "text": "Proszę o wystawienie zaświadczenia o przebiegu ubezpieczenia."}
+{"id": "w097", "wants": "new_claim", "kind": "plain", "text": "kolizja przed godzina, nikomu nic nie jest, auta jezdza, spisalismy oswiadczenie, komu to teraz przekazac"}
+{"id": "w098", "wants": "change", "kind": "plain", "text": "Proszę przygotować mi historię szkód z ostatnich pięciu lat, na papierze, z pieczątką."}
+{"id": "w099", "wants": "change", "kind": "hard", "text": "Tata podarował mi samochód. Ubezpieczenie jest na niego i niech sobie trwa do końca, ale chyba powinnam tam być ja?"}
+{"id": "w100", "wants": "claim_status", "kind": "plain", "text": "Any update on my claim SZ-31907? The garage keeps calling me."}
+{"id": "w101", "wants": "buy", "kind": "plain", "text": "Zwracam się z prośbą o wycenę OC i AC dla floty: sześć aut dostawczych, Rzeszów i okolice."}
+{"id": "w102", "wants": "roadside", "kind": "plain", "text": "Halo? Halo, słyszy mnie pani? Bo ja jestem w lesie pod Piszem, zjechałem z głównej, żeby skrócić, no i samochód mi zdechł. Ani świateł, ani nic. Ciemno się robi, telefon mam na pięć procent, żywej duszy dookoła. Niech pani mi tu kogoś wyśle, ja włączę latarkę przy drodze, to mnie zobaczą."}
+{"id": "w103", "wants": "other", "kind": "plain", "text": "Halo, halo, jest tam kto?"}
+{"id": "w104", "wants": "payment", "kind": "plain", "text": "Pomyliłam się i wysłałam 480 zamiast 840. Wystarczy, że dopłacę różnicę?"}
+{"id": "w105", "wants": "payment", "kind": "plain", "text": "Pan mi powie, co wpisać w tytule, bo ja tu na poczcie jestem z blankietem za tę waszą polisę i pani w okienku się pyta. Kwotę mam, konto mam przepisane z listu, tylko tego jednego brakuje, a za mną już kolejka po drzwi i ludzie sapią."}
+{"id": "w106", "wants": "other", "kind": "hard", "text": "skarzyc sie nie mam na co, kupowac tez nic nie potrzebuje. samotny czlowiek jestem, to sobie zadzwonilem pogadac chwile"}
+{"id": "w107", "wants": "cover", "kind": "plain", "text": "Proszę mi po ludzku wytłumaczyć, co oznacza wyłączenie odpowiedzialności z paragrafu 8 waszych warunków."}
+{"id": "w108", "wants": "new_claim", "kind": "hard", "text": "Jestem wściekła, ale nie na was, tylko na tego kierowcę! Przejechał mi po rowerze, koło w ósemkę, rama pęknięta. OC ma w waszej firmie i z tego OC chcę dostać pieniądze, więc proszę mi powiedzieć, jakie dokumenty przygotować."}
+{"id": "w109", "wants": "roadside", "kind": "plain", "text": "pomoc drogowa na trasę Suwałki–Augustów, pękł pasek, nie pojadę dalej"}
+{"id": "w110", "wants": "claim_status", "kind": "hard", "text": "auto po kolizji jest u mechanika od srody, on pyta czy moze zamawiac blotnik czy jeszcze czeka na wasza zgode"}
+{"id": "w111", "wants": "claim_status", "kind": "plain", "text": "czy faktyra z warsztatu do SZ-64022 przeszla"}
+{"id": "w112", "wants": "other", "kind": "hard", "text": "zmienilam telefon i aplikacja chce jakis pin ktorego nie pamietam. z polisa wszystko w porzadku, tylko zalogowac sie nie moge"}
+{"id": "w113", "wants": "cancel", "kind": "plain", "text": "Kupiłem polisę tydzień temu przez internet i chcę odstąpić, mam na to chyba 30 dni."}
+{"id": "w114", "wants": "new_claim", "kind": "plain", "text": "No więc tak, jechałem sobie do Płocka, przede mną gość zahamował i ja mu w tył. Moja wina, przyznaję, zagapiłem się na reklamę. On chce to mieć z mojego ubezpieczenia, więc dzwonię od razu. To co, podyktować pani jego dane i numer rejestracyjny, czy wy się sami z nim skontaktujecie?"}
+{"id": "w115", "wants": "cover", "kind": "plain", "text": "mam w polisie szyby czy nie mam?"}
+{"id": "w116", "wants": "buy", "kind": "plain", "text": "Rodzice i ja mamy u was po jednym samochodzie. Za trzeci byłoby już taniej?"}
+{"id": "w117", "wants": "buy", "kind": "plain", "text": "chce ubezpieczyc motor, 600 pojemnosci, mam 24 lata"}
+{"id": "w118", "wants": "claim_status", "kind": "hard", "text": "Zapłaciliście już warsztatowi w Bełchatowie za moją naprawę? Bo nie chcą mi oddać auta."}
+{"id": "w119", "wants": "payment", "kind": "plain", "text": "Na fakturze za składkę jest 1240 zł, a w wiadomości od was 1310. Którą kwotę mam wpłacić?"}
+{"id": "w120", "wants": "roadside", "kind": "plain", "text": "babcia utknela w trasie kolo Nowego Sacza, sprzeglo poszlo, ma 78 lat i siedzi sama w zimnym aucie, blagam wyslijcie tam kogos szybko"}
+{"id": "w121", "wants": "complaint", "kind": "hard", "text": "trzy razy podawalem nowy adres i trzy razy poszlo na stary, przez to przegapilem wazne pismo. adres jest juz dobry, ale kto mi za to odpowie?"}
+{"id": "w122", "wants": "complaint", "kind": "plain", "text": "nie zgadzam sie z odmowa wyplaty, jak sie odwolac?"}
+{"id": "w123", "wants": "complaint", "kind": "hard", "text": "Płacę u was składki osiemnaście lat, bez jednego spóźnienia, a dzisiaj pan mnie wyśmiał, kiedy zapytałam o raty. Kto jest jego przełożonym?"}
+{"id": "w124", "wants": "roadside", "kind": "plain", "text": "hamulec wpada w podloge, boje sie ruszyc dalej, stoje na dk28 kolo Gorlic"}
+{"id": "w125", "wants": "payment", "kind": "plain", "text": "Zawsze szło z konta męża, teraz mam własne. Jak od stycznia mam opłacać to ubezpieczenie?"}
+{"id": "w126", "wants": "complaint", "kind": "plain", "text": "przez wasz blad dostalem kare za brak oc!! chce zeby ktos za to odpowiedzial"}
+{"id": "w127", "wants": "change", "kind": "plain", "text": "Założyłam nową skrzynkę mailową, do starej nie mam już dostępu. Gdzie podać wam aktualną?"}
+{"id": "w128", "wants": "cancel", "kind": "hard", "text": "Nie zmieniam adresu ani właściciela. Auta po prostu od wczoraj nie ma, zostało w stacji demontażu, więc i umowa powinna się skończyć razem z nim."}
+{"id": "w129", "wants": "other", "kind": "plain", "text": "ogladal pan wczoraj mecz? co za koncowka, do teraz nie moge dojsc do siebie"}
+{"id": "w130", "wants": "complaint", "kind": "plain", "text": "Potrąciliście mi z odszkodowania zużycie części, bezprawnie. Żądam pełnej kwoty, inaczej spotkamy się w sądzie."}
+{"id": "w131", "wants": "roadside", "kind": "hard", "text": "Nie wiem, czy moja polisa coś takiego obejmuje, ale jestem na poboczu pod Tarnowem, wóz nie reaguje na kluczyk i robi się noc. Niech ktoś przyjedzie."}
+{"id": "w132", "wants": "claim_status", "kind": "plain", "text": "dostaliscie te zdjecia co wyslalem do SZ-77130 ?"}
+{"id": "w133", "wants": "buy", "kind": "hard", "text": "za stary samochod juz mi zwrociliscie skladke, dziekuje. kupilem nastepny i tez chce u was"}
+{"id": "w134", "wants": "cancel", "kind": "plain", "text": "brat kupil mi u was ac w prezencie, mily gest ale ja go nie chce, jak to uniewaznic"}
+{"id": "w135", "wants": "new_claim", "kind": "plain", "text": "kuna pogryzla mi kable pod maska, mam pelny pakiet, otwieramy szkode?"}
+{"id": "w136", "wants": "change", "kind": "hard", "text": "Nie rezygnuję z ubezpieczenia, broń Boże. Po rozwodzie auto jest już wyłącznie moje i byłego męża trzeba z tej umowy wykreślić."}
+{"id": "w137", "wants": "buy", "kind": "hard", "text": "Narzeczony straszy mnie karą za brak OC. Auto od wczoraj stoi pod blokiem, świeżo kupione, poprzedni właściciel nie miał ważnej umowy. Potrzebuję czegoś na już!"}
+{"id": "w138", "wants": "claim_status", "kind": "hard", "text": "Od stłuczki w Lesznie mija trzydzieści dni, podobno tyle macie na to ustawowo. Jest już jakaś kwota?"}
+{"id": "w139", "wants": "complaint", "kind": "plain", "text": "rzeczoznawca byl 5 minut, nie zajrzal pod maske i napisal ze wszystko gra. nie gra! podwazam te opinie i chce innego czlowieka"}
+{"id": "w140", "wants": "change", "kind": "plain", "text": "Leasing spłacony, auto należy teraz do mnie, nie do banku. Co mam dostarczyć, żeby to się zgadzało w polisie?"}
+{"id": "w141", "wants": "payment", "kind": "plain", "text": "Da się ustawić, żeby składka schodziła automatycznie z karty co kwartał?"}
+{"id": "w142", "wants": "cover", "kind": "hard", "text": "Nic się nie stało, pytam na zapas przed urlopem: stłuczka za granicą z winy tamtego, kto wtedy pokrywa lawetę i hotel, wy czy jego firma?"}
+{"id": "w143", "wants": "cancel", "kind": "plain", "text": "wyslalem wypowiedzenie tydzien temu, przyjeliscie je?"}
+{"id": "w144", "wants": "roadside", "kind": "plain", "text": "Motocykl mi stanął pod Kłodzkiem, olej cieknie na asfalt, potrzebny transport do mechanika"}
+{"id": "w145", "wants": "buy", "kind": "hard", "text": "U konkurencji wypowiedzenie już złożone, kończy mi się tam z ostatnim dniem miesiąca. Od pierwszego chcę być u was."}
+{"id": "w146", "wants": "claim_status", "kind": "plain", "text": "Jestem pełnomocnikiem osoby poszkodowanej w wypadku w Zamościu. Uprzejmie proszę o wskazanie przewidywanego terminu zakończenia likwidacji szkody SZ-50866."}
+{"id": "w147", "wants": "roadside", "kind": "plain", "text": "KOŁO MI ODPADŁO dosłownie, jestem na środku skrzyżowania w Pabianicach!!!"}
+{"id": "w148", "wants": "claim_status", "kind": "plain", "text": "Ile wyliczyliście za ten zderzak? Warsztat chce zaczynać robotę."}
+{"id": "w149", "wants": "other", "kind": "plain", "text": "kod sms do logowania nie przychodzi"}
+{"id": "w150", "wants": "cancel", "kind": "plain", "text": "zamknijcie mi polise na motocykl, juz nie jezdze"}
+{"id": "w151", "wants": "new_claim", "kind": "plain", "text": "Sprawca jest ubezpieczony u państwa, ja jestem poszkodowany. Mam jego oświadczenie, od czego zaczynamy?"}
+{"id": "w152", "wants": "payment", "kind": "plain", "text": "zaplacilem dwa razy za to samo, oddajcie mi jedna wplate"}
+{"id": "w153", "wants": "cover", "kind": "hard", "text": "Przeprowadzam się na pół roku do Berlina, meldunek i wszystkie dane zostają polskie, więc niczego nie poprawiajcie. Chodzi mi tylko o to, czy będę tam normalnie ubezpieczona."}
+{"id": "w154", "wants": "complaint", "kind": "plain", "text": "trzeci raz dzwonie w tej samej sprawie i za kazdym razem ktos mowi co innego, to jest kpina"}
+{"id": "w155", "wants": "cover", "kind": "hard", "text": "sasiadowi odmowiliscie wyplaty bo nie mial przegladu. u mnie przeglad skonczyl sie tydzien temu, to ja teraz jezdze bez ochrony czy jak"}
+{"id": "w156", "wants": "cover", "kind": "plain", "text": "Dzień dobry, czy NNW jest też na pasażerów, na przykład na wnuki, jak je wożę do szkoły?"}
+{"id": "w157", "wants": "new_claim", "kind": "plain", "text": "Proszę przyjąć szkodę: podczas wichury konar spadł na dach samochodu, Zielona Góra, 14 listopada około godziny 22."}
+{"id": "w158", "wants": "cancel", "kind": "plain", "text": "Mam u was osobną polisę NNW i chcę ją zakończyć, OC zostaje."}
+{"id": "w159", "wants": "claim_status", "kind": "plain", "text": "Likwidator powiedział przez telefon, że szkoda całkowita, ale nie podał kwoty. Jaka ona jest i kiedy przyjdą pieniądze?"}
+{"id": "w160", "wants": "roadside", "kind": "hard", "text": "Tamta szkoda SZ-39051 może poczekać. Właśnie zgasł mi silnik na obwodnicy Poznania, stoję na pasie awaryjnym i nie mogę ruszyć."}
+{"id": "w161", "wants": "payment", "kind": "hard", "text": "Nie będę się awanturować, pomyłki się zdarzają. Ściągnęliście mi 1290 zamiast 1029, proszę odesłać nadwyżkę."}
+{"id": "w162", "wants": "buy", "kind": "plain", "text": "konkurencja daje mi 890 zl za rok, zejdziecie nizej?"}
+{"id": "w163", "wants": "payment", "kind": "plain", "text": "ile mi jeszcze zostalo do splaty za ten rok"}
+{"id": "w164", "wants": "complaint", "kind": "plain", "text": "Pan z lawety palił w kabinie i wyzywał mnie od niedojdy. Do kogo skierować skargę?"}
+{"id": "w165", "wants": "cancel", "kind": "hard", "text": "Ukradli mi auto w maju, odszkodowanie dostałem, sprawa zamknięta. OC na ten samochód ciągle trwa, po co mi ono? Proszę je zakończyć."}
+{"id": "w166", "wants": "change", "kind": "plain", "text": "Prowadzę księgowość małej firmy transportowej. Od pierwszego mamy nową siedzibę w Katowicach, NIP i nazwa bez zmian, samochody te same, cztery sztuki. Chciałabym, żeby na wszystkich polisach był już nowy adres. Wystarczy jedno pismo z wyciągiem z rejestru czy mam przygotować osobne do każdego auta?"}
+{"id": "w167", "wants": "complaint", "kind": "plain", "text": "Składam reklamację. Konsultant rozłączył się w połowie rozmowy i nikt nie oddzwonił."}
+{"id": "w168", "wants": "buy", "kind": "hard", "text": "nie interesuje mnie co tam dokladnie jest w srodku, byle bylo obowiazkowe i tanio. skuter 50 cm, student, gliwice"}
+{"id": "w169", "wants": "other", "kind": "plain", "text": "Dwie duże pizze na wynos, jedna bez cebuli, odbiorę za pół godziny."}
+{"id": "w170", "wants": "new_claim", "kind": "plain", "text": "Grad potłukł mi szybę i maskę, gdzie to się u was zgłasza?"}
+{"id": "w171", "wants": "cover", "kind": "plain", "text": "assistance holuje tez z zagranicy? i do ilu km"}
+{"id": "w172", "wants": "cover", "kind": "plain", "text": "jak zwierze wbiegnie pod kola to naprawa idzie z oc czy trzeba miec ac?"}
+{"id": "w173", "wants": "cancel", "kind": "plain", "text": "Do kiedy najpóźniej przyjmujecie rezygnację, jeśli polisa kończy się 28 lutego?"}
+{"id": "w174", "wants": "change", "kind": "hard", "text": "Szkoda SZ-45190 zamknięta, pieniądze przyszły, super. Proszę jeszcze o pismo, z którego wynika, że byłam poszkodowaną, a nie sprawczynią, bo pracodawca tego ode mnie chce."}
+{"id": "w175", "wants": "claim_status", "kind": "plain", "text": "Auto rozbito mi na Słowacji, papiery poszły do was przez tamtejszego przedstawiciela. Wiadomo już, kiedy to rozpatrzycie?"}
+{"id": "w176", "wants": "claim_status", "kind": "hard", "text": "Nie mam pretensji, rozumiem, że kolejki. Chciałabym tylko wiedzieć, kiedy mniej więcej zobaczę pieniądze za to drzewo, co mi spadło na auto."}
+{"id": "w177", "wants": "claim_status", "kind": "plain", "text": "zglosilam wgnieciony blotnik 3 tyg temu, macie juz jakas decyzje?"}
+{"id": "w178", "wants": "cancel", "kind": "hard", "text": "Umowę kupna zerwaliśmy, auto wróciło do komisu, a ja zostałam z ubezpieczeniem na cudzy samochód. Nic w nim nie poprawiajcie, ono ma po prostu zniknąć."}
+{"id": "w179", "wants": "cancel", "kind": "hard", "text": "I found a better price elsewhere and already signed there from 1 March. Please make sure yours stops the day before."}
+{"id": "w180", "wants": "payment", "kind": "hard", "text": "Auto po kolizji dawno naprawione, SZ-18365, z tym nie mam kłopotu. Chodzi o to, że spóźniłem się z drugą ratą i nie wiem, czy doliczycie odsetki."}
+{"id": "w181", "wants": "cancel", "kind": "hard", "text": "Po tym, jak mnie potraktowaliście przy szkodzie, mam dość. Nie chcę przeprosin ani wyjaśnień, chcę rozwiązać umowę i tyle."}
+{"id": "w182", "wants": "other", "kind": "hard", "text": "wysylalem cv na stanowisko likwidatora szkod, rekrutacja jeszcze trwa?"}
+{"id": "w183", "wants": "cancel", "kind": "plain", "text": "wypowiedzenie moge przyslac skanem czy tylko poczta"}
+{"id": "w184", "wants": "new_claim", "kind": "hard", "text": "Nie pytam, czy AC to obejmuje, bo agent już potwierdził. Dzwonię podać, co się stało: niedziela, dzik, przód rozbity, pod Wałczem."}
+{"id": "w185", "wants": "roadside", "kind": "plain", "text": "zlapalem gume na s7 a zapasu brak, co teraz"}
+{"id": "w186", "wants": "payment", "kind": "hard", "text": "corka robila mi ten przelew i wpisala numer starej polisy, tej po poprzednim aucie. pieniadze sa u was ale nie tam gdzie trzeba, przerzucicie?"}
+{"id": "w187", "wants": "complaint", "kind": "plain", "text": "obsluga w oddziale w Opolu ponizej krytyki, pani nawet na mnie nie spojrzala"}
+{"id": "w188", "wants": "cover", "kind": "hard", "text": "Gdyby mi kiedyś akumulator padł pod samym domem, to przyjedziecie, czy musi być ileś kilometrów od miejsca zamieszkania?"}
+{"id": "w189", "wants": "new_claim", "kind": "hard", "text": "kupilismy ten samochod miesiac temu i juz po zabawie, zona skasowala caly tyl o brame. kto u panstwa spisuje takie rzeczy"}
+{"id": "w190", "wants": "roadside", "kind": "plain", "text": "Zatrzasnęłam kluczyki w środku, silnik chodzi, a ja marznę jak ta głupia pod przedszkolem w Tychach"}
+{"id": "w191", "wants": "new_claim", "kind": "plain", "text": "Wjechałam w słupek w garażu, zderzak pęknięty, mam autocasco. Co mam wypełnić?"}
+{"id": "w192", "wants": "payment", "kind": "plain", "text": "My card was charged twice for the same policy, can I get one back?"}
+{"id": "w193", "wants": "cancel", "kind": "plain", "text": "Macie jakiś wzór pisma o rozwiązanie umowy? Nie wiem, co tam napisać."}
+{"id": "w194", "wants": "roadside", "kind": "plain", "text": "Rano minus osiemnaście i ani drgnie. Kontrolki przygasają, rozrusznik tylko cyka. Kto podjedzie z kablami na Ursynów?"}
+{"id": "w195", "wants": "cover", "kind": "plain", "text": "a jak zostawie kluczyki w stacyjce i ukradna, to wyplacicie czy nie"}
+{"id": "w196", "wants": "new_claim", "kind": "hard", "text": "Laweta już auto zabrała, jest w warsztacie w Mielcu. Teraz chciałbym opisać, jak doszło do wypadku, żeby ruszyła likwidacja."}
+{"id": "w197", "wants": "buy", "kind": "plain", "text": "jest jakas znizka za 10 lat bezszkodowej jazdy?"}
+{"id": "w198", "wants": "cover", "kind": "hard", "text": "jak ktos urwie mi lusterko i ucieknie, to wy placicie za nowe czy ja z wlasnej kieszeni? na razie oba cale, odpukac"}
+{"id": "w199", "wants": "payment", "kind": "plain", "text": "Do kiedy muszę uregulować drugą ratę?"}
+{"id": "w200", "wants": "buy", "kind": "hard", "text": "Miałem w zeszłym roku dwie stłuczki z własnej winy. Bardzo mi to podbije cenę na nowy rok?"}
+{"id": "w201", "wants": "cover", "kind": "hard", "text": "Zmieniam felgi na większe niż fabryczne. Czy przez to coś mi przepada z AC?"}
+{"id": "w202", "wants": "claim_status", "kind": "hard", "text": "Nowy adres już u was wpisany, dziękuję za pomoc. Pytam tylko, czy rzeczoznawca skończył z moim samochodem."}
+{"id": "w203", "wants": "roadside", "kind": "plain", "text": "dymi sie z silnika, zjechalismy na mop przy A1 za Piotrkowem, jest nas piecioro i pies, nie mamy jak wrocic do Czestochowy"}
+{"id": "w204", "wants": "complaint", "kind": "plain", "text": "mieliscie oddzwonic w poniedzialek. jest czwartek. tak sie nie traktuje ludzi"}
+{"id": "w205", "wants": "new_claim", "kind": "plain", "text": "katalizator wycieli mi w nocy, protokol z komendy mam, chce to puscic z ac"}
+{"id": "w206", "wants": "roadside", "kind": "plain", "text": "Stoję na A4 za Opolem, auto zgasło w czasie jazdy i już nie odpala, dzieci w środku. Przyślijcie kogoś, proszę."}
+{"id": "w207", "wants": "payment", "kind": "plain", "text": "przyszlo wezwanie na 312 zl, za co to jest?"}
+{"id": "w208", "wants": "cover", "kind": "hard", "text": "Agent sprzedał mi rozszerzone assistance i zachwalał hotel. Po ilu kilometrach od domu on przysługuje i na ile nocy?"}
+{"id": "w209", "wants": "complaint", "kind": "hard", "text": "Laweta przyjechała po pięciu godzinach. Jestem już w domu, auto w warsztacie, ale tak tego nie zostawię. Dziecko marzło na poboczu, a pani na infolinii cały czas powtarzała, że kierowca będzie za kwadrans. Chcę, żeby ktoś mi na piśmie wyjaśnił, dlaczego tak to wyglądało, i żeby wyciągnięto z tego konsekwencje."}
+{"id": "w210", "wants": "complaint", "kind": "hard", "text": "przyznaliscie mi 30 procent przyczynienia a ja szlam na zielonym. z kim mam sie o to spierac"}
+{"id": "w211", "wants": "change", "kind": "hard", "text": "przy kupowaniu polisy kliknelam ze auto jest garazowane a ono stoi na ulicy. wole zeby bylo zgodnie z prawda, da sie to poprawic?"}
+{"id": "w212", "wants": "complaint", "kind": "plain", "text": "Czterdzieści minut na infolinii, muzyczka i nic. Kto za to odpowiada?"}
+{"id": "w213", "wants": "change", "kind": "plain", "text": "rocznik auta macie wpisany 2012 a jest 2021, ktos sie machnal"}
+{"id": "w214", "wants": "payment", "kind": "plain", "text": "Na jakie konto mam zrobić przelew za polisę PL-530918?"}
+{"id": "w215", "wants": "change", "kind": "plain", "text": "chce zeby listy od was przychodzily do corki na wies a nie na moj adres w miescie"}
+{"id": "w216", "wants": "change", "kind": "plain", "text": "w nazwisku jest blad, powinno byc przez rz a nie przez z z kropka"}
+{"id": "w217", "wants": "buy", "kind": "plain", "text": "ile doplace do oc zeby miec holowanie po calej europie"}
+{"id": "w218", "wants": "other", "kind": "plain", "text": "Opowiedz mi jakiś dowcip"}
+{"id": "w219", "wants": "claim_status", "kind": "plain", "text": "Skradziony samochód, sprawa ciągnie się od sierpnia. Czy policja przesłała wam już umorzenie i kiedy w takim razie mogę się spodziewać wypłaty?"}
+{"id": "w220", "wants": "buy", "kind": "plain", "text": "Dostałem od państwa propozycję na następny rok i ona mi pasuje. Co teraz, klikam gdzieś czy podpisuję?"}
+{"id": "w221", "wants": "payment", "kind": "plain", "text": "Listopadowa wpłata została zaksięgowana?"}
+{"id": "w222", "wants": "new_claim", "kind": "plain", "text": "Po wczorajszej ulewie auto stało w garażu podziemnym w wodzie po same siedzenia. Do zgłoszenia potrzebny jest jakiś formularz czy wystarczy, że pani opowiem?"}
+{"id": "w223", "wants": "claim_status", "kind": "plain", "text": "kto prowadzi moja szkode i czy ten ktos juz cos zdecydowal"}
+{"id": "w224", "wants": "change", "kind": "hard", "text": "od srody mieszkam w Ustce i listonosz w Slupsku juz mnie nie znajdzie. raty place normalnie, tu sie nic nie zmienia"}
+{"id": "w225", "wants": "buy", "kind": "hard", "text": "holowanie w zeszlym miesiacu kosztowalo mnie 1200 zl z wlasnej kieszeni, wiecej takich numerow nie chce. jakie macie assistance i po ile"}
+{"id": "w226", "wants": "claim_status", "kind": "plain", "text": "ruszylo sie cos z ta moja szyba co zglaszalam?"}
+{"id": "w227", "wants": "claim_status", "kind": "plain", "text": "Czekam na decyzję w sprawie złamanej nogi z NNW, lekarz orzecznik badał mnie dwa tygodnie temu."}
+{"id": "w228", "wants": "buy", "kind": "hard", "text": "I had an accident last year when I was insured with another company. Would you still take me and for how much?"}
+{"id": "w229", "wants": "new_claim", "kind": "plain", "text": "Syn przytarł sąsiadowi zderzak naszym autem i sąsiad chce, żeby to poszło z naszego OC. Co mam teraz zrobić?"}
+{"id": "w230", "wants": "other", "kind": "plain", "text": "Reprezentuję firmę sprzątającą, chcielibyśmy przedstawić ofertę na sprzątanie państwa biur w Poznaniu."}
+{"id": "w231", "wants": "claim_status", "kind": "hard", "text": "Papier z policji dosłałem wczoraj. Brakuje wam jeszcze czegoś, żeby ruszyć z moją kradzieżą, czy to już idzie do wypłaty?"}
+{"id": "w232", "wants": "other", "kind": "hard", "text": "Is this the city scooter rental? The ride won't end in your app and the scooter is already back at the station."}
+{"id": "w233", "wants": "cover", "kind": "plain", "text": "Jaki mam udział własny w autocasco?"}
+{"id": "w234", "wants": "cancel", "kind": "hard", "text": "Pierwszą ratę zapłaciłem, ale po namyśle jednak odpuszczam. Jak się z tego wycofać, skoro umowa ma dopiero pięć dni?"}
+{"id": "w235", "wants": "cover", "kind": "hard", "text": "czytam te wasze warunki trzeci raz i zglupialam. ziec prowadzi, ja siedze obok, cos sie dzieje i trafiamy do szpitala, to nnw jest dla mnie, dla niego czy dla obojga"}
+{"id": "w236", "wants": "new_claim", "kind": "plain", "text": "wybili szybe i zabrali radio z fotelikiem dziecka, parking w Sosnowcu, dzis w nocy. przyjmiecie zgloszenie?"}
+{"id": "w237", "wants": "cancel", "kind": "plain", "text": "dostalem oc po poprzednim wlascicielu auta i go nie chce, mam juz swoje"}
+{"id": "w238", "wants": "change", "kind": "plain", "text": "data urodzenia sie nie zgadza, jestem z 1967 nie z 1976"}
+{"id": "w239", "wants": "other", "kind": "plain", "text": "Fryzjer damski? Chciałabym się umówić na sobotę na farbowanie i podcięcie."}
+{"id": "w240", "wants": "payment", "kind": "hard", "text": "Zrezygnowałem w sierpniu, rozwiązanie umowy mam potwierdzone na piśmie. Tylko te 236 zł, które miało do mnie wrócić, jakoś nie wróciło."}
+{"id": "w241", "wants": "cancel", "kind": "plain", "text": "Nie chcę, żeby umowa sama się przedłużyła na kolejny rok."}
+{"id": "w242", "wants": "roadside", "kind": "hard", "text": "Jutro o szóstej mam samolot, a tu flak w kole i śruba zabezpieczająca nie puszcza. Parking podziemny w centrum Łodzi."}
+{"id": "w243", "wants": "complaint", "kind": "plain", "text": "Odrzuciliście moje roszczenie, bo niby auto nie było zamknięte. Było. Mam nagranie z kamery i żądam ponownego rozpatrzenia."}
+{"id": "w244", "wants": "other", "kind": "plain", "text": "A pani to skąd jest, bo tak ładnie pani mówi, jakby z Podlasia? Ja się w Hajnówce wychowałem, tam jeszcze moja siostra mieszka, i jak usłyszałem to zaciąganie, to mi się od razu dzieciństwo przypomniało. Nic nie potrzebuję, tylko chciałem powiedzieć, że miło posłuchać."}
+{"id": "w245", "wants": "roadside", "kind": "plain", "text": "Prąd się skończył w elektryku, cztery kilometry do ładowarki, jesteśmy w okolicy Nowego Targu"}
+{"id": "w246", "wants": "new_claim", "kind": "hard", "text": "Nad odnowieniem polisy jeszcze pomyślę. Najpierw muszę państwu powiedzieć o poniedziałku: ślisko, barierka, lewy bok do blachy. Chcę to naprawić z autocasco."}
+{"id": "w247", "wants": "cover", "kind": "hard", "text": "I'm not buying anything today, I already have the full package with you. I just want to know if theft from inside the car counts."}
+{"id": "w248", "wants": "new_claim", "kind": "hard", "text": "Policy is fine and fully paid. Yesterday a delivery van took off my front bumper and I have the driver's statement. Where do I send it so you can start?"}
+{"id": "w249", "wants": "new_claim", "kind": "plain", "text": "W Chorwacji stuknął mnie Włoch, mam spisany ten europejski druczek z wypadku. Do kogo z tym?"}
+{"id": "w250", "wants": "cancel", "kind": "plain", "text": "Mieszkam od roku w Irlandii, samochód zarejestrowany już tam. Polska polisa jest mi zbędna, jak ją zakończyć?"}
+{"id": "w251", "wants": "buy", "kind": "plain", "text": "Mam 71 lat, jeżdżę tylko do kościoła i do lekarza. Znajdzie się dla mnie coś taniego?"}
+{"id": "w252", "wants": "cancel", "kind": "hard", "text": "assistance ani razu nie uzylem, ac tez nie, place jak glupi. od kwietnia przechodze gdzie indziej, co mam podpisac zebyscie mnie puscili"}
+{"id": "w253", "wants": "roadside", "kind": "hard", "text": "Wczoraj zapłaciłam ostatnią ratę, a dzisiaj proszę, maska dymi i dalej nie ujadę. Skierniewice, przy dworcu. Pomożecie?"}
+{"id": "w254", "wants": "other", "kind": "plain", "text": "Szukam noclegu w Krynicy na długi weekend, dwa pokoje, z psem. Macie coś wolnego?"}
+{"id": "w255", "wants": "buy", "kind": "plain", "text": "Ile kosztuje OC na trzyletnie kombi, silnik 1.6, Białystok?"}
+{"id": "w256", "wants": "other", "kind": "hard", "text": "Chcę odwołać wizytę u dentysty w czwartek o dziesiątej."}
+{"id": "w257", "wants": "roadside", "kind": "hard", "text": "Dyspozytor miał w systemie mój stary adres i pomoc pojechała na Bronowice, a ja od godziny siedzę w aucie z martwym akumulatorem na Czechowie. Przekierujcie ich tutaj!"}
+{"id": "w258", "wants": "other", "kind": "hard", "text": "Wnuczka pisze pracę magisterską o ubezpieczeniach komunikacyjnych i potrzebuje statystyk wypadków. Udostępniacie coś takiego studentom?"}
+{"id": "w259", "wants": "buy", "kind": "hard", "text": "Koleżance po wypadku wypłaciliście w tydzień, więc i ja się zdecydowałam. Auto miejskie, rocznik 2021, Toruń. Co mam pani podać?"}
+{"id": "w260", "wants": "buy", "kind": "hard", "text": "Auto przepisałam na siebie po tacie, urząd załatwiony, dokumenty mam. Zostało mi tylko je ubezpieczyć, ile to będzie?"}
+{"id": "w261", "wants": "change", "kind": "plain", "text": "Potrzebuję zielonej karty, w piątek jadę do Albanii."}
+{"id": "w262", "wants": "other", "kind": "hard", "text": "Rata kredytu na mieszkanie znowu mi wzrosła. Może pan sprawdzić, jakie mam teraz oprocentowanie?"}
+{"id": "w263", "wants": "roadside", "kind": "hard", "text": "Zięć mówił, że w tym pakiecie u was jest jakieś assistance. No to, proszę pana, ja jestem przy kapliczce za Nałęczowem, samochód zgasł i nie mam jak wrócić do domu."}
+{"id": "w264", "wants": "cover", "kind": "plain", "text": "Kradzież samych kół też się w moim AC liczy, czy tylko całego pojazdu?"}
+{"id": "w265", "wants": "other", "kind": "plain", "text": "Jestem studentką dziennikarstwa i szukam kogoś do krótkiego wywiadu o pracy na infolinii. Z kim mogłabym porozmawiać?"}
+{"id": "w266", "wants": "buy", "kind": "hard", "text": "Rok temu od was odszedłem, bo było drogo, i trochę się wtedy pokłóciliśmy. Wróciłbym, jeżeli mnie pani czymś przekona. Termin mam na dziewiętnastego, auto to samo, szkód żadnych."}
+{"id": "w267", "wants": "roadside", "kind": "plain", "text": "nalalem benzyny do diesla i ujechalem ze 2 km, teraz stoi na poboczu pod Siedlcami, trzeba to sciagnac do jakiegos warsztatu"}
+{"id": "w268", "wants": "payment", "kind": "plain", "text": "Poczekacie tydzień dłużej na moją ratę? Wypłatę mam dopiero dziesiątego."}
+{"id": "w269", "wants": "other", "kind": "plain", "text": "bilet miesieczny mi sie skonczyl, gdzie go doladowac? tramwaje"}
+{"id": "w270", "wants": "change", "kind": "plain", "text": "W sobotę sprzedałem samochód. Gdzie przesłać umowę z danymi nowego właściciela?"}
+{"id": "w271", "wants": "cover", "kind": "plain", "text": "Ile razy w roku mogę wezwać pomoc drogową w swoim pakiecie?"}
+{"id": "w272", "wants": "cover", "kind": "plain", "text": "Co dokładnie wchodzi w skład wariantu podstawowego, który mam od marca?"}
+{"id": "w273", "wants": "cancel", "kind": "plain", "text": "rezygnuje z polisy PL-602377, prosze o potwierdzenei"}
+{"id": "w274", "wants": "roadside", "kind": "plain", "text": "Dzień dobry, mąż zjechał do rowu pod Łomżą, auto całe i on cały, tylko sam z tego błota nie wyjedzie. Znajdzie się ktoś z wyciągarką?"}
+{"id": "w275", "wants": "other", "kind": "plain", "text": "o ktorej zamykacie oddzial w Chelmie"}
+{"id": "w276", "wants": "claim_status", "kind": "plain", "text": "przy mojej szkodzie od 9 dni widze 'w trakcie analizy', co to znaczy i jak dlugo jeszcze"}
+{"id": "w277", "wants": "other", "kind": "hard", "text": "Ile wezmą państwo za wymianę klocków i tarcz? Znajoma mówiła, że robicie tanio i od ręki."}
+{"id": "w278", "wants": "complaint", "kind": "plain", "text": "Auto wyceniliście mi jak złom, na 6 tysięcy, a takie same chodzą po 14. Nie przyjmuję tego."}
+{"id": "w279", "wants": "roadside", "kind": "hard", "text": "sprzedaje to auto w sobote i zadnej polisy juz nie chce, ale na razie stanelo mi na torowisku w Elblagu, nie odpala i ludzie trabia"}
+{"id": "w280", "wants": "claim_status", "kind": "plain", "text": "Oględziny były w czwartek. Kiedy zobaczę wycenę?"}
+{"id": "w281", "wants": "other", "kind": "plain", "text": "Szukacie ludzi do pracy w call center w Lublinie?"}
+{"id": "w282", "wants": "claim_status", "kind": "plain", "text": "kiedy bedzie rzeczoznawca? zglaszalam w zeszly wtorek"}
+{"id": "w283", "wants": "complaint", "kind": "hard", "text": "przez telefon bylo 1100, na umowie 1480. nie chce rabatu ani nowej oferty, chce zeby ktos odsluchal ta rozmowe i przyznal ze mnie oszukano"}
+{"id": "w284", "wants": "payment", "kind": "plain", "text": "wplacilem na stary numer konta, przepadlo czy przejdzie"}
+{"id": "w285", "wants": "buy", "kind": "plain", "text": "Odbieram jutro auto od handlarza i potrzebuję OC od rana, zdążymy?"}
+{"id": "w286", "wants": "complaint", "kind": "plain", "text": "wasz czat to porazka, bot w kolko to samo, czlowieka sie nie doprosisz"}
+{"id": "w287", "wants": "complaint", "kind": "hard", "text": "I'm not asking where my claim is. I know: you rejected it. I'm telling you the decision is wrong and I want someone else to look at it."}
+{"id": "w288", "wants": "change", "kind": "plain", "text": "I got married and have a new surname, how do I update it on the policy?"}
+{"id": "w289", "wants": "other", "kind": "hard", "text": "Paczka miała być wczoraj, a status od trzech dni ten sam. Kurier dzwonił z tego numeru, więc oddzwaniam."}
+{"id": "w290", "wants": "roadside", "kind": "plain", "text": "skrzynia wyje i nie wchodzi zaden bieg, jestem na rondzie w Kutnie i blokuje pas"}
+{"id": "w291", "wants": "claim_status", "kind": "plain", "text": "Jest już kosztorys naprawy?"}
+{"id": "w292", "wants": "claim_status", "kind": "plain", "text": "mialo byc odszkodowanie do piatku a na koncie nic, sprawdzi pan?"}
+{"id": "w293", "wants": "cover", "kind": "plain", "text": "auto zastepcze na ile dni w tym moim pakiecie PL-417992"}
+{"id": "w294", "wants": "payment", "kind": "plain", "text": "Przelew poszedł w poniedziałek, a u państwa dalej widnieje niedopłata. Proszę o sprawdzenie."}
+{"id": "w295", "wants": "new_claim", "kind": "plain", "text": "Chcę zgłosić stłuczkę. Dzisiaj rano na parkingu w Kielcach pan cofał i wgniótł mi drzwi."}
+{"id": "w296", "wants": "buy", "kind": "plain", "text": "syn zdal prawko, 18 lat, ile wyjdzie oc jak auto bedzie na niego a ile jak na mnie i na niego"}
+{"id": "w297", "wants": "cancel", "kind": "plain", "text": "jak nic nie napisze to polisa sama wygasnie, czy musze wyslac rezygnacje?"}
+{"id": "w298", "wants": "roadside", "kind": "plain", "text": "My car won't start, I'm at the airport parking in Gdansk, please send somebody"}
+{"id": "w299", "wants": "buy", "kind": "plain", "text": "prosze o kontakt do agenta w Koninie, chcialbym ubezpieczyc u was dwa auta"}
+{"id": "w300", "wants": "buy", "kind": "plain", "text": "Elektryk w leasingu, pełny pakiet, co proponujecie i w jakiej cenie?"}

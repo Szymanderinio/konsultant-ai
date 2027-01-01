@@ -3,7 +3,7 @@
 import asyncio
 import json
 from collections.abc import AsyncGenerator
-from contextlib import aclosing, asynccontextmanager
+from contextlib import aclosing, asynccontextmanager, suppress
 from dataclasses import dataclass, field, replace
 from typing import cast
 
@@ -41,15 +41,19 @@ class Provider:
     hangs: bool = False
     heads: list[str] = field(default_factory=list[str])
     body: dict[str, object] = field(default_factory=dict[str, object])
+    asked: asyncio.Event = field(default_factory=asyncio.Event)
     left: asyncio.Event = field(default_factory=asyncio.Event)
 
     async def answer(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         self.heads.append((await reader.readuntil(b"\r\n\r\n")).decode().lower())
         length = int(self.heads[-1].split("content-length: ")[1].split("\r\n")[0])
         self.body = cast(dict[str, object], json.loads(await reader.readexactly(length)))
+        self.asked.set()
         writer.write(b"HTTP/1.1 200 OK\r\nconnection: close\r\n\r\n" + b"".join(self.lines))
         await writer.drain()
-        if self.hangs and not await reader.read(1):
+        if self.hangs:
+            with suppress(ConnectionResetError):  # the other way in which a client can leave
+                assert not await reader.read(1)
             self.left.set()
         writer.close()
 
@@ -186,6 +190,26 @@ async def test_a_reply_that_is_no_longer_wanted_closes_the_connection(
         words = model.step(SENT, described(), Step()) if step else model.reply(SENT, Call())
         async with aclosing(words) as pieces:
             assert await anext(pieces) == WORDS[0]
+        _ = await asyncio.wait_for(provider.left.wait(), 2)
+
+
+async def test_the_first_words_may_be_read_by_a_task_of_their_own() -> None:
+    """`POST /answers` does so, to wait for the check of the question next to them."""
+    provider = Provider([*claude(*WORDS), *CLAUDE_ENDS])
+    async with running(provider, SONNET) as local:
+        words = GatewayModel(local, SecretStr("a-key")).reply(SENT, Call())
+        first = await asyncio.ensure_future(anext(words))
+        assert [first, *[piece async for piece in words]] == WORDS
+
+
+async def test_that_task_can_be_stopped_before_the_first_word() -> None:
+    provider = Provider([], hangs=True)
+    async with running(provider, SONNET) as local:
+        words = GatewayModel(local, SecretStr("a-key")).reply(SENT, Call())
+        first = asyncio.ensure_future(anext(words))
+        _ = await asyncio.wait_for(provider.asked.wait(), 5)
+        _ = first.cancel()
+        _ = await asyncio.gather(first, return_exceptions=True)
         _ = await asyncio.wait_for(provider.left.wait(), 2)
 
 

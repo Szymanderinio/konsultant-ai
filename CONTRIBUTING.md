@@ -44,10 +44,17 @@ make judge              # the candidates for the judge on labelled answers, 4 ho
 make compare-agent      # the agent on 20 scripted conversations, 4 times each; about 1.25 USD
 make hand-offs          # what a consultant gets, on 10 other conversations, 4 times each; about 1 USD
 make compare-guards     # the filters for attacks on 226 texts and 1000 of MASSIVE; 5 GB of models, about 0.15 USD
+make compare-harm       # the filters for a crisis and a threat on 410 messages and 1000 of MASSIVE; about 0.50 USD
+make compare-sorting    # four models that tell what a customer wants, on 300 messages; about 0.10 USD
 make compare-masking    # what the masking lets through on 1100 messages; free, a few seconds
 make test-corpus        # quotes, chunks, tables and word forms on the real documents; downloads the
                         # Polish spaCy model, 27 MB, GPL-3.0 (see the README)
 ```
+
+Two filters need their terms accepted on Hugging Face and `hf auth login`: Llama Prompt Guard 2 (`make compare-guards`) and Bielik Guard
+(`make compare-harm`). `make compare-sorting` asks two local models, one at a time: Bielik in Ollama, and basal through its own server, on Apple
+Silicon: `pip install "basal-engine[mlx]==3.0.7"` in an environment of its own, then the command above `BASAL` in
+`src/konsultant_ai/evaluation/compare_sorting.py`. `ONLY=haiku` or `ONLY=regression` runs without them.
 
 ## A unit of work
 
@@ -57,7 +64,7 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
 4. `make ci` green; commit with explicit paths.
 5. At the end of a milestone: the `audit` skill, then `wrapup`; after a change of the answering prompt or model also the
    label `gate` on the pull request.
-6. A milestone goes to `main` through a pull request: `git push -u origin <branch>`,
+6. A milestone goes to `main` through a pull request: first `make ci-fresh`, then `git push -u origin <branch>`,
    `gh pr create`, CI green, `gh pr merge --squash --delete-branch`. The owner confirms each of the three:
    the guard stops an agent there, and the agent first says what goes out and which checks passed. CI runs on pull
    requests and on pushes to `main`; pushing a branch alone runs nothing. After the merge `make github-links` follows every
@@ -71,7 +78,7 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
   `test`, `refactor`, `perf`, `build`, `ci`, `chore`.
 - Body: what changed and why, a few short points.
 - No AI attribution lines. The `commit-msg` hook refuses them; the `pre-commit` hook refuses secrets,
-  `.env` files, raw data, files over 1 MB, Python that ruff refuses, and red unit tests when code,
+  `.env` files, raw data, files over 1 MB, Python that ruff refuses, wrong types, and red unit tests when code,
   tests or data change (12 s), or red tests of the tools when those, the settings or the numbers of the README change (45 s).
 
 ## Guardrails
@@ -79,7 +86,7 @@ make test-corpus        # quotes, chunks, tables and word forms on the real docu
 | Layer | Where | What it stops |
 |---|---|---|
 | Claude Code deny rules | `.claude/settings.json` | the plain forms: `git add -A`, `push -f`, reading `.env`; asks before a push |
-| Bash hook | `tools/hooks/bash_guard.py` | the disguised forms (`git -C x add -A`, `bash -c "cat .env"`); asks before a push, a pull request and a merge, before paid GPU time and before git commands that throw work away |
+| Bash hook | `tools/hooks/bash_guard.py` | the disguised forms (`git -C x add -A`, `bash -c "cat .env"`) and a script that would take the place of a module of Python; asks before a push, a pull request and a merge, before paid GPU time and before git commands that throw work away |
 | Git hooks | `.githooks/`, `tools/git_hooks/` | secrets, big files, Python that ruff refuses, red tests; bad commit messages |
 | Lint | `pyproject.toml` | blocking calls in async code (ruff `ASYNC`), layer breaks (import-linter), type holes (basedpyright, warnings fail) |
 | Audit clock | `tools/audit_due.py` | more than 20 commits without a quality audit |

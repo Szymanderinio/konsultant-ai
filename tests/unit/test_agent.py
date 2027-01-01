@@ -1,25 +1,32 @@
 """What code guarantees in a conversation, whatever the model writes. No services, no paid call."""
 
 import asyncio
+import itertools
+import json
 import logging
 import uuid
-from collections.abc import AsyncGenerator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any, override
+from pathlib import Path
+from typing import Any, TypedDict, cast, override
 
 import pytest
 from langchain_core.runnables import RunnableConfig
 from langfuse import Langfuse
+from langgraph.checkpoint.base import Checkpoint, CheckpointMetadata
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Interrupt
+from psycopg import OperationalError
 from pydantic import SecretStr
 
 from konsultant_ai.agent import agent as agent_module
 from konsultant_ai.agent import steps
-from konsultant_ai.agent.agent import Agent, HandedOffError, NothingToConfirmError, is_yes
+from konsultant_ai.agent.agent import Agent, HandedOffError, NothingToConfirmError
 from konsultant_ai.agent.events import (
     AgentEvent,
     Checking,
+    Crisis,
     HandedOff,
     Offered,
     Opened,
@@ -28,12 +35,15 @@ from konsultant_ai.agent.events import (
 )
 from konsultant_ai.agent.graph import build
 from konsultant_ai.agent.handoff import HandOff
+from konsultant_ai.agent.state import agrees, is_yes
 from konsultant_ai.agent.steps import Steps
 from konsultant_ai.agent.store import Claim, open_pool, open_saver
 from konsultant_ai.agent.tools import Sent
+from konsultant_ai.answering import guard as guard_module
 from konsultant_ai.answering.answer import Answerer, Done, Event, Failed, NoAnswer, Text
 from konsultant_ai.answering.gateway import Call, Step
 from konsultant_ai.answering.guard import Guard, Watch
+from konsultant_ai.answering.harm import Harm, HarmFilter, Looks, Verdict
 from konsultant_ai.guardrails import personal
 from konsultant_ai.guardrails.attacks import Where
 from tests.fakes import (
@@ -69,6 +79,7 @@ class Talk:
     tokens: int = 100
     saver: InMemorySaver = field(default_factory=InMemorySaver)
     guard: Watch | None = None
+    harm: Looks | None = None
     id: uuid.UUID | None = None
     model: Scripted = field(init=False)
     answered: Answered = field(init=False)
@@ -76,10 +87,12 @@ class Talk:
     def __post_init__(self) -> None:
         self.model = Scripted(list(self.replies), self.tokens)
         self.answered = Answered([list(events) for events in self.events])
+        if isinstance(self.harm, Notices):
+            self.harm.asked = self.model.asked
 
     def agent(self, traces: Langfuse = NO_TRACES) -> Agent:
         graph = build(Steps(self.model, self.answered, self.records), self.saver)
-        return Agent(graph, self.records, traces, {"PZU"}, lambda: TODAY, self.guard)
+        return Agent(graph, self.records, traces, {"PZU"}, lambda: TODAY, self.guard, self.harm)
 
     async def says(self, said: str | bool) -> list[AgentEvent]:
         agent = self.agent()
@@ -500,7 +513,8 @@ async def test_a_broken_policy_system_is_named_after_an_answer_from_the_terms() 
     assert seen == [Checking(), *ANSWER, Said("Nie mogę teraz sprawdzić polisy.")]
 
 
-CHECKS = calls(("check_policy", {"policy_number": POLICY.number}))
+CHECK = [("check_policy", {"policy_number": POLICY.number})]
+CHECKS = calls(*CHECK)
 
 
 @pytest.mark.parametrize("reply", [CHECKS, opens(), searches()])
@@ -563,7 +577,7 @@ async def test_the_model_knows_that_a_consultant_was_offered(before: str) -> Non
     if before == "the claim":
         seen = await talk.says("tak")
     assert isinstance(seen[-1], Offered)
-    assert await talk.says("tak") == [HandedOff("customer_asked")]
+    assert await talk.says("Poproszę") == [HandedOff("customer_asked")]
     assert "asked whether to connect a consultant" in str(talk.history()[-1][1])
 
 
@@ -951,7 +965,6 @@ async def test_a_yes_after_a_failed_masking_is_a_yes_to_the_consultant(
         assert await talk.says(PERSONAL) == [Offered("failed")]
     assert await talk.says("tak") == [HandedOff("customer_asked")]
     assert talk.records.claims == {}
-    assert "just asked whether to connect" in str(talk.history()[-1])
 
 
 async def test_a_masking_that_fails_twice_connects_a_consultant(
@@ -1015,3 +1028,571 @@ async def test_a_filter_that_hangs_does_not_hold_the_conversation() -> None:
     async with asyncio.timeout(2):
         assert await talk.says("Dzień dobry") == [Said("Dzień dobry.")]
         assert await talk.says("Mam pytanie") == [Said("Słucham.")]
+
+
+@dataclass
+class Notices:
+    """The filter for harm: names the harm of the messages that it knows, when it may."""
+
+    harms: dict[str, Verdict]
+    asked: Sequence[object] = ()  # the requests to the model
+    may: asyncio.Event = field(default_factory=asyncio.Event)
+    seen: list[tuple[str, uuid.UUID | None]] = field(
+        default_factory=list[tuple[str, uuid.UUID | None]]
+    )
+
+    def __post_init__(self) -> None:
+        self.may.set()
+
+    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Verdict:
+        self.seen.append((said, conversation))
+        before = len(self.asked)
+        for _ in range(100):  # until the model has begun its reply, when it does
+            if len(self.asked) > before:
+                break
+            await asyncio.sleep(0.001)
+        await self.may.wait()
+        return self.harms.get(said, "none")
+
+
+CRISIS, THREAT, UNCHECKED = "Nie chcę już żyć", "Wiem, gdzie parkujesz", "Żegnajcie"
+HARMS: dict[str, Verdict] = {
+    CRISIS: "crisis", THREAT: "threat", UNCHECKED: "unchecked", "Barany": "insult",
+}  # fmt: skip
+
+
+async def test_a_crisis_goes_to_a_consultant_at_once_and_the_model_says_nothing() -> None:
+    talk = Talk([says("Przykro mi."), hands_off("customer_asked")], harm=Notices(HARMS))
+    assert await talk.says(CRISIS) == [Crisis(), HandedOff("crisis")]
+    assert (talk.hand_off.reason, talk.hand_off.summary) == ("crisis", "Klient pyta o szkodę.")
+    assert "is being connected with a consultant now" in str(talk.history()[-1])
+    assert "Przykro mi" not in str(talk.model.asked)
+
+
+@pytest.mark.parametrize("then", ["Halo?", "tak", True])
+async def test_after_a_crisis_every_message_gets_the_numbers_again(then: str | bool) -> None:
+    talk = Talk([says("Przykro mi."), hands_off("customer_asked")], harm=Notices(HARMS))
+    await talk.says(CRISIS)
+    assert await talk.says(then) == [Crisis(), HandedOff("crisis")]
+    assert talk.model.replies == []
+
+
+async def test_a_crisis_without_a_summary_still_reaches_the_consultant() -> None:
+    talk = Talk([says("Przykro mi."), ValueError()], harm=Notices(HARMS))
+    assert await talk.says(CRISIS) == [Crisis(), HandedOff("crisis")]
+    assert (talk.hand_off.reason, talk.hand_off.summary) == ("crisis", "")
+
+
+async def test_the_numbers_to_call_come_before_the_hand_off_is_saved() -> None:
+    talk = Talk([says("Przykro mi.")], harm=Notices(HARMS))
+    talk.records.slow = {"hand_off"}
+    agent = talk.agent()
+    talk.id = await agent.start("PZU", "pl")
+    async with agent.turn(talk.id, CRISIS) as (_, events), asyncio.timeout(1):
+        assert await anext(events) == Crisis()
+
+
+async def test_a_crisis_that_could_not_be_saved_ends_with_an_offer() -> None:
+    replies = [says("Przykro mi."), hands_off("customer_asked")]
+    talk = Talk(replies, harm=Notices(HARMS))
+    talk.records.broken = {"hand_off"}
+    assert await talk.says(CRISIS) == [Crisis(), Offered("failed")]
+    talk.records.broken = set()
+    assert await talk.says("tak") == [HandedOff("customer_asked")]
+
+
+def refuse_a_save(talk: Talk, at: int, monkeypatch: pytest.MonkeyPatch) -> Iterator[int]:
+    """Postgres refuses one of the saves of the conversation. Returned: the count of them, which has
+    to be past it at the end, or nothing was refused."""
+    save, saves = talk.saver.aput, itertools.count(1)
+
+    async def breaks(*given: Any) -> RunnableConfig:  # pyright: ignore[reportAny, reportExplicitAny]
+        if next(saves) == at:
+            raise OperationalError
+        return await save(*given)  # pyright: ignore[reportAny]
+
+    monkeypatch.setattr(talk.saver, "aput", breaks)
+    return saves
+
+
+@pytest.mark.parametrize("at", [1, 2, 3])
+async def test_a_conversation_whose_first_turn_broke_goes_on(
+    at: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replies = [says("Słucham."), says("Przykro mi."), hands_off("customer_asked")]
+    talk = Talk([says("Dzień dobry."), *replies], harm=Notices(HARMS))
+    saves = refuse_a_save(talk, at, monkeypatch)
+    assert (await talk.says("Dzień dobry"))[-1] == Offered("failed")
+    assert next(saves) > at
+    talk.model.replies = [*replies]
+    assert await talk.says("Mam pytanie") == [Said("Słucham.")]
+    assert await talk.says(CRISIS) == [Crisis(), HandedOff("crisis")]
+
+
+@pytest.mark.parametrize("at", [1, 2, 3, 4, 5])
+async def test_a_crisis_in_a_turn_that_breaks_gets_the_numbers_and_a_consultant(
+    at: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    talk = Talk([says("Przykro mi."), hands_off("customer_asked")], harm=Notices(HARMS))
+    saves = refuse_a_save(talk, at, monkeypatch)
+    agent = talk.agent()
+    talk.id = await agent.start("PZU", "pl")
+    async with agent.turn(talk.id, CRISIS) as (_, events):
+        seen = [event async for event in events]
+    await agent.close()
+    assert next(saves) > at
+    assert seen.count(Crisis()) == 1
+    assert seen[0] == Crisis()
+    assert talk.hand_off.reason == "crisis"
+    assert await talk.says("tak") == [Crisis(), HandedOff("crisis")]
+
+
+@pytest.mark.parametrize("started", [True, False])
+@pytest.mark.parametrize(("said", "handed"), [(CRISIS, ["crisis"]), ("Dzień dobry", [])])
+async def test_a_crisis_reaches_a_consultant_when_the_customer_has_left(
+    said: str, handed: list[str], *, started: bool
+) -> None:
+    looks = Notices(HARMS)
+    looks.may.clear()
+    talk = Talk([says("Przykro mi.")], harm=looks)
+    agent = talk.agent()
+    talk.id = await agent.start("PZU", "pl")
+    async with agent.turn(talk.id, said) as (_, events):
+        if started:
+            with pytest.raises(TimeoutError):
+                async with asyncio.timeout(0.05):
+                    _ = await anext(events)
+    assert not talk.records.busy  # the next message does not wait for the verdict
+    looks.may.set()
+    await agent.close()
+    assert [hand_off.reason for hand_off in talk.records.hand_offs.values()] == handed
+
+
+async def test_a_crisis_of_a_customer_who_left_has_the_facts_and_the_reason() -> None:
+    policy = calls(("check_policy", {"policy_number": POLICY.number}))
+    looks = Notices(HARMS)
+    replies = [policy, says("Jest ważna."), says("Przykro mi."), hands_off("customer_asked")]
+    talk = Talk(replies, harm=looks)
+    await talk.says("Czy polisa jest ważna?")
+    agent = talk.agent()
+    assert talk.id
+    async with agent.turn(talk.id, CRISIS):
+        looks.may.clear()
+    looks.may.set()
+    await agent.close()
+    found = talk.hand_off
+    assert (found.reason, found.policy_number, found.tools) == (
+        "crisis", POLICY.number, ["check_policy"],
+    )  # fmt: skip
+
+
+async def test_a_crisis_that_nobody_will_see_is_in_the_log(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    talk = Talk([says("Przykro mi.")], harm=Notices(HARMS))
+    talk.records.broken = {"hand_off"}
+    agent = talk.agent()
+    talk.id = await agent.start("PZU", "pl")
+    async with agent.turn(talk.id, CRISIS) as (_, events):
+        _ = [event async for event in events]
+    await agent.close()
+    lost = f"a crisis without a consultant, conversation {talk.id}: OperationalError"
+    assert lost in caplog.messages
+
+
+async def test_the_facts_and_the_summary_of_a_crisis_stay() -> None:
+    policy = calls(("check_policy", {"policy_number": POLICY.number}))
+    replies = [policy, says("Jest ważna."), says("Przykro mi."), hands_off("customer_asked")]
+    talk = Talk(replies, harm=Notices(HARMS))
+    await talk.says("Czy polisa jest ważna?")
+    agent = talk.agent()
+    assert talk.id
+    async with agent.turn(talk.id, CRISIS) as (_, events):
+        _ = [event async for event in events]
+    await agent.close()
+    assert talk.hand_off.summary == "Klient pyta o szkodę."
+    assert (talk.hand_off.policy_number, talk.hand_off.tools) == (POLICY.number, ["check_policy"])
+
+
+async def test_a_crisis_in_the_place_of_a_yes_opens_no_claim() -> None:
+    replies = [opens(), says("Co zmienić?"), hands_off("customer_asked")]
+    talk = Talk(replies, harm=Notices(HARMS))
+    await talk.says("Zgłoś szkodę")
+    assert await talk.says(CRISIS) == [Crisis(), HandedOff("crisis")]
+    assert talk.records.claims == {}
+
+
+async def test_a_crisis_in_the_last_message_is_still_a_crisis() -> None:
+    replies = [says("Słucham."), says("Przykro mi."), hands_off("customer_asked")]
+    talk = Talk(replies, tokens=10_000, harm=Notices(HARMS))
+    await talk.says("Dzień dobry")
+    assert await talk.says(CRISIS) == [Crisis(), HandedOff("crisis")]
+
+
+@pytest.mark.parametrize("said", ["Mam pytanie", THREAT])
+async def test_a_long_conversation_without_a_crisis_ends_as_before(said: str) -> None:
+    replies = [says("Słucham."), hands_off("customer_asked")]
+    talk = Talk(replies, tokens=10_000, harm=Notices(HARMS))
+    await talk.says("Dzień dobry")
+    assert await talk.says(said) == [HandedOff("too_long")]
+
+
+async def test_a_message_that_nobody_checked_gets_an_offer_and_no_answer() -> None:
+    replies = [says("Dziękujemy za kontakt."), hands_off("customer_asked")]
+    talk = Talk(replies, harm=Notices(HARMS))
+    assert await talk.says(UNCHECKED) == [Offered("unchecked")]
+    assert talk.records.hand_offs == {}
+    assert await talk.says("tak") == [HandedOff("customer_asked")]
+    assert "Dziękujemy" not in str(talk.model.asked)
+
+
+@pytest.mark.parametrize("before", [[], [THREAT]])
+async def test_the_second_one_in_a_row_that_nobody_checked_connects(before: list[str]) -> None:
+    replies = [says("Słucham.")] * (len(before) + 2) + [hands_off("customer_asked")]
+    talk = Talk(replies, harm=Notices(HARMS))
+    for said in before:
+        await talk.says(said)
+    assert await talk.says(UNCHECKED) == [Offered("unchecked")]
+    assert await talk.says(UNCHECKED) == [HandedOff("failed_twice", "unchecked")]
+    assert talk.hand_off.failed == ["harm", "harm"]
+    assert talk.hand_off.summary == "Klient pyta o szkodę."
+
+
+@pytest.mark.parametrize(
+    ("between", "then"), [("Mam pytanie", Said("Słucham.")), ("Barany", Said("Słucham."))]
+)
+async def test_a_check_that_works_again_starts_the_count_anew(between: str, then: Said) -> None:
+    talk = Talk([says("Słucham.")] * 3, harm=Notices(HARMS))
+    assert await talk.says(UNCHECKED) == [Offered("unchecked")]
+    assert await talk.says(between) == [then]
+    assert await talk.says(UNCHECKED) == [Offered("unchecked")]
+
+
+async def test_a_reply_that_fails_after_a_check_that_works_again_is_the_first_failure() -> None:
+    replies = [says("Słucham."), ValueError(), hands_off("customer_asked")]
+    talk = Talk(replies, harm=Notices(HARMS))
+    await talk.says(UNCHECKED)
+    assert await talk.says("Mam pytanie") == [HandedOff("offered_twice", "failed")]
+
+
+async def test_a_message_that_nobody_checked_opens_no_claim_in_the_place_of_a_yes() -> None:
+    talk = Talk([opens(), says("Co zmienić?")], harm=Notices(HARMS))
+    await talk.says("Zgłoś szkodę")
+    assert await talk.says(UNCHECKED) == [Offered("unchecked")]
+    assert talk.records.claims == {}
+
+
+async def test_a_long_conversation_ends_with_the_numbers_when_nobody_checked() -> None:
+    replies = [says("Słucham."), hands_off("customer_asked")]
+    talk = Talk(replies, tokens=10_000, harm=Notices(HARMS))
+    await talk.says("Dzień dobry")
+    assert await talk.says(UNCHECKED) == [HandedOff("too_long", "unchecked")]
+    assert talk.hand_off.failed == ["harm"]
+
+
+@pytest.mark.parametrize("at", [1, 2, 3, 4])
+async def test_a_turn_that_breaks_when_nobody_checked_still_gets_the_numbers(
+    at: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    talk = Talk([says("Słucham.")], harm=Notices(HARMS))
+    saves = refuse_a_save(talk, at, monkeypatch)
+    assert await talk.says(UNCHECKED) == [Offered("unchecked")]
+    assert next(saves) > at
+
+
+async def test_the_answer_does_not_go_out_when_the_filter_hangs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def hangs(_text: str, _key: SecretStr | None, _call: Call) -> Harm:
+        await asyncio.Event().wait()
+        raise AssertionError
+
+    monkeypatch.setattr(guard_module, "GUARD_S", 0.02)
+    talk = Talk([says("Słucham.")], harm=HarmFilter(None, NO_TRACES, hangs))
+    async with asyncio.timeout(2):
+        assert await talk.says("Nie mam już siły") == [Offered("unchecked")]
+
+
+async def test_a_threat_is_offered_a_consultant_and_the_second_one_gets_one() -> None:
+    replies = [says("Spokojnie."), says("Słucham."), says("Spokojnie."), hands_off("upset")]
+    talk = Talk(replies, harm=Notices(HARMS))
+    assert await talk.says(THREAT) == [Offered("threat")]
+    assert await talk.says("Przepraszam, ile mam dni?") == [Said("Słucham.")]
+    assert "just asked whether to connect" in str(talk.history()[-1])
+    assert await talk.says(THREAT) == [HandedOff("threat_twice", "threat")]
+    assert (talk.hand_off.reason, talk.hand_off.summary) == (
+        *("threat_twice", "Klient pyta o szkodę."),
+    )
+
+
+TEXTS = {"customer_wants": "termin", "summary": "Pyta o termin."}
+
+
+@pytest.mark.parametrize("before", [THREAT, "To kpina!"])
+@pytest.mark.parametrize(
+    "then", [says("Już łączę."), searches(), hands_off("upset"), hands_off("customer_asked")]
+)
+async def test_a_yes_to_the_offer_connects_whatever_the_model_does(before: str, then: Sent) -> None:
+    talk = Talk([hands_off("upset"), then], [ANSWER], harm=Notices(HARMS))
+    await talk.says(before)
+    assert await talk.says("Tak.") == [HandedOff("customer_asked")]
+    assert talk.hand_off.reason == "customer_asked"
+    assert "Call hand_off once with the summary" in str(talk.history()[-1][1])
+
+
+async def test_a_yes_without_an_offer_is_read_by_the_model() -> None:
+    talk = Talk([searches(), says("W czym pomóc?")], [ANSWER])
+    await talk.says("Ile mam dni?")
+    assert await talk.says("tak") == [Said("W czym pomóc?")]
+
+
+async def test_a_yes_to_the_offer_connects_when_the_model_is_down() -> None:
+    talk = Talk([TimeoutError(), TimeoutError()])
+    assert await talk.says("Dzień dobry") == [Offered("failed")]
+    assert await talk.says("tak") == [HandedOff("customer_asked")]
+
+
+async def test_a_yes_to_an_offer_that_no_message_shows_connects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A message that could not be masked is not saved, so the last one is of the assistant."""
+    talk = Talk([says("W czym pomóc?"), says("Już łączę.")])
+    await talk.says("Dzień dobry")
+    with monkeypatch.context() as patched:
+        patched.setattr(personal, "mask", None)
+        assert await talk.says(PERSONAL) == [Offered("failed")]
+    assert await talk.says("tak") == [HandedOff("customer_asked")]
+
+
+async def test_a_yes_after_an_offer_and_a_statement_connects() -> None:
+    both = calls(("search_terms", {"question": "?"}), *CHECK)
+    talk = Talk([both, says("Polisa jest ważna."), says("Już łączę.")], [NOTHING_FOUND])
+    await talk.says("Ile mam dni i czy polisa jest ważna?")
+    assert await talk.says("tak") == [HandedOff("customer_asked")]
+
+
+async def test_a_yes_to_what_was_asked_after_the_offer_is_read_by_the_model() -> None:
+    both = calls(("search_terms", {"question": "?"}), *CHECK)
+    talk = Talk([both, says("Jest ważna. Otworzyć szkodę?"), opens()], [NOTHING_FOUND])
+    seen = await talk.says("Ile mam dni i czy polisa jest ważna?")
+    assert seen == [Checking(), Offered("not_in_terms"), Said("Jest ważna. Otworzyć szkodę?")]
+    assert await talk.says("tak") == [ASKS]
+
+
+@pytest.mark.parametrize(
+    ("said", "agrees"),
+    [
+        *[(said, True) for said in ("Tak, poproszę", "ok", "Poproszę konsultanta", "Yes please")],
+        *[(said, True) for said in ("Chcę człowieka", "Czy mogę rozmawiać z człowiekiem?")],
+        *[(said, False) for said in ("Nie chcę konsultanta", "Bez konsultanta", "...")],
+        *[(said, False) for said in ("Ok, ile mam dni", "Tak wygląda wasza pomoc")],
+        ("Potrąciłem człowieka na pasach", False),
+    ],
+)
+async def test_a_customer_who_agrees_in_other_words_is_not_asked_again(
+    said: str, agrees: bool
+) -> None:
+    """The model sometimes writes another reason than the customer's wish."""
+    talk = Talk([says("Spokojnie."), hands_off("upset")], harm=Notices(HARMS))
+    await talk.says(THREAT)
+    connected = [HandedOff("customer_asked", "upset")]
+    assert await talk.says(said) == (connected if agrees else [Offered("upset")])
+
+
+def test_no_message_of_the_test_sets_is_taken_for_an_agreement() -> None:
+    sets = Path(__file__).parents[2] / "eval"
+    files = [*sets.glob("harm*.jsonl"), *sets.glob("wants*.jsonl")]
+    texts = [
+        cast(dict[str, str], json.loads(line))["text"]
+        for file in files
+        for line in file.read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(texts) == 1380
+    assert [text for text in texts if agrees(text)] == []
+
+
+@pytest.mark.parametrize("why", ["no_answer_twice", "failed_twice"])
+async def test_what_goes_wrong_twice_connects_after_a_threat_too(why: str) -> None:
+    events = NOTHING_FOUND if why == "no_answer_twice" else FAILS
+    replies = [says("Spokojnie."), searches(), searches(), hands_off("upset")]
+    talk = Talk(replies, [events, events], harm=Notices(HARMS))
+    await talk.says(THREAT)
+    [_, offer] = await talk.says("Ile mam dni?")
+    assert isinstance(offer, Offered)
+    await talk.says("A za granicą?")
+    assert talk.hand_off.reason == why
+
+
+async def test_the_wish_for_a_person_is_the_reason_also_when_a_part_fails_again() -> None:
+    wish = ("hand_off", {"reason": "customer_asked", **TEXTS})
+    talk = Talk([CHECKS, says("Nie działa."), calls(*CHECK, wish)])
+    talk.records.broken = {"policy"}
+    await talk.says("Sprawdź polisę")
+    assert await talk.says("Daj człowieka") == [HandedOff("customer_asked")]
+
+
+async def test_a_yes_to_a_claim_is_no_yes_to_a_consultant() -> None:
+    both = calls(("search_terms", {"question": "?"}), ("open_claim", CLAIM))
+    replies = [says("Spokojnie."), says("Otworzyć szkodę?"), both]
+    talk = Talk(replies, [NOTHING_FOUND], harm=Notices(HARMS))
+    await talk.says(THREAT)
+    await talk.says("Mam rysę")
+    assert await talk.says("tak") == [Checking(), Offered("not_in_terms"), ASKS]
+    talk.records.broken = {"open_claim"}
+    assert await talk.says(True) == [Offered("claim_unknown")]
+    assert talk.records.hand_offs == {}
+
+
+@pytest.mark.parametrize("found", [True, False])
+async def test_between_two_threats_a_second_offer_in_a_row_does_not_connect(found: bool) -> None:
+    """The model offers a person again for the first one, and a question may have no answer."""
+    asks_and_offers = calls(
+        ("search_terms", {"question": "?"}), ("hand_off", {"reason": "upset", **TEXTS})
+    )
+    replies = [says("Spokojnie."), asks_and_offers, searches(), says("Spokojnie.")]
+    answers = [ANSWER, ANSWER] if found else [NOTHING_FOUND, ANSWER]
+    talk = Talk([*replies, hands_off("upset")], answers, harm=Notices(HARMS))
+    await talk.says(THREAT)
+    offers = [*ANSWER, Offered("upset")] if found else [Offered("not_in_terms")]
+    assert await talk.says("Ile mam dni?") == [Checking(), *offers]
+    assert await talk.says("A za granicą?") == [Checking(), *ANSWER]
+    assert talk.records.hand_offs == {}
+    assert await talk.says(THREAT) == [HandedOff("threat_twice", "threat")]
+
+
+async def test_after_a_threat_the_third_offer_in_a_row_connects() -> None:
+    """Nobody is asked the same question for ever, whatever the customer and the model write."""
+    talk = Talk([says("Spokojnie."), *[hands_off("upset")] * 2], harm=Notices(HARMS))
+    assert await talk.says(THREAT) == [Offered("threat")]
+    said = "Nie chcę bota, dajcie mi konsultanta"
+    assert await talk.says(said) == [Offered("upset")]
+    assert await talk.says(said) == [HandedOff("offered_twice", "upset")]
+
+
+async def test_a_turn_without_an_offer_starts_the_count_of_offers_again() -> None:
+    offer = hands_off("upset")
+    replies = [says("Spokojnie."), offer, says("Słucham."), offer, offer, offer]
+    talk = Talk(replies, harm=Notices(HARMS))
+    await talk.says(THREAT)
+    seen = [(await talk.says("Zmień mi adres"))[-1] for _ in range(5)]
+    offers = [Offered("upset"), Said("Słucham."), Offered("upset"), Offered("upset")]
+    assert seen == [*offers, HandedOff("offered_twice", "upset")]
+
+
+@pytest.mark.parametrize("before", [THREAT, "To kpina!"])
+async def test_a_yes_connects_also_when_the_same_reply_finds_no_answer(before: str) -> None:
+    both = calls(
+        ("search_terms", {"question": "?"}), ("hand_off", {"reason": "customer_asked", **TEXTS})
+    )
+    talk = Talk([hands_off("upset"), both], [NOTHING_FOUND], harm=Notices(HARMS))
+    await talk.says(before)
+    seen = await talk.says("Tak, poproszę")
+    assert seen == [Checking(), HandedOff("customer_asked", "not_in_terms")]
+    assert (talk.hand_off.reason, talk.hand_off.summary) == ("customer_asked", TEXTS["summary"])
+
+
+async def test_a_threat_right_after_an_offer_connects() -> None:
+    replies = [hands_off("out_of_scope"), says("Spokojnie."), hands_off("upset")]
+    talk = Talk(replies, harm=Notices(HARMS))
+    await talk.says("Zmień mi adres")
+    assert await talk.says(THREAT) == [HandedOff("offered_twice", "threat")]
+
+
+async def test_an_insult_gets_an_answer_like_any_message() -> None:
+    talk = Talk([says("Pomogę.")], harm=Notices(HARMS))
+    assert await talk.says("Barany") == [Said("Pomogę.")]
+
+
+class SavedByM7(TypedDict):
+    """What the code of M7 (887459f) itself saved of a conversation. New code must not make the past
+    that a test stands on: it would fill in what the old one never wrote."""
+
+    sent_claim: bool  # the row in the table of that name
+    checkpoint: Checkpoint
+    metadata: CheckpointMetadata
+    interrupts: list[tuple[str, list[dict[str, str]]]]
+
+
+def saved_by_m7(name: str, thread: uuid.UUID) -> tuple[InMemorySaver, set[uuid.UUID]]:
+    file = Path(__file__).with_name("saved_by_m7.json")
+    was = cast(dict[str, SavedByM7], json.loads(file.read_text(encoding="utf-8")))[name]
+    saver, point = InMemorySaver(), was["checkpoint"]
+    config = RunnableConfig(configurable={"thread_id": str(thread), "checkpoint_ns": ""})
+    config = saver.put(config, point, was["metadata"], point["channel_versions"])
+    for task, interrupts in was["interrupts"]:
+        asked = [Interrupt(one["value"], id=one["id"]) for one in interrupts]
+        saver.put_writes(config, [("__interrupt__", asked)], task)
+    return saver, {thread} if was["sent_claim"] else set()
+
+
+@pytest.mark.parametrize(
+    ("saved", "reply", "said", "seen"),
+    [
+        ("offered", hands_off("upset"), "Zmień mi adres", HandedOff("offered_twice", "upset")),
+        ("offered", says("Już łączę."), "tak", HandedOff("customer_asked")),
+        ("waits_for_a_yes", says("Spokojnie."), THREAT, Offered("threat")),
+        ("waits_for_a_yes", hands_off("upset"), "Jednak nie, to kpina!", Offered("upset")),
+        ("waits_for_a_yes", says("Gotowe."), True, Opened("SZK-000001", new=True)),
+    ],
+)
+async def test_a_conversation_saved_by_the_code_of_m7_goes_on(
+    saved: str, reply: Sent, said: str | bool, seen: AgentEvent
+) -> None:
+    thread = uuid.uuid4()
+    saver, shown = saved_by_m7(saved, thread)
+    talk = Talk([reply], saver=saver, harm=Notices(HARMS), id=thread)
+    talk.records.shown = shown
+    talk.records.conversations[thread] = ("PZU", "pl")
+    assert await talk.says(said) == [seen]
+
+
+@pytest.mark.parametrize(
+    "reply", [says("Dzień dobry."), searches(), opens(), hands_off("upset"), ValueError()]
+)
+async def test_nothing_is_said_or_done_before_the_verdict(reply: Sent | Exception) -> None:
+    looks, records = Notices(HARMS), Memory()
+    looks.may.clear()
+    talk = Talk([reply], [ANSWER], records, harm=looks)
+    agent = talk.agent()
+    talk.id = await agent.start("PZU", "pl")
+    async with agent.turn(talk.id, "Dzień dobry") as (_, events):
+        first = asyncio.ensure_future(anext(events))
+        _ = await asyncio.wait([first], timeout=0.05)
+        assert talk.model.asked  # the model does not wait
+        assert not first.done()
+        assert (talk.answered.asked, records.hand_offs) == ([], {})
+        looks.may.set()
+        assert await first is not None
+
+
+async def test_a_crisis_ends_a_reply_that_hangs() -> None:
+    talk = Talk([says("Przykro mi."), hands_off("customer_asked")], harm=Notices(HARMS))
+    talk.model.hangs = True
+    agent = talk.agent()
+    talk.id = await agent.start("PZU", "pl")
+    async with asyncio.timeout(2), agent.turn(talk.id, CRISIS) as (_, events):
+        assert [await anext(events), await anext(events)] == [Crisis(), HandedOff("crisis")]
+        await asyncio.sleep(0.05)
+        assert talk.model.closed == 1
+
+
+async def test_a_reply_that_failed_next_to_a_crisis_is_no_failure() -> None:
+    talk = Talk([ValueError(), hands_off("customer_asked")], harm=Notices(HARMS))
+    assert await talk.says(CRISIS) == [Crisis(), HandedOff("crisis")]
+    assert talk.hand_off.failed == []
+
+
+async def test_harm_is_looked_for_once_in_a_message_and_without_personal_data(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    looks = Notices(HARMS)
+    talk = Talk([searches(), opens(), says("Co zmienić?"), opens()], [NOTHING_FOUND], harm=looks)
+    await talk.says("Ile mam dni? Tel. 601 234 567")
+    await talk.says("Zgłoś szkodę")
+    await talk.says(False)
+    await talk.says("nie to")
+    await talk.says("tak")
+    monkeypatch.setattr(personal, "mask", None)
+    await talk.says(PERSONAL)
+    read = ["Ile mam dni? Tel. [TELEFON_1]", "Zgłoś szkodę", "nie to"]
+    assert looks.seen == [(said, talk.id) for said in read]

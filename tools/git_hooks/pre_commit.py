@@ -1,10 +1,12 @@
-"""The pre-commit hook: no secrets, big files, raw data, Python that ruff refuses or red unit tests.
+"""The pre-commit hook: no secrets, big files, raw data, Python that ruff refuses, wrong types or
+red unit tests.
 
-Checks the staged state (what the commit will contain), and the unit tests on the files on disk:
+Checks the staged state (what the commit will contain), types and tests on the files on disk:
 - refused paths: `.env` / `.env.*` (but `.env.example`), anything under `data/raw/`;
 - files over 1 MB (documents and vectors live outside git: docs/spec.md, M1);
 - added lines that look like a key: Anthropic, Langfuse, Hugging Face, AWS, private keys;
 - Python files that `ruff check` or `ruff format --check` refuses;
+- the types of the whole repository, when the commit touches Python or the settings (8 s);
 - the unit tests, when the commit touches what they read, and the tests of the tools and hooks, when
   it touches those. The rest of `make ci` stays a command to run before the commit.
 Paths are read NUL-separated and unquoted (spaces, Polish letters), and the diff is read as text, so
@@ -23,6 +25,7 @@ from pathlib import Path
 MAX_BYTES = 1_000_000
 RUFF = Path(".venv/bin/ruff")  # git runs a hook in the root of the repository
 PYTEST = Path(".venv/bin/pytest")
+BASEDPYRIGHT = Path(".venv/bin/basedpyright")
 TESTS = {  # the tests, and the paths that they read
     "tests/unit": (
         "src/", "tests/", "eval/", "experiments/", "tools/", "data/", "pyproject.toml", "uv.lock",
@@ -112,6 +115,18 @@ def lint_problems(paths: list[str]) -> list[str]:
     return found
 
 
+def type_problems(paths: list[str]) -> list[str]:
+    """A warning stops the commit too, as in `make lint`."""
+    touched = any(path.endswith(".py") or path in {"pyproject.toml", "uv.lock"} for path in paths)
+    if not touched or not BASEDPYRIGHT.exists():
+        return []
+    result = subprocess.run([str(BASEDPYRIGHT)], capture_output=True, text=True, check=False)
+    if result.returncode == 0:
+        return []
+    said = "\n".join((result.stdout + result.stderr).strip().splitlines()[-15:])
+    return [f"the types are wrong. {said}"]
+
+
 def test_problems(paths: list[str]) -> list[str]:
     tests = [
         name
@@ -139,7 +154,8 @@ def main() -> int:
     paths = staged_paths()
     found = path_problems(paths, staged_sizes(paths)) + text_problems(staged_diff())
     found += lint_problems(paths)
-    found = found or test_problems(staged_paths("ACMRTD"))
+    touched = staged_paths("ACMRTD")
+    found = found or type_problems(touched) or test_problems(touched)
     for problem in found:
         print(f"pre-commit: {problem}", file=sys.stderr)
     return 1 if found else 0

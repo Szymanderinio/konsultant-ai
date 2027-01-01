@@ -2,18 +2,25 @@
 
 import json
 import uuid
-from collections.abc import Sequence
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import asynccontextmanager
 
 import httpx
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
+from pydantic import SecretStr
+from starlette.requests import Request
 
 from konsultant_ai.agent.agent import Agent
 from konsultant_ai.agent.graph import build
 from konsultant_ai.agent.steps import Steps
 from konsultant_ai.agent.tools import Sent
 from konsultant_ai.answering.answer import Answerer, Event, Failed, Text
-from konsultant_ai.api.answers import get_answerer
+from konsultant_ai.answering.gateway import SONNET, GatewayModel
+from konsultant_ai.answering.guard import Guard
+from konsultant_ai.answering.harm import HarmFilter, Looks, Verdict
+from konsultant_ai.api import app as app_module
+from konsultant_ai.api.answers import CRISIS, Language, get_answerer
 from konsultant_ai.api.app import create_app
 from konsultant_ai.api.conversations import Started, get_agent
 from konsultant_ai.config import Settings
@@ -51,11 +58,16 @@ CONSULTANT = "Czy połączyć Cię z konsultantem?"
 class Chat:
     """The API with a scripted model and with memory in the place of Postgres."""
 
-    def __init__(self, replies: Sequence[Sent], events: Sequence[list[Event]] = ()) -> None:
+    def __init__(
+        self,
+        replies: Sequence[Sent],
+        events: Sequence[list[Event]] = (),
+        harm: Looks | None = None,
+    ) -> None:
         self.records: Memory = Memory()
         steps = Steps(Scripted(list(replies)), Answered(list(events)), self.records)
         graph = build(steps, InMemorySaver())
-        agent = Agent(graph, self.records, NO_TRACES, {"PZU"}, lambda: TODAY)
+        agent = Agent(graph, self.records, NO_TRACES, {"PZU"}, lambda: TODAY, harm=harm)
         app = create_app(Settings())
         app.dependency_overrides[get_agent] = lambda: agent
         app.dependency_overrides[get_answerer] = lambda: Answerer(
@@ -116,6 +128,62 @@ async def test_the_reason_of_an_offer_and_of_a_hand_off_is_said_first() -> None:
     assert str(why["text"]) != CONSULTANT
     assert handed_off == "handed_off"
     assert now["text"] == str(why["text"]).replace(CONSULTANT, "Łączę Cię z konsultantem.")
+
+
+class Notices:
+    def __init__(self, harm: Verdict) -> None:
+        self.harm: Verdict = harm
+
+    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Verdict:
+        assert said
+        assert conversation
+        return self.harm
+
+
+@pytest.mark.parametrize(
+    ("language", "connects"),
+    [("pl", "Łączę Cię z konsultantem."), ("en", "I'm connecting you with a consultant.")],
+)
+async def test_a_crisis_gets_the_numbers_to_call_and_a_consultant(
+    language: Language, connects: str
+) -> None:
+    replies = [says("Przykro mi."), hands_off("customer_asked")]
+    chat = Chat(replies, harm=Notices("crisis"))
+    await chat.start(language=language)
+    assert await chat.send(text="Nie chcę już żyć") == [
+        ("crisis", {"text": CRISIS[language]}),
+        ("handed_off", {"text": connects}),
+    ]
+
+
+async def test_a_threat_gets_an_offer_and_then_a_consultant() -> None:
+    chat = Chat([says("Spokojnie.")] * 3, harm=Notices("threat"))
+    sentence = "Nie mogę odpowiedzieć na tę wiadomość."
+    assert await chat.send(text="Spalę was") == [("offer", {"text": f"{sentence} {CONSULTANT}"})]
+    connecting = {"text": f"{sentence} Łączę Cię z konsultantem."}
+    assert await chat.send(text="Spalę was") == [("handed_off", connecting)]
+
+
+@pytest.mark.parametrize(
+    ("language", "sorry", "ask", "connects"),
+    [
+        ("pl", "Nie mogę teraz odpowiedzieć.", CONSULTANT, "Łączę Cię z konsultantem."),
+        ("en", "I can't answer right now.", "Shall I connect", "I'm connecting you with a"),
+    ],
+)
+async def test_a_message_that_nobody_checked_gets_the_numbers_to_call(
+    language: Language, sorry: str, ask: str, connects: str
+) -> None:
+    chat = Chat([says("Słucham.")] * 3, harm=Notices("unchecked"))
+    await chat.start(language=language)
+    for name, end in [("offer", ask), ("handed_off", connects)]:
+        [(event, data)] = await chat.send(text="Żegnajcie")
+        text = str(data["text"])
+        assert event == name
+        assert text.startswith(sorry)
+        assert "112" in text
+        assert "116 123" in text
+        assert end in text
 
 
 async def test_words_that_broke_off_are_taken_back() -> None:
@@ -244,3 +312,30 @@ async def test_a_yes_that_postgres_did_not_hear_can_be_given_again() -> None:
     assert not chat.records.claims
     chat.records.broken = set()
     assert [name for name, _ in await chat.send(confirm=True)] == ["opened"]
+
+
+async def test_the_agent_gets_every_part_of_the_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each part has tests of its own, and a missing wire between them breaks none of those."""
+    key, where = SecretStr("the-key"), "postgresql://the-database"
+    guard, harm = Guard(key, NO_TRACES), HarmFilter(key, NO_TRACES)
+    answerer = Answerer(NoSearch(), [], [SOURCE], NO_TRACES, guard, harm)
+    the_agent = object()
+    given: list[tuple[tuple[object, ...], dict[str, object]]] = []
+
+    @asynccontextmanager
+    async def opens_answerer(_settings: Settings) -> AsyncGenerator[Answerer]:
+        yield answerer
+
+    @asynccontextmanager
+    async def opens_agent(*parts: object, **named: object) -> AsyncGenerator[object]:
+        given.append((parts, named))
+        yield the_agent
+
+    monkeypatch.setattr(app_module, "open_agent", opens_agent)
+    app = create_app(Settings(anthropic_api_key=key, postgres_dsn=SecretStr(where)), opens_answerer)
+    async with app.router.lifespan_context(app):
+        request = Request({"type": "http", "app": app})
+        assert get_agent(request) is the_agent
+        assert get_answerer(request) is answerer
+    parts = (where, GatewayModel(SONNET, key), answerer, {"PZU"}, NO_TRACES)
+    assert given == [(parts, {"guard": guard, "harm": harm})]

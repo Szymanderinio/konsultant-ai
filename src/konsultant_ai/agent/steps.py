@@ -5,10 +5,10 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncGenerator, Generator, Mapping, Sequence
-from contextlib import aclosing, contextmanager
+from contextlib import aclosing, contextmanager, suppress
 from dataclasses import dataclass
 from datetime import date
-from typing import Protocol, cast
+from typing import Literal, Protocol, cast
 
 from langfuse import LangfuseTool, propagate_attributes
 from langgraph.runtime import Runtime
@@ -20,6 +20,7 @@ from konsultant_ai.agent.events import (
     AgentEvent,
     Because,
     Checking,
+    Crisis,
     HandedOff,
     Offered,
     Opened,
@@ -34,10 +35,12 @@ from konsultant_ai.agent.state import (
     State,
     Turn,
     Update,
+    agrees,
     counted,
     from_customer,
     later,
     next_turn,
+    says_yes_to_the_offer,
 )
 from konsultant_ai.agent.store import Claim, Conversation
 from konsultant_ai.agent.tools import (
@@ -52,6 +55,7 @@ from konsultant_ai.agent.tools import (
 )
 from konsultant_ai.answering.answer import Done, Event, Failed, NoAnswer, Text
 from konsultant_ai.answering.gateway import Step
+from konsultant_ai.answering.harm import Verdict
 
 log = logging.getLogger(__name__)
 
@@ -140,8 +144,15 @@ class Steps:
         if state["failures"].get("masking"):
             update["failures"] = counted(state, "masking", broken=False)
         notes = [prompt.JUST_OFFERED] if state["offered"] else []
-        if state["tokens"] >= TOKENS or state["heard"] >= HEARD:
-            update |= await self._connect(state, runtime, "too_long")
+        # A crisis comes first, and the next step knows what to do with it.
+        long = state["tokens"] >= TOKENS or state["heard"] >= HEARD
+        if says_yes_to_the_offer(state):
+            update |= await self._connect(state, runtime, "customer_asked")
+            notes = [prompt.CONNECTING]
+        elif long and (harm := await _verdict(runtime.context)) != "crisis":
+            because: Because | None = "unchecked" if harm == "unchecked" else None
+            update["failed"] = ["harm"] if because else []
+            update |= await self._connect(later(state, update), runtime, "too_long", because)
             notes = [prompt.CONNECTING]
         update["messages"] = [*rules, *late]
         if state["said"] is not None or notes:
@@ -149,6 +160,52 @@ class Steps:
         return update
 
     async def model(self, state: State, runtime: Runtime[Turn]) -> Update:
+        """The first reply to a message is written while the message is checked for harm. Nothing
+        is said before the verdict, and no tool runs, because that is the next step."""
+        cleared = asyncio.Event()
+        if runtime.context.harm is None or state["steps"] or state["reason"]:
+            cleared.set()
+            return await self._reply(state, runtime, cleared)
+        answered = state  # a reply goes out only when the check worked
+        if state["failures"].get("harm"):
+            answered = later(state, Update(failures=counted(state, "harm", broken=False)))
+        reply = asyncio.create_task(self._reply(answered, runtime, cleared))
+        try:
+            harm = await _verdict(runtime.context)
+            if harm in ("crisis", "threat", "unchecked"):
+                return await self._harmful(harm, state, runtime)
+            cleared.set()
+            return await reply
+        finally:
+            _ = reply.cancel()
+            _ = await asyncio.gather(reply, return_exceptions=True)
+
+    async def _harmful(
+        self, harm: Literal["crisis", "threat", "unchecked"], state: State, runtime: Runtime[Turn]
+    ) -> Update:
+        """What the customer gets instead of an answer (decision 0026)."""
+        threats = state.get("threats", 0) + (harm == "threat")
+        if harm == "crisis":
+            _write(runtime, Crisis())  # the numbers to call do not wait for the hand-off
+            try:
+                update = await self._connect(state, runtime, "crisis")
+            except Exception as error:
+                _log("hand_off", error)
+                _write(runtime, Offered("failed"))
+                return Update(over=True, offered=True)
+        elif harm == "unchecked":  # it may hold a crisis
+            failed = Update(failures=counted(state, "harm", broken=True), failed=["harm"])
+            update = failed | await self._settle(later(state, failed), runtime, "unchecked")
+        elif threats >= TWICE:
+            update = await self._connect(state, runtime, "threat_twice", "threat")
+        else:
+            update = await self._settle(state, runtime, "threat")
+        if update.get("reason"):  # the model writes the summary
+            note = from_customer(None, runtime.context.today, [prompt.CONNECTING])
+            return update | Update(messages=[note], threats=threats)
+        return update | Update(over=True, threats=threats)
+
+    async def _reply(self, state: State, runtime: Runtime[Turn], cleared: asyncio.Event) -> Update:
         step, said = Step(), ""
         try:
             with _generation(runtime.context, self._model.name, state["messages"], step):
@@ -158,6 +215,7 @@ class Steps:
                 async with asyncio.timeout(STEP_S), aclosing(words):
                     async for word in words:
                         if state["reason"] is None:  # else the customer has been told already
+                            _ = await cleared.wait()
                             said += word
                             _write(runtime, Said(word))
                 if not step.message.get("content") and not step.message.get("tool_calls"):
@@ -167,6 +225,7 @@ class Steps:
         except Exception:  # whatever broke is in the log and in the trace
             if state["reason"] is not None:  # the consultant gets the facts without a summary
                 return Update(over=True)
+            _ = await cleared.wait()
             failures = counted(state, "model", broken=True)
             failed = Update(over=True, failures=failures, failed=["model"])
             because: Because = "broke_off" if said else "failed"
@@ -203,7 +262,11 @@ class Steps:
             empty=empty,
             policy_number=policy,
         )
-        update |= await self._settle(later(state, update), runtime, because)
+        after = later(state, update)
+        if _asks_for_a_person(calls) and (because or _failed_twice(after)):
+            update |= await self._connect(after, runtime, "customer_asked", because)
+        else:
+            update |= await self._settle(after, runtime, because)
         connected = bool(update.get("reason"))
         told = [end.content for _, end in ends]
         if connected:
@@ -253,7 +316,7 @@ class Steps:
         """Runs again from its first line when the customer answers, so it does nothing else."""
         answer = cast(Answer, interrupt(state["claim"]))
         if answer["yes"]:
-            return next_turn(state) | Update(confirmed=True, claim=state["claim"])
+            return next_turn(state) | Update(confirmed=True, claim=state["claim"], said=None)
         [call] = open_calls(state["messages"])
         messages = [result(call, prompt.NOT_CONFIRMED)]
         return Update(confirmed=False, messages=messages, said=answer["said"])
@@ -369,14 +432,17 @@ class Steps:
         because: Because | None,
         texts: HandOffTo | None = None,
     ) -> Update:
-        """Offers a consultant, or connects one when this was the second time in a row."""
-        if sum(state["failures"].values()) >= TWICE:
+        """Offers a consultant, or connects one when there were enough offers in a row."""
+        if _failed_twice(state):
             return await self._connect(state, runtime, "failed_twice", because or "failed", texts)
         if because is None or state["offered"]:
             return Update()
+        if state["offers_before"] and agrees(state["said"] or ""):
+            return await self._connect(state, runtime, "customer_asked", because, texts)
         if state["empty"] >= TWICE:
             return await self._connect(state, runtime, "no_answer_twice", because, texts)
-        if state["offered_before"]:
+        # After a threat the model offers a person once more at the next question (decision 0026).
+        if state["offers_before"] >= (TWICE if state.get("threats", 0) else 1):
             return await self._connect(state, runtime, "offered_twice", because, texts)
         _write(runtime, Offered(because))
         return Update(offered=True)
@@ -397,18 +463,40 @@ class Steps:
     async def _save(
         self, state: State, turn: Turn, reason: Reason, texts: HandOffTo | None
     ) -> None:
-        hand_off = HandOff(
-            reason=reason,
-            customer_wants=texts.customer_wants[:WANTS] if texts else "",
-            summary=texts.summary[:SUMMARY] if texts else "",
-            policy_number=state["policy_number"],
-            claim_number=state["claim_number"],
-            tools=state["ran"],
-            failed=state["failed"],
-        )
+        hand_off = facts(state, reason, texts)
         with _tool(turn, "hand_off", hand_off.model_dump()):
             async with asyncio.timeout(STORE_S):
                 await self._records.hand_off(turn.conversation, hand_off)
+
+
+def _failed_twice(state: State) -> bool:
+    return sum(state["failures"].values()) >= TWICE
+
+
+def _asks_for_a_person(calls: Sequence[ToolCall]) -> bool:
+    """A call that cannot be read is answered in its own step."""
+    for call in calls:
+        with suppress(ValidationError):
+            if call.name == "hand_off":
+                return HandOffTo.model_validate_json(call.arguments).reason == "customer_asked"
+    return False
+
+
+def facts(state: State, reason: Reason, texts: HandOffTo | None = None) -> HandOff:
+    return HandOff(
+        reason=reason,
+        customer_wants=texts.customer_wants[:WANTS] if texts else "",
+        summary=texts.summary[:SUMMARY] if texts else "",
+        policy_number=state["policy_number"],
+        claim_number=state["claim_number"],
+        tools=state["ran"],
+        failed=state["failed"],
+    )
+
+
+async def _verdict(turn: Turn) -> Verdict:
+    """Shielded: the check goes on when the customer leaves."""
+    return await asyncio.shield(turn.harm) if turn.harm else "none"
 
 
 def _cannot_open(asked: OpenClaim, policy: Policy | None, today: date) -> str | None:

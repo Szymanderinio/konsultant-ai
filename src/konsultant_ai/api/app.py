@@ -48,6 +48,7 @@ def create_app(
                 answerer.insurers,
                 answerer.traces,
                 guard=answerer.guard,
+                harm=answerer.harm,
             ) as agent,
         ):
             probes: list[Probe] = [

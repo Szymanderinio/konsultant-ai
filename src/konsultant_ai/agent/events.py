@@ -8,7 +8,15 @@ from konsultant_ai.agent.store import Claim
 from konsultant_ai.answering.answer import Done, Text
 
 type Because = Literal[
-    "not_in_terms", "disputed", "failed", "broke_off", "claim_unknown", "upset", "out_of_scope"
+    "not_in_terms",
+    "disputed",
+    "failed",
+    "broke_off",
+    "claim_unknown",
+    "upset",
+    "out_of_scope",
+    "threat",
+    "unchecked",
 ]
 
 
@@ -43,6 +51,11 @@ class Opened:
 
 
 @dataclass(frozen=True, slots=True)
+class Crisis:
+    """The customer gets the numbers to call. A consultant comes after it, or is offered."""
+
+
+@dataclass(frozen=True, slots=True)
 class HandedOff:
     """A consultant takes over. `because`: what happened in this turn, when something did."""
 
@@ -50,4 +63,4 @@ class HandedOff:
     because: Because | None = None
 
 
-type AgentEvent = Checking | Text | Done | Said | Offered | ToConfirm | Opened | HandedOff
+type AgentEvent = Checking | Text | Done | Said | Offered | ToConfirm | Opened | Crisis | HandedOff

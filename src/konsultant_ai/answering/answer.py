@@ -18,6 +18,7 @@ from langfuse import Langfuse, LangfuseGeneration, LangfuseRetriever, LangfuseSp
 from konsultant_ai.answering.breaker import Breaker
 from konsultant_ai.answering.gateway import Call
 from konsultant_ai.answering.guard import Watch
+from konsultant_ai.answering.harm import Looks
 from konsultant_ai.answering.prompt import Message, messages
 from konsultant_ai.answering.reply import CheckedReply, Citation, NoAnswerError
 from konsultant_ai.corpus.sources import Source, documents_for, insurers
@@ -119,8 +120,11 @@ class Answerer:
         sources: list[Source],
         traces: Langfuse,
         guard: Watch | None = None,
+        harm: Looks | None = None,
     ) -> None:
-        self.guard: Watch | None = guard  # reads what customers write; the endpoints ask it
+        # The two filters read what customers write; the endpoints ask them.
+        self.guard: Watch | None = guard
+        self.harm: Looks | None = harm
         self.titles: dict[str, str] = {source.id: source.title for source in sources}
         self.insurers: set[str] = insurers(sources)
         self._search: Search = search

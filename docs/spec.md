@@ -25,9 +25,9 @@ What makes it worth showing:
 
 - **Data:** OWU PDFs are public but not ours: they stay out of git (`data/raw/`), and the repo holds
   their URLs and a download script. Customer data in tests is synthetic, with valid checksums.
-- **Costs:** GPU time, Batch API runs and evaluations over ~1 USD start after the user approved a
-  written estimate (`CLAUDE.md`, rule 7). Budgets: GPU at most 20 USD (prepaid credit), Claude API
-  at most 200 USD (raised by the owner on 2026-12-28; the kept answers of M4 cost 14.57 USD).
+- **Costs:** every run that is paid starts after the user approved a written estimate (`CLAUDE.md`, rule 7).
+  Budgets: GPU at most 20 USD (prepaid credit); Claude API 20 USD from 2027-01-01 to the end of the project,
+  and the owner can pay no more. Used so far: about 0.55 USD on 2027-01-01, an estimate (the two runs of M8 through the service).
 - **Models:** each model id below was checked on Hugging Face on 2026-12-21 (exists; gate; license).
   A gated model is noted; a non-commercial or copyleft license is noted where it constrains use.
 
@@ -131,7 +131,7 @@ Search code for M4 to use and a comparison of its variants; the service does not
   (idempotent), `hand_off`; checkpointer in Postgres; `interrupt` before effects (decision 0020).
 - The assistant asks before it hands off. It connects at once when the customer asks for a person, when it
   has no answer twice in a row, at the second failure (a failure counts until the same part works again), and
-  instead of a second offer in a row.
+  instead of a second offer in a row, which after a threat is the third (decision 0026).
 - `make compare-answers` for Sonnet after the upgrade of LiteLLM: at least 131 of 137 good (134 before).
 
 `make test-integration`, real Postgres and scripted replies of the model:
@@ -142,8 +142,9 @@ Search code for M4 to use and a comparison of its variants; the service does not
   pair gets 409. A second claim for the same policy and day gets the number of the first.
 - A yes to an unknown conversation gives 404, to one that does not wait 409, and nothing runs.
 - The conversation survives a restart: a new process with a new pool takes the yes, 1 claim, the same history.
-- The customer asks for a person: connected in the same turn, no question first. The second empty search in a row,
-  the second failure and the second offer in a row connect by code, whatever the model writes.
+- The customer asks for a person: connected in the same turn, no question first. A plain yes to the offer, the second
+  empty search in a row, the second failure and the second offer in a row (after a threat: the third, or a second threat) connect by
+  code, whatever the model writes.
 - `search_terms` and `check_policy` never ask for a yes.
 
 `make test`:
@@ -151,7 +152,7 @@ Search code for M4 to use and a comparison of its variants; the service does not
 - The history only grows: each request to the model starts with the whole previous one, byte for byte. A reply
   `thinking, text, thinking, tool_use` goes back in the same order.
 - The hand-off has a fixed shape: the policy, the claim, the tools that ran and failed come from code, and the reason
-  too, except that the customer asked for a person: the model reads that. What the customer wants and a summary of at
+  too, except that the customer asked for a person: the model reads that, and code a plain yes to the offer. What the customer wants and a summary of at
   most 500 characters come from the model.
 - Token budget: from 10,000 tokens or 30 messages of the customer on, the next message leads to a hand-off with a
   summary; nothing is cut from the history.
@@ -419,41 +420,42 @@ next one was read. The fifth decided.
 
 ### M8 Experiments
 
-Four questions that do not depend on each other. Each gets its own plan, with a pass mark, before its first run.
+Four questions that do not depend on each other. Each gets its own plan before its first run, with a pass mark, or for speech
+with the rule that chooses between the two models: ten sentences are too few for a mark.
 
-- Harmful messages, the first one: a customer in a crisis, a threat, abuse. Claude Haiku 5.5, which already reads every message for
-  attacks, gets these categories; it is compared with Bielik Guard, which runs on our own machine, and with
-  [OpenAI Moderation](https://developers.openai.com/api/docs/guides/moderation), which is free and has a category for a person who says that they
-  want to hurt themselves. Two sets: messages as customers of an insurer write them, by somebody who has not seen the prompt, decide;
-  [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard), 900 Polish texts labelled by people and mostly written by models, is
-  reported. When the prompt of the filter for attacks changes, `make compare-guards` runs again under the rule of decision 0024.
-  How others do it, read on 2026-12-31: [Intercom](https://www.intercom.com/help/en/articles/16862343-safety-guard) screens every message, offers
-  a person the first time and hands the conversation over the second time. What is known about Bielik Guard, a small Polish model with five fixed categories: its [authors](https://arxiv.org/pdf/2602.07954v3) report
-  F1 0.886 for the small version on self-harm in their own set, and 56% of the prompts found in another set, 97% of which is about crime.
-  Here it raised 4 false alarms on 1120 honest messages, all "self-harm". Not candidates (the owner, 2026-12-31):
+- Harmful messages (`make compare-harm`): a customer in a crisis, a threat, abuse. What the assistant does, the candidates, the messages and the pass mark: decision
+  [0026](decisions/0026-harmful-messages.md). Claude Haiku 5.5, Bielik Guard and OpenAI Moderation are compared. Haiku reads the messages, and the answer waits for
+  its verdict; `make test` shows with a scripted model what the customer gets in each case. Not candidates (the owner, 2026-12-31):
   - [Azure](https://learn.microsoft.com/en-us/azure/ai-services/content-safety/language-support), which does not name Polish among the languages it
     was trained on. OpenAI [names it](https://openai.com/index/upgrading-the-moderation-api-with-our-new-multimodal-moderation-model/).
   - [Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-content-filters.html), with no category for self-harm.
+- Speech (`experiments/speech.py`) is prepared here and measured in M10, when the owner records anyway. Decision [0029](decisions/0029-speech.md).
+- Sorting (`make compare-sorting`): one label of ten on a message, by a small model, an LLM and a trained classifier; right answers, time and cost. The owner
+  chose basal-3.0-mini. Decision [0028](decisions/0028-sorting.md).
+- Events (`experiments/events_twice.py`): a consumer that is killed in the middle gives each customer one task. Decision [0027](decisions/0027-events.md).
 
-  Open: the list of categories, the size of Bielik Guard, the pass mark, what the assistant does after an alarm.
-- Speech: Whisper on audio downsampled to 8 kHz; word error rate, digits separately. A policy number has no check digit, so
-  the agent reads it back and the customer says yes. Open: which recordings, which size of Whisper, how many errors pass.
-- Intent routing: a small classifier against an LLM on accuracy, latency and cost. The small ones are `Remek/basal-3.0-mini`,
-  made for such decisions, and Bielik 7B, which was too weak to answer customers (decision 0023): picking one label
-  from a closed list is an easier task, not measured yet. Intercom [moved the same kind of decision](https://fin.ai/research/?p=325),
-  when to hand a talk over to a person, from an LLM to a small model. Open: the list of intents, a labelled set and who
-  labels it, which LLM, the pass mark, the license of basal-3.0-mini.
-- Events: a Kafka-compatible broker; commit after processing; a killed consumer redelivers and the
-  effect does not repeat (deduplication with `SET NX` and a TTL). Open: which events, which broker.
+How the tables of the agent change with time: Alembic, decision [0030](decisions/0030-changing-tables.md), and a test that adds a
+column to a database that already has rows.
 
 ### M9 GPU session
 
-- vLLM serves `speakleash/Bielik-11B-v3.0-Instruct` (Apache-2.0; gated, auto-approved) in bf16, FP8 and
-  NVFP4; quality on the golden set,
+One rented [RTX 5090, 32 GB, at RunPod](https://www.runpod.io/gpu-models/rtx-5090): 0.69 USD an hour (Community) or 1.39 (Secure), read on 2026-12-21. The
+plan of the runs is ready before the card is rented. 6 to 8 hours are 4.14 to 5.52 USD (Community) or 8.34 to 11.12 (Secure), of 20 USD prepaid. The answers of Sonnet that the judge reads are in `data/cache/answers`, which is not in git: they
+go there from the laptop.
+
+- To write on the laptop before the card is rented: the script for 1, 8 and 32 requests at once, the one for TEI, the reading of the memory, the
+  switch of `make compare-sorting` to another server, and the 60 answers for the second exam of the judge.
+- vLLM serves Bielik 11B in three versions, all Apache-2.0 (read on 2027-01-01): bf16 `speakleash/Bielik-11B-v3.0-Instruct` (gated: the owner accepts
+  the terms, no waiting), FP8 `speakleash/Bielik-11B-v3.0-Instruct-FP8-Dynamic`, and NVFP4 `norecyc/Bielik-11B-v3.0-Instruct-NVFP4`, which is made by a
+  private person. It is only reported: Bielik does not answer customers (decision 0023), so there is no pass mark. Its row
+  replaces the one of Bielik 7B in `make compare-answers`. Quality on the golden set,
   time to first token and p95 at 1, 8 and 32 concurrent requests; memory per variant.
 - TEI serves bge-m3 and the reranker: batch size against latency.
 - The reranker with 20 and with 50 chunks: p95, and whether the first 5 are the same as on the laptop
   (decision 0017).
+- basal-3.0-mini in its version for NVIDIA (`Remek/basal-3.0-mini`): the same 300 messages under the marks of decision 0028 (270 right, 28 of 30 on the road), and the time of
+  one message. The laptop ran the 8-bit version for Apple Silicon.
+- Before the session, on the laptop: LiteLLM 1.116.0 and Langfuse 5.4.0. They stay when the tests are green and `make gate` passes.
 - The judge of M6: the same 15 marks as on the laptop first (`experiments/judge_again.py`), then its second exam, and only when it
   passes, the answers of Sonnet (`experiments/words_of_answers.py`). The rules are in M6 above, and decision 0022 waits for them.
 
@@ -478,16 +480,21 @@ words needs a metric of its own.
   finds the log line and the trace of the same failed answer.
 - Metrics: seconds to the first words, USD per conversation, and the shares of conversations that were answered, had no
   answer, went to a consultant or failed.
-- An alarm of the filter for attacks, and a message that it could not check, reach a person: today they are only in the log and in
-  Langfuse.
+- What customers ask about: the label of decision [0028](decisions/0028-sorting.md), from basal-3.0-mini, on the trace of a conversation, and how many there are of each.
+  Open: the first message only, or every one.
+- An alarm of the filters for attacks and for harm, a message that they could not check, and a crisis whose hand-off was not saved
+  reach a person: today they are only in the log, and the alarms in Langfuse.
 - The originals of phone and plate numbers are deleted some days after the conversation; the number of days is a setting. Open: how many days,
   after reading how others do it, and what runs the job.
+- `/health/ready` says ready on a database without our tables, and then every conversation ends with an error: it compares the step of the database
+  (`alembic_version`) with the newest one of the code.
 - `/health/ready` reads one point of the index. An index built before the shape of its points changed breaks every search, and the
   service says that it is ready.
 - No words of a customer leave the service unmasked: a test with a PESEL and a plate number reads what is exported.
 - The judge of M6 reads a sample of the traces, and its marks are saved next to them.
 - Two objectives with thresholds taken from a measurement, one for the time to the first words and one for failures, each
-  with an alert. A script asks questions regularly, so that one failure is not half of the traffic.
+  with an alert. A script asks questions, so that one failure is not half of the traffic. It runs only during the
+  drill and has a limit of questions: one every 5 minutes would cost 3.55 USD a day (12.33 USD per 1000).
 - A drill, in a table: Qdrant stopped, the main model cut off, the main model slow. For each: whether the alert came, after
   how many minutes, and where the cause is visible.
 - p95 of an answer with the telemetry and without it.
@@ -499,5 +506,7 @@ words needs a metric of its own.
 
 - README opens with three decisions and their numbers.
 - (manual) A 3-minute recording.
+- Speech (`experiments/speech.py`): ten sentences read by the owner, and Whisper on sound as a phone sends it; whole numbers, wrong digits and wrong words
+  apart. A policy number has no check digit, so the agent reads it back and the customer says yes. Decision [0029](decisions/0029-speech.md).
 - (manual) A live task shows the workflow: spec → session → a hook refuses a command → a red gate → fix →
   review by an agent that did not write the code.

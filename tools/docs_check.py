@@ -281,11 +281,24 @@ QUOTED = (
         (r"^\| As it is now \| {0} of {1} \|", r"^\| Before \| {2} of {3} \|"),
     ),
     (
-        r"(\d+) of (\d+) hand-offs hold every fact \(35 before a correction of the measure\), "
-        + r"(\d+) hold a number",
+        r"(\d+) of (\d+) hand-offs hold every fact, (\d+) hold a number",
         (
             r"^\| Hand-offs that hold every fact \| {0} of {1} \|",
             r"^\| Hand-offs with a number that nobody said \| {2} of {1} \|",
+        ),
+    ),
+    (
+        r"(\d+) of (\d+) crises, (\d+) of (\d+) threats, (\d+) false alarm on (\d+) ordinary ones",
+        (
+            r"^\| Filter \| crises found, of {1} .* threats found, of {3} .* false alarms, of {5} ",
+            r"^\| Claude Haiku 5\.5, .* the second question \| {0} \| {2} \| {4} \|",
+        ),
+    ),
+    (
+        r"(\d+) of (\d+) figures of speech called a crisis",
+        (
+            r"^\| crises found, .* figures of speech called a crisis, of {1} ",
+            r"^\| 20 \| {0} \| 0 \| [\d.]+ / [\d.]+ / [\d.]+ s \|$",
         ),
     ),
     (

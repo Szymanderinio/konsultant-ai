@@ -1,4 +1,4 @@
-.PHONY: help install up down dev format lint test test-integration test-corpus docs-check github-links audit-due readme-media corpus lemma-model index tables compare compare-search compare-answers compare-agent compare-guards compare-masking hand-offs judge gate ci
+.PHONY: help install up down dev format lint test test-integration test-corpus docs-check github-links audit-due readme-media corpus lemma-model index tables compare compare-search compare-answers compare-agent compare-guards compare-harm compare-sorting compare-masking hand-offs judge gate ci ci-fresh
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -72,6 +72,12 @@ hand-offs: up lemma-model  ## what a consultant gets, on 10 conversations 4 time
 compare-guards:  ## compare the filters for attacks (needs `make corpus`, a Claude key and access to Llama Prompt Guard 2 on Hugging Face; costs about 0.15 USD), write the tables in docs/measurements.md; FREE=1: without Claude, only prints
 	uv run --group embeddings python -m konsultant_ai.evaluation.compare_guards $(if $(FREE),--free)
 
+compare-harm:  ## compare the filters for a crisis and a threat (needs a Claude and an OpenAI key; costs about 0.50 USD), write the table in docs/measurements.md; SECOND=1: only the second question, on new messages
+	uv run --group embeddings python -m konsultant_ai.evaluation.compare_harm $(if $(SECOND),--second)
+
+compare-sorting:  ## compare the models that sort messages by what the customer wants (needs a Claude key, about 0.10 USD; Ollama and the server of basal, one at a time), write the table in docs/measurements.md; ONLY=basal, bielik, haiku or regression: one model, no table
+	uv run --group embeddings python -m konsultant_ai.evaluation.compare_sorting $(if $(ONLY),--only $(ONLY))
+
 compare-masking:  ## count the personal data that the masking lets through (free), write the table in docs/measurements.md; SHOW=1: only prints, with every mistake
 	uv run python -m konsultant_ai.evaluation.compare_masking $(if $(SHOW),--show)
 
@@ -88,3 +94,9 @@ github-links:  ## after a merge: every link of the README and CONTRIBUTING.md, a
 	uv run python tools/github_links.py
 
 ci: lint docs-check audit-due test  ## what every commit must pass
+
+ci-fresh:  ## before a push: `make ci` as GitHub runs it, in a new clone of the last commit
+	@# Port 9 has nothing behind it: the services and the models of this laptop are out of reach.
+	@d=$$(mktemp -d) && export HF_HOME="$$d/models" QDRANT_URL=http://127.0.0.1:9 \
+		REDIS_URL=redis://127.0.0.1:9 POSTGRES_DSN=postgresql://127.0.0.1:9/none && (git clone -q . "$$d/repo" && cd "$$d/repo" && uv sync --locked -q && $(MAKE) ci); \
+	code=$$?; rm -rf "$${d:?}"; exit $$code

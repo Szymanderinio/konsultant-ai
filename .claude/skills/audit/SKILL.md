@@ -12,17 +12,25 @@ has written nothing for ten minutes, look at its last command.
 
 ## Checklist
 
-1. **Gates:** `make ci` and `make test-integration` pass. Any `# pyright: ignore`, `# noqa` or
+1. **Gates:** `make ci-fresh` and `make test-integration` pass. The first one has no `data/`, like GitHub, so a test that
+   needs a model from this disk fails there. Any `# pyright: ignore`, `# noqa` or
    per-file ignore added since the last audit has a reason next to it, or goes.
-2. **Tests:** for each test file changed since the last audit, pick its most important test, break the
-   code it guards for a moment, and confirm it fails (then restore). Report any test that did not.
-   Do the same to the wiring behind every number in `docs/measurements.md`: the loop that computes it, the filter,
-   the settings and prefixes it passes on. Pure functions with good tests hide an untested loop.
-   And to the wires between the parts of the service: what the app passes to each, what it closes, what a failure does.
-   When a script does the breaking, on a copy: first the unbroken copy must pass (otherwise every
-   "caught" is false), each run gets its own temporary folder, and only a failed test, a failed
-   import or a hang counts as caught. Read what survives: most of it is wording or changes nothing.
-   List behaviour without a test (a branch, an error path, a guard's allowed case).
+2. **Tests,** in this order:
+   - **Scenarios.** For every criterion of the milestone and every path that changed, write what can happen before opening a test: the
+     usual case, the edges, each dependency that fails or is slow, two at once, somebody who leaves in the middle, a restart, a
+     database that already has rows. Name the one test that would go red for each; two tests that hold half of it each do not count.
+     For a dependency that fails, say what the customer sees then, what it costs them, and what their next message gets; a rule copied from another part is asked anew.
+     A scenario without a test is a finding, also when every line is covered: try in a copy what the code does, then write the test.
+   - **Tests that exist.** In each test file changed since the last audit pick the most important test, break the code it guards for a
+     moment, and confirm that it fails (then restore). Report any test that did not.
+   - **Wires.** The same for what joins the parts: the loop behind every number in `docs/measurements.md`, with the filter, the settings
+     and the prefixes it passes on; and what the app passes to each part, what it closes, what a failure does. Pure functions with good
+     tests hide an untested loop.
+   - **More than one bug:** `uv run python tools/planted_bugs.py bugs.json`, never a script of your own (on 2027-01-01 one forgot the
+     run without a bug, and 3 of its 6 "caught" were false). Read the reason of each "seen" and every "NOT SEEN": some of them are
+     wording, a bug that changes nothing, or the wrong test named. `tests/repo_tools` needs `.git`, which a copy does not have.
+   - **Tests about the past** (a saved conversation, an old table): the past has to be a recording of the old code. Look for a patch
+     of our own functions that build a state: `rg "setattr\((\w+_module|steps|store)" tests`.
 3. **Guardrails:** try to get past each guard the way an agent might by mistake: a path
    (`/usr/bin/git`), a wrapper with options (`timeout 60 git ...`), `bash -lc`, a pipe into `bash`,
    a heredoc, a git option prefix (`--no-verif`). Every bypass found becomes a refused test case,
@@ -39,7 +47,9 @@ has written nothing for ten minutes, look at its last command.
 7. **Docs truth:** every number in README and `docs/` has a command and a date; every claim about
    what a guard does names the cases, and each case is a test; `docs/status.md`
    matches the code; `CLAUDE.md` rules still describe how work is done; module docstrings match. A number from somebody else's
-   page is read there again: the text says what it counts, and on which data.
+   page is read there again: the text says what it counts, and on which data. Every outside link of a changed document is opened: does it
+   answer, and does the page say what we say it does? "Others do it so" names the part that they do: their code is opened and that part is
+   looked for, not only the name of the tool.
    Cold start: give a fresh agent only the repository and ask it to plan the next milestone (files,
    layer, criteria, commands, cost, how it reaches `main`). Each wrong or missing answer is a defect of
    the docs.
@@ -48,6 +58,17 @@ has written nothing for ten minutes, look at its last command.
 9. **Lessons:** each lesson that happened twice became a test, a hook or a rule.
 10. **Dependencies:** `uv tree --outdated --depth 1` and `uv lock --upgrade --dry-run`: list updates;
    upgrade only in its own commit with `make ci` green.
+11. **Code quality and speed** of what was added since the last audit (`git diff <commit of its report> -- src tools`), by a reader
+   who did not write it and gets the diff as a file:
+   - Simpler: what cannot be followed at once; what is more general than today's need; what the repository, the standard library or
+     a dependency has already; the same code twice; code that nothing calls; a name or a docstring that no longer fits.
+   - Faster and cheaper, where a customer waits: the queries, the calls of a model and the tokens of one message; what runs one after
+     another and could run together; what is computed again for every message; a query that reads a whole table (`explain analyze`).
+     Scripted models wait as long as the real ones were measured to: with ones that answer at once every order looks good.
+   - Slower elsewhere: the commands that use a changed function run before and after. A lock of 2027-01-01 made `make compare-agent`
+     almost twice as slow, and no test was red.
+   Speed is corrected only with a measurement before and after on the same data; without a gain the simpler code stays. A change of
+   shape keeps the behaviour: the same tests are green before it and after it.
 
 ## Output
 
@@ -55,7 +76,8 @@ has written nothing for ten minutes, look at its last command.
 not a reason to leave one: what can be fixed in the milestone is fixed before it is called done. A finding stays open only when a coming
 milestone takes it, and then `docs/spec.md` names it there, or when nobody will remove it (a **Limit:**). Both are rows in `docs/status.md`
 "Open items"; the owner is told about each new one. After the fixes one agent reads their diff, and what it finds is fixed too. Another
-round is for the owner to decide: a new reader always finds something. Commit the report: that resets the clock in `tools/audit_due.py`.
+round is for the owner to decide: a new reader always finds something. Before the push, `git log <last commit that was read>..HEAD -- src tools`
+names what nobody has read: a change that came later, also one that the owner asked for, gets one reader. Commit the report: that resets the clock in `tools/audit_due.py`.
 
 ## Stop
 

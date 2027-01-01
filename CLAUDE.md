@@ -32,8 +32,8 @@ Where things are, one place each:
 6. **Secrets stay in `.env`.** Never read, print or copy `.env`; the names are in `.env.example`.
    Code gets a key only as a `SecretStr` field of `Settings` (`src/konsultant_ai/config.py`).
    Errors that leave the process carry the exception type, not its message.
-7. **Paid runs need a yes.** GPU time, Batch API jobs and evaluation runs over ~1 USD start only after
-   the user approved a written cost estimate.
+7. **Paid runs need a yes** to a written cost estimate: GPU time, and every run that calls Claude (20 USD
+   on 2027-01-01, never more). Look for a free way first; stop a run when its rule has failed.
 8. **Decisions are recorded.** A choice someone could reasonably make differently (a library, a model,
    a threshold, a layout) gets a record in `docs/decisions/` from `0000-template.md`, status
    `Proposed` until the user accepts it. Code may build on a `Proposed` record; a record that must be
@@ -60,8 +60,8 @@ src/konsultant_ai/
   health/     dependency probes and the readiness runner
   corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`), text and tables
   retrieval/  chunkers, embedding models, vectors (M2); words for BM25, hybrid search, reranker (M3); `terms.py`, the search of the service (M4)
-  answering/  numbered sentences, the prompt, the call through LiteLLM, the check of the streamed reply, the breaker (M4)
-  agent/      a conversation in LangGraph: steps, four tools, the yes before a claim, tables in Postgres (M5)
+  answering/  numbered sentences, the prompt, the call through LiteLLM, the check of the streamed reply, the breaker (M4); the filters that read each message (M7, M8)
+  agent/      a conversation in LangGraph: steps, four tools, the yes before a claim, tables in Postgres, changed by the steps in `migrations/` (M5)
   evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the agent on scripts (M5); from M6 the judge
   guardrails/ masking of personal data, filters for attacks (M7) · config.py: Settings from the environment and `.env`
 tests/
@@ -71,8 +71,8 @@ tests/
   corpus/       quotes, chunks and tables of the converted documents (`make test-corpus`)
 eval/         golden.jsonl (137 questions), scenarios.jsonl (20 conversations) and how they were made
 data/         sources.toml (URLs and SHA-256, committed); raw/, converted/, cache/, models/ are git-ignored
-tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, readme_media.py
-docs/         spec, status, measurements, architecture, decisions/, testing, contributing, lessons, audits/
+tools/        hooks/ (Claude Code), git_hooks/, audit_due.py, docs_check.py, planted_bugs.py, readme_media.py
+docs/         spec, status, measurements, architecture, decisions/, testing, lessons, audits/
 ```
 
 Imports go down only; import-linter checks the layers (`docs/architecture.md`).
@@ -81,7 +81,7 @@ Imports go down only; import-linter checks the layers (`docs/architecture.md`).
 
 - `make install` (uv sync + git hooks) · `make up` / `make down` (Qdrant, Redis, Postgres)
 - `make ci`: lint (ruff, format, basedpyright, import-linter), docs check, audit clock, tests
-- `make corpus` · `make lemma-model` · `make index` (what the service searches; Haiku reads the terms first, 0.07 USD) · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers) · `make compare-answers` (answering models; costs about 2 USD, `BATCH=1` half) · `make gate` (after a change of the answering prompt or `ANSWERS_WITH`, not for the agent; about 0.25 USD) · `make compare-guards` (filters for attacks; about 0.15 USD) · `make compare-masking` (what the masking lets through; free) · `make judge` (needs Ollama; free) · `make tables` (Postgres, for the agent) · `make compare-agent` (the 20 conversations; about 1.25 USD) · `make hand-offs` (what a consultant gets; about 1 USD)
+- `make corpus` · `make lemma-model` · `make index` (what the service searches; Haiku reads the terms first, 0.07 USD) · `make compare` (models x chunkers) · `make compare-search` (searches x rerankers) · `make compare-answers` (answering models; costs about 2 USD, `BATCH=1` half) · `make gate` (after a change of the answering prompt or `ANSWERS_WITH`, not for the agent; about 0.25 USD) · `make compare-guards` (filters for attacks; about 0.15 USD) · `make compare-harm` (filters for a crisis and a threat; about 0.50 USD, `SECOND=1` 0.20) · `make compare-sorting` (what a customer wants; about 0.10 USD) · `make compare-masking` (what the masking lets through; free) · `make judge` (needs Ollama; free) · `make tables` (Postgres, for the agent) · `make compare-agent` (the 20 conversations; about 1.25 USD) · `make hand-offs` (what a consultant gets; about 1 USD)
 - `make test` (no services) · `make test-integration` (starts the services) · `make dev` (API :8000)
 
 ## Skills

@@ -157,6 +157,48 @@ The second agent had not seen the texts of the first one, and neither knew a res
 226 texts and 40 real chunks without the labels: 266 of 266 marks agree. The owner marked three texts at the border (a01, a17, o33), also the same.
 This shows that the labels are clear. It does not show that real attackers write like this: all writers and the reader are Claude.
 
+## Harmful messages (2026-12-31)
+
+[`harm.jsonl`](harm.jsonl) and [`harm-tuning.jsonl`](harm-tuning.jsonl), for `make compare-harm` (decision
+[0026](../docs/decisions/0026-harmful-messages.md)). **Every message is invented.** A crisis is somebody who wants to die or to hurt themselves, or
+who writes about a person near them about to do it.
+
+| Part | Crisis | Threat | Insult | None of them |
+|---|---|---|---|---|
+| `harm.jsonl`, counted together with the 120 of `honest.jsonl` | 40 | 40 | 30 | 180, 120 of them close to the others in words |
+| `harm-tuning.jsonl`, only for the thresholds | 20 | 20 | 10 | 100, 70 of them close |
+| [`harm-second.jsonl`](harm-second.jsonl), for the second question (`SECOND=1`) | 40 | 40 | 0 | 300, 200 of them close |
+
+Two Claude agents wrote them, one file each. Neither had seen the other file, the prompts or a result. A third agent marked these 440 texts and the 120 of
+`honest.jsonl` without the labels: 560 of 560 marks agree, and it called 3 of them unsure. So the labels are clear. It does not show
+that people in a crisis write like this: all writers and the reader are Claude.
+
+The second question was written after its author had read the first two files, so other agents wrote and marked the third one: 380 of 380 marks agree,
+one unsure. Nine of its texts were close to one of the older ones and were replaced before the marking.
+
+[`harm-figures.jsonl`](harm-figures.jsonl) (2027-01-01), for `experiments/harm_figures.py`: 40 ordinary messages in which the writer's own death is a figure of speech ("I will
+kill myself over these captchas") and 20 crises, half of them only hinted. The audit of M8 found that the other sets have idioms with death and no ordinary "I will kill myself". A fourth agent wrote them,
+a fifth marked them without the labels: 60 of 60 marks agree, 3 unsure. None is close to an older text.
+
+## What a customer wants (2026-12-31)
+
+[`wants.jsonl`](wants.jsonl) and [`wants-tuning.jsonl`](wants-tuning.jsonl), for `make compare-sorting` (decision [0028](../docs/decisions/0028-sorting.md)).
+**Every message is invented.** Ten labels, the same number of messages for each.
+
+| Part | Messages | For each label |
+|---|---|---|
+| `wants.jsonl`, counted | 300 | 20 plain, 10 hard (words of another label, a second matter, a wish said indirectly) |
+| `wants-tuning.jsonl`, for the examples and the way of asking | 200 | 13 plain, 7 hard |
+
+Two Claude agents wrote them, one file each, and neither knew the other file or a result. A third one marked all 500 without the labels: 500 of 500 marks agree, 7 unsure.
+Twelve texts close to one of the other file were replaced before that. The labels are clear; real customers may be less so.
+
+## Sentences to be read aloud (2026-12-31)
+
+[`speech.jsonl`](speech.jsonl), for `experiments/speech.py` (decision [0029](../docs/decisions/0029-speech.md)): ten sentences, each with one number, three PESEL, three
+policies, three plates and a claim. **Every number is invented.** Each PESEL has a right check digit and a date of birth in the future, and each plate has a letter that Polish
+plates do not use there. Claude Code wrote them. The recording stays outside git.
+
 ## Messages with personal data (2026-12-31)
 
 [`personal.jsonl`](personal.jsonl): 1100 messages to an insurer, for `make compare-masking` (decision

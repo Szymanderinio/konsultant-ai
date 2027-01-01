@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # The Claude API key (from M1: golden-set drafts). None until set in `.env`.
     anthropic_api_key: SecretStr | None = None
 
+    # OpenAI Moderation (M8), only for the comparison of the filters for harmful messages.
+    openai_api_key: SecretStr | None = None
+
     # Traces of the answers (M4). Without both keys there are none.
     langfuse_public_key: SecretStr | None = None
     langfuse_secret_key: SecretStr | None = None

@@ -65,7 +65,9 @@ def test_a_question_is_drawn_once_whichever_model_answered_it(seed: int) -> None
 
 
 def test_an_answer_comes_with_its_own_quote_and_the_variant_above_it() -> None:
-    for one in draw(GIVEN, SHARES, seed=1):
+    drawn = draw(GIVEN, SHARES, seed=1)
+    assert len(drawn) == 10
+    for one in drawn:
         number = int(one.question_id[1:])
         quote = Citation("oc", "WARIANT EXTRA", 3, f"Cytat {number}.")
         said = (one.question, one.citations, one.answer)

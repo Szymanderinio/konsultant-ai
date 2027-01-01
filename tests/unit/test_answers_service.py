@@ -37,7 +37,7 @@ def reranker(_name: str) -> Points:
 CLOSED = ["traces sent", "search closed", "client closed"]
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def steps(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """What happened, in order, with every part of the service replaced by a fake one."""
     seen: list[str] = []
@@ -112,6 +112,22 @@ async def test_the_traces_wait_for_a_message_that_is_still_being_checked(
         assert answerer.guard is not None
         answerer.guard.watch("Ile mam dni?")
     assert steps == ["read", "checked with the-key", *CLOSED]
+
+
+async def test_the_filter_for_harm_has_the_key_and_the_traces_of_the_service(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    built: list[tuple[object, ...]] = []
+    the_filter = object()
+
+    def build(*parts: object) -> object:
+        built.append(parts)
+        return the_filter
+
+    monkeypatch.setattr(service, "HarmFilter", build)
+    async with service.open_answerer(Settings(anthropic_api_key=SecretStr("the-key"))) as answerer:
+        assert built == [(SecretStr("the-key"), answerer.traces)]
+        assert answerer.harm is the_filter
 
 
 async def test_everything_is_closed_when_the_app_fails(steps: list[str]) -> None:

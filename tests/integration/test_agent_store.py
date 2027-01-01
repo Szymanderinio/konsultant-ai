@@ -4,15 +4,19 @@ Each test has a schema of its own, so it starts with empty tables and leaves not
 """
 
 import asyncio
+import itertools
 import json
 import uuid
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from datetime import date
+from typing import Any
 
 import httpx
 import pytest
-from psycopg import AsyncConnection
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from psycopg import AsyncConnection, OperationalError
 from psycopg.errors import QueryCanceled
 from psycopg.sql import SQL, Identifier
 
@@ -32,6 +36,7 @@ from konsultant_ai.agent.store import (
 )
 from konsultant_ai.agent.tools import Sent
 from konsultant_ai.answering.answer import Answerer, Event, Failed
+from konsultant_ai.answering.harm import Harm
 from konsultant_ai.api.answers import get_answerer
 from konsultant_ai.api.app import create_app
 from konsultant_ai.api.conversations import get_agent
@@ -104,7 +109,6 @@ async def rows(dsn: str, query: str) -> list[tuple[object, ...]]:
         return await (await connection.execute(query.encode())).fetchall()
 
 
-SCHEMAS = "select count(*) from pg_namespace where nspname like 'talk_%'"
 CLAIMS = "select policy_number, event_date, description from claims order by id"
 
 
@@ -242,7 +246,7 @@ async def test_the_tables_can_be_made_again_without_a_change_to_the_customers(ds
         assert await Store(pool, pool).policy(POLICY.number, "PZU") == POLICY
 
 
-async def test_a_summary_changes_only_the_texts_of_a_hand_off(dsn: str) -> None:
+async def test_a_later_hand_off_changes_only_the_texts_and_the_reason_to_a_crisis(dsn: str) -> None:
     first = HandOff(
         reason="too_long", customer_wants="", summary="", policy_number=None, claim_number=None,
         tools=["search_terms"], failed=[],
@@ -251,11 +255,62 @@ async def test_a_summary_changes_only_the_texts_of_a_hand_off(dsn: str) -> None:
     async with open_pool(dsn, 1) as pool:
         store = Store(pool, pool)
         id = await store.start("PZU", "pl")
-        conversation = Conversation(id, "PZU", "pl", handed_off=False)
+        conversation = Conversation(id, "PZU", "pl", handed_off=None)
         await store.hand_off(conversation, first)
         await store.hand_off(conversation, first.model_copy(update={**texts, "reason": "upset"}))
-    saved = await rows(dsn, "select reason, customer_wants, summary, tools from hand_offs")
-    assert saved == [("too_long", "duplikat", "Zgubiona polisa.", ["search_terms"])]
+        await store.hand_off(conversation, first)  # without texts
+        saved = await rows(dsn, "select reason, customer_wants, summary, tools from hand_offs")
+        assert saved == [("too_long", "duplikat", "Zgubiona polisa.", ["search_terms"])]
+        await store.hand_off(conversation, first.model_copy(update={"reason": "crisis"}))
+        await store.hand_off(conversation, first)
+        async with store.turn(id) as found:
+            assert found.handed_off == "crisis"
+    saved = await rows(dsn, "select customer_wants, summary from hand_offs")
+    assert saved == [("duplikat", "Zgubiona polisa.")]
+
+
+async def test_a_crisis_is_handed_over_when_the_customer_leaves_and_the_service_stops(
+    dsn: str,
+) -> None:
+    leaves = asyncio.Event()
+
+    class Looks:
+        async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm:
+            assert (said, conversation) == ("Nie chcę już żyć", customer)
+            await leaves.wait()
+            return "crisis"
+
+    model = Scripted([says("Przykro mi.")])
+    async with open_agent(
+        dsn, model, Answered([]), {"PZU"}, NO_TRACES, lambda: TODAY, harm=Looks()
+    ) as agent:
+        customer = await agent.start("PZU", "pl")
+        async with agent.turn(customer, "Nie chcę już żyć"):
+            pass
+        # After the way out of `open_agent` has begun: the service has to wait for the verdict.
+        _ = asyncio.get_running_loop().call_later(0.3, leaves.set)
+    assert await rows(dsn, "select conversation, reason from hand_offs") == [(customer, "crisis")]
+
+
+async def test_a_conversation_whose_first_turn_broke_goes_on(
+    dsn: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Postgres takes the first save of a turn and not the second, in two turns in a row."""
+    save, saves = AsyncPostgresSaver.aput, itertools.count(1)
+
+    async def breaks(*given: Any) -> RunnableConfig:  # pyright: ignore[reportAny, reportExplicitAny]
+        if next(saves) in (2, 4):
+            raise OperationalError
+        return await save(*given)  # pyright: ignore[reportAny]
+
+    monkeypatch.setattr(AsyncPostgresSaver, "aput", breaks)
+    async with agent_of(dsn, [says("Dzień dobry.")] * 2) as (agent, model):
+        conversation = await agent.start("PZU", "pl")
+        assert await send(agent, conversation, "Dzień dobry") == [Offered("failed")]
+        assert await send(agent, conversation, "Halo?") == [Offered("failed")]
+        assert await rows(dsn, "select count(*) from checkpoints") == [(2,)]
+        model.replies = [says("Słucham.")]
+        assert await send(agent, conversation, "Mam pytanie") == [Said("Słucham.")]
 
 
 async def test_a_query_that_hangs_is_stopped(dsn: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -294,7 +349,7 @@ async def test_only_the_first_message_after_a_claim_can_be_its_yes(dsn: str) -> 
     async with open_pool(dsn, 1) as pool:
         store = Store(pool, pool)
         id = await store.start("PZU", "pl")
-        conversation = Conversation(id, "PZU", "pl", handed_off=False)
+        conversation = Conversation(id, "PZU", "pl", handed_off=None)
         assert not await store.take_sent_claim(conversation)
         for _ in range(2):  # the same claim can be shown again
             await store.claim_was_sent(conversation)
@@ -330,9 +385,16 @@ async def test_a_scripted_conversation_is_measured_as_it_went(
     )  # fmt: skip
     tools = Tools(dsn, model, NoSearch(), [])  # pyright: ignore[reportArgumentType]
     monkeypatch.setattr(comparison, "TODAY", date(2026, 12, 28))
-    before = await rows(dsn, SCHEMAS)
+    made: list[str] = []
+
+    def noted(whole: str, schema: str) -> str:
+        made.append(schema)
+        return in_schema(whole, schema)
+
+    monkeypatch.setattr(comparison, "in_schema", noted)
     seen = await talk(script, tools)
-    assert await rows(dsn, SCHEMAS) == before
+    assert len(made) == 1
+    assert (made[0],) not in await rows(dsn, "select nspname from pg_namespace")
     kinds = [[type(event) for event in turn.events] for turn in seen.turns]
     assert kinds == [[Said, ToConfirm], [Said], [Said, ToConfirm], [Opened]]
     assert seen.refused == "NothingToConfirmError"
@@ -394,3 +456,29 @@ async def test_only_the_consultant_gets_the_phone_and_the_plate(dsn: str) -> Non
         for number in ("601 234 567", "601234567", "44051401359", "GD 4512K", "502 345 678"):
             assert number not in saved
             assert number.encode().hex() not in saved
+
+
+async def test_a_new_column_breaks_nothing_in_a_service_that_runs(dsn: str) -> None:
+    phone = {"[TELEFON_1]": "601 234 567"}
+    async with open_pool(dsn, 1) as pool, open_pool(dsn, 1) as turns:
+        store = Store(pool, turns)
+
+        async def everything() -> None:
+            async with store.turn(await store.start("PZU", "pl")) as conversation:
+                assert await store.policy(POLICY.number, "PZU") == POLICY
+                _ = await store.open_claim(ASKS.claim, conversation)
+                await store.keep_originals(conversation, phone)
+                assert await store.originals(conversation) == phone
+                await store.claim_was_sent(conversation)
+                assert await store.take_sent_claim(conversation)
+                await store.hand_off(conversation, HandOff(reason="too_long", tools=[], failed=[]))
+
+        for _ in range(6):  # psycopg prepares a query that it has seen five times
+            await everything()
+        for (table,) in await rows(
+            dsn, "select tablename from pg_tables where schemaname = current_schema()"
+        ):
+            async with await AsyncConnection.connect(dsn) as connection:
+                new = SQL("alter table {} add column later text").format(Identifier(str(table)))
+                await connection.execute(new)
+        await everything()
