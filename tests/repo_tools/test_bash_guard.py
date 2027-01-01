@@ -413,6 +413,54 @@ def test_a_shell_with_joined_options_is_read_too(code: str) -> None:
     assert decide(f"bash -euo pipefail -c '{code}'")[0] == 2
 
 
+@pytest.fixture
+def work(tmp_path: Path) -> Path:
+    """A folder of scripts, one of them with the name of a module of Python."""
+    names = ("scripts/code.py", "scripts/page.py", "email/__init__.py", "plugin/repeat.py")
+    for name in (*names, "plugin/build.py"):  # a package, a known miss of decision 0005
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text("", encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "PYTHONPATH={work}/scripts uv run pytest -p again tests/unit",
+        "P={work}/scripts; cd /tmp\n(PYTHONPATH=$P uv run --no-sync pytest) & wait",
+        'W={work} && PYTHONPATH="src:${{W}}/scripts" python -m pytest',
+        "export PYTHONPATH={work}/scripts; pytest",
+        "env PYTHONPATH={work}/scripts pytest",
+        "cd {work} && PYTHONPATH=$PWD/scripts pytest",
+        "PYTHONPATH={work} pytest",
+        "python3 {work}/scripts/page.py",
+        "uv run python -B {work}/scripts/page.py",
+        "cd {work}/scripts && python3 page.py",
+    ],
+)
+def test_a_script_cannot_take_the_place_of_a_module_of_python(command: str, work: Path) -> None:
+    code, reason = decide(command.format(work=work))
+    assert code == 2, command
+    assert "code.py" in reason or "email" in reason
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "PYTHONPATH={work}/plugin uv run pytest -p repeat tests/unit",
+        "PYTHONPATH=src:. uv run pytest",
+        "PYTHONPATH={work}/not-there:$NOT_SET pytest",
+        "python3 {work}/plugin/repeat.py {work}/scripts/page.py",
+        "python3 -I {work}/scripts/page.py",
+        "PYTHONPATH={work}/scripts python3 -I {work}/scripts/page.py",
+        "python3 -m pytest {work}/scripts/page.py",
+        "ls {work}/scripts; cat {work}/scripts/page.py",
+    ],
+)
+def test_other_folders_and_an_isolated_python_pass(command: str, work: Path) -> None:
+    assert decide(command.format(work=work)) == (0, ""), command
+
+
 def test_a_refusal_wins_over_an_ask() -> None:
     code, _ = decide("runpodctl pod start x && git push -f")
     assert code == 2

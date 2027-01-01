@@ -86,7 +86,7 @@ Silicon: `pip install "basal-engine[mlx]==3.0.7"` in an environment of its own, 
 | Layer | Where | What it stops |
 |---|---|---|
 | Claude Code deny rules | `.claude/settings.json` | the plain forms: `git add -A`, `push -f`, reading `.env`; asks before a push |
-| Bash hook | `tools/hooks/bash_guard.py` | the disguised forms (`git -C x add -A`, `bash -c "cat .env"`); asks before a push, a pull request and a merge, before paid GPU time and before git commands that throw work away |
+| Bash hook | `tools/hooks/bash_guard.py` | the disguised forms (`git -C x add -A`, `bash -c "cat .env"`) and a script that would take the place of a module of Python; asks before a push, a pull request and a merge, before paid GPU time and before git commands that throw work away |
 | Git hooks | `.githooks/`, `tools/git_hooks/` | secrets, big files, Python that ruff refuses, red tests; bad commit messages |
 | Lint | `pyproject.toml` | blocking calls in async code (ruff `ASYNC`), layer breaks (import-linter), type holes (basedpyright, warnings fail) |
 | Audit clock | `tools/audit_due.py` | more than 20 commits without a quality audit |
