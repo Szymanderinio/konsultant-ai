@@ -14,7 +14,7 @@ known weakness that no milestone removes.
 | M5 Agent | done | `make ci`, `make test-integration`, `make test-corpus` and `make compare-agent` green, 2026-12-29, pull request 6; table in [`measurements.md`](measurements.md); `experiments/agent_history.py` and `two_yeses.py`; decision 0020 accepted; audit in [`audits/2026-12-29.md`](audits/2026-12-29.md) |
 | M6 Evaluation | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-answers` and `make compare-agent` green, 2026-12-30, pull request 8; tables in [`measurements.md`](measurements.md); the gate and the batch run (decision 0021); the judge passed its exam: kappa 0.93, 1 of 16 bad answers let through (0022, proposed); Bielik does not answer customers (0023); hand-offs passed in the third run: 39 of 40 hold every fact, 0 with a number that nobody said; 0 of 191 quotes are cut, after an audit found 2; audited in [`audits/2026-12-30.md`](audits/2026-12-30.md) and [`audits/2026-12-30-2.md`](audits/2026-12-30-2.md). Moved to M9 by the owner: the second exam of the judge, and its reading of the answers of Sonnet |
 | M7 Guardrails | done | `make ci`, `make test-integration`, `make test-corpus`, `make compare-guards`, `make compare-masking`, `make compare-agent`, `make hand-offs` and `make gate` green, 2026-12-31, pull request 9; tables in [`measurements.md`](measurements.md); decisions 0024 and 0025 accepted; audit [`2026-12-31`](audits/2026-12-31.md) |
-| M8 Experiments | in progress | |
+| M8 Experiments | done | `make ci-fresh`, `make test-integration` and `make test-corpus` green, 2027-01-01, `87f6e7c`, no pull request yet; tables of `make compare-harm` and `make compare-sorting` in [`measurements.md`](measurements.md); `experiments/events_twice.py`, `new_column.py` and `harm_over_http.py`; decisions 0026, 0027, 0028 and 0030 accepted; audits [`2027-01-01`](audits/2027-01-01.md) and [`2027-01-01-2`](audits/2027-01-01-2.md). Moved to M10 by the owner: the recording for the measurement of speech (0029, proposed) |
 | M9 GPU session | not started | |
 | M11 Monitoring | not started | |
 | M10 Demo | not started | |
@@ -56,8 +56,6 @@ known weakness that no milestone removes.
 - **M11:** The originals of phone and plate numbers are kept for good: no job deletes them. A consultant reads them in the view
   `for_consultant`; there is no page.
 - **M11:** Alarms of the filters for attacks and for harm, and the messages that they could not check, are in the log and in Langfuse, and nobody is told.
-- **M8:** After a threat the model hands the conversation over at the next ordinary question, 3 of 3, and the owner asked for that only at the second threat
-  ([0026](decisions/0026-harmful-messages.md)). The owner decides whether it stays.
 - **Limit:** A summary for the consultant can hold a number that nobody said: 3 of 12 after a crisis or a threat (`experiments/harm_over_http.py`, 2027-01-01), the
   telephone number of another help line. In the 40 of `make hand-offs` no one did.
 - **Limit:** The 20 conversations of `make compare-agent` ran on 2026-12-31, before the filter for harm, and the command does not pass it. The filter was
