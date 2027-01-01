@@ -17,8 +17,9 @@ from konsultant_ai.agent import agent as agent_module
 from konsultant_ai.answering.answer import Answerer
 from konsultant_ai.answering.gateway import Call
 from konsultant_ai.answering.guard import Guard
+from konsultant_ai.answering.harm import Harm, HarmFilter
 from konsultant_ai.answering.prompt import Message
-from konsultant_ai.api.answers import get_answerer, open_traces
+from konsultant_ai.api.answers import ASK, get_answerer, open_traces
 from konsultant_ai.api.app import create_app
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.sources import Disputed, Source
@@ -236,7 +237,7 @@ async def test_the_lifespan_opens_the_answerer_and_closes_it() -> None:
     assert steps == ["opened", "closed"]
 
 
-async def test_the_agent_watches_its_messages_with_the_filter_of_the_service(
+async def test_the_agent_reads_its_messages_with_the_filters_of_the_service(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     built: list[tuple[object, ...]] = []
@@ -245,17 +246,17 @@ async def test_the_agent_watches_its_messages_with_the_filter_of_the_service(
         built.append(parts)
         return object()
 
-    guard = Guard(None, NO_TRACES)
+    guard, harm = Guard(None, NO_TRACES), HarmFilter(None, NO_TRACES)
 
     @asynccontextmanager
     async def opened(_settings: Settings) -> AsyncGenerator[Answerer]:
-        yield Answerer(Search(), [], SOURCES, NO_TRACES, guard)
+        yield Answerer(Search(), [], SOURCES, NO_TRACES, guard, harm)
 
     monkeypatch.setattr(agent_module, "Agent", agent)
     app = create_app(Settings(), opened)
     async with app.router.lifespan_context(app):
         [parts] = built
-    assert guard in parts
+    assert parts[-2:] == (guard, harm)
 
 
 async def test_a_phone_number_goes_no_further_than_the_endpoint() -> None:
@@ -324,3 +325,35 @@ async def test_the_filter_reads_the_question_that_was_masked() -> None:
     client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
     await ask(client, insurer="PZU", question="601 234 567, ile mam dni?")
     assert seen == ["[TELEFON_1], ile mam dni?"]
+
+
+CALL = "112", "116 123"
+
+
+@pytest.mark.parametrize("language", ["pl", "en"])
+@pytest.mark.parametrize("harm", ["crisis", "threat", "insult", "none"])
+async def test_a_crisis_or_a_threat_gets_its_sentences_and_no_answer(
+    harm: Harm, language: str
+) -> None:
+    read: list[str] = []
+
+    class Looks:
+        async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm:
+            assert conversation is None
+            read.append(said)
+            await asyncio.sleep(0.01)
+            return harm
+
+    app = create_app(Settings())
+    answerer = Answerer(Search(), [Writes(GOOD)], SOURCES, NO_TRACES, None, Looks())
+    app.dependency_overrides[get_answerer] = lambda: answerer
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+    events = await ask(client, insurer="PZU", question="601 234 567, halo", language=language)
+    assert read == ["[TELEFON_1], halo"]
+    if harm in ("insult", "none"):
+        assert [name for name, _ in events] == ["text", "done"]
+        return
+    [(name, data)] = events
+    assert name == "refused"
+    assert all(number in str(data) for number in CALL) == (harm == "crisis")
+    assert ASK["pl" if language == "pl" else "en"] in str(data)

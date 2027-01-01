@@ -31,9 +31,11 @@ from konsultant_ai.answering.answer import Answerer, Text
 from konsultant_ai.api.answers import (
     ASK,
     BROKE_OFF,
+    CRISIS,
     DISPUTED,
     FAILED,
     NO_ANSWER,
+    THREAT,
     Language,
     done,
     get_answerer,
@@ -80,6 +82,8 @@ WHY: dict[Because, dict[Language, str]] = {
         "pl": "Nie mogę tego dla Ciebie zrobić.",
         "en": "I can't do that for you.",
     },
+    "crisis": CRISIS,
+    "threat": THREAT,
 }
 
 

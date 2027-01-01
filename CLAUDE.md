@@ -60,7 +60,7 @@ src/konsultant_ai/
   health/     dependency probes and the readiness runner
   corpus/     source list, hash-checked downloads, Docling conversion (`make corpus`), text and tables
   retrieval/  chunkers, embedding models, vectors (M2); words for BM25, hybrid search, reranker (M3); `terms.py`, the search of the service (M4)
-  answering/  numbered sentences, the prompt, the call through LiteLLM, the check of the streamed reply, the breaker (M4)
+  answering/  numbered sentences, the prompt, the call through LiteLLM, the check of the streamed reply, the breaker (M4); the filters that read each message (M7, M8)
   agent/      a conversation in LangGraph: steps, four tools, the yes before a claim, tables in Postgres, changed by the steps in `migrations/` (M5)
   evaluation/ the golden set (M1); ranking metrics, `make compare` (M2); the agent on scripts (M5); from M6 the judge
   guardrails/ masking of personal data, filters for attacks (M7) · config.py: Settings from the environment and `.env`

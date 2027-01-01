@@ -8,7 +8,15 @@ from konsultant_ai.agent.store import Claim
 from konsultant_ai.answering.answer import Done, Text
 
 type Because = Literal[
-    "not_in_terms", "disputed", "failed", "broke_off", "claim_unknown", "upset", "out_of_scope"
+    "not_in_terms",
+    "disputed",
+    "failed",
+    "broke_off",
+    "claim_unknown",
+    "upset",
+    "out_of_scope",
+    "crisis",
+    "threat",
 ]
 
 

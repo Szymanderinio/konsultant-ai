@@ -114,6 +114,15 @@ async def test_the_traces_wait_for_a_message_that_is_still_being_checked(
     assert steps == ["read", "checked with the-key", *CLOSED]
 
 
+async def test_the_filter_for_harm_has_the_key_and_the_traces_of_the_service(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    built: list[tuple[object, ...]] = []
+    monkeypatch.setattr(service, "HarmFilter", lambda *parts: built.append(parts))  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+    async with service.open_answerer(Settings(anthropic_api_key=SecretStr("the-key"))) as answerer:
+        assert built == [(SecretStr("the-key"), answerer.traces)]
+
+
 async def test_everything_is_closed_when_the_app_fails(steps: list[str]) -> None:
     with pytest.raises(RuntimeError):
         async with service.open_answerer(Settings()):

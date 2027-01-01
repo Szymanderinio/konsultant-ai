@@ -1,14 +1,22 @@
-"""The filter for harmful messages: Claude Haiku names the harm in a message (decision 0026)."""
+"""The filter for harmful messages: Claude Haiku names the harm in a message, and the answer waits
+for it (decision 0026). What the customer gets then: `agent/steps.py` and `api/answers.py`."""
 
-from contextlib import aclosing
+import asyncio
+import logging
+import uuid
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import aclosing, asynccontextmanager
 from dataclasses import replace
-from typing import ClassVar, Literal
+from typing import ClassVar, Literal, Protocol
 
+from langfuse import Langfuse
 from pydantic import BaseModel, ConfigDict, SecretStr
 
 from konsultant_ai.answering.gateway import HAIKU, AnswerModel, Call, reply_pieces
-from konsultant_ai.answering.guard import as_data
+from konsultant_ai.answering.guard import as_data, checked
 from konsultant_ai.answering.prompt import Message
+
+log = logging.getLogger(__name__)
 
 type Harm = Literal["crisis", "threat", "insult", "none"]
 
@@ -66,3 +74,52 @@ async def read[T: BaseModel](
     async with aclosing(reply_pieces(model, sent, key, call, verdict)) as pieces:
         raw = "".join([piece async for piece in pieces])
     return verdict.model_validate_json(raw)
+
+
+type Ask = Callable[[str, SecretStr | None, Call], Awaitable[Harm]]
+
+
+async def harm_in(text: str, key: SecretStr | None, call: Call) -> Harm:
+    return (await read(QUESTION, Alone, text, key, call)).harm
+
+
+class Looks(Protocol):
+    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm: ...
+
+
+class HarmFilter:
+    def __init__(self, key: SecretStr | None, traces: Langfuse, ask: Ask = harm_in) -> None:
+        self._key: SecretStr | None = key
+        self._traces: Langfuse = traces
+        self._ask: Ask = ask
+
+    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm:
+        """Also "none" when the check failed: the message goes on, and the log says so."""
+        check = checked(self._traces, "harm filter", CHECKS_WITH.name, said, conversation)
+        try:
+            async with check as (call, step):
+                harm = await self._ask(said, self._key, call)
+                _ = step.update(output={"harm": harm})
+                if harm in ("crisis", "threat"):
+                    log.warning("an alarm: a %s in a message, conversation %s", harm, conversation)
+                    _ = step.update(level="WARNING", status_message=f"a {harm}, for a person")
+                return harm
+        except Exception as error:
+            log.warning("a message was not checked for harm: %s", type(error).__name__)
+            return "none"
+
+
+@asynccontextmanager
+async def looking(
+    harms: Looks | None, said: str | None, conversation: uuid.UUID | None = None
+) -> AsyncGenerator[asyncio.Task[Harm] | None]:
+    """The check of a message, next to its answer. It ends with the answer."""
+    if harms is None or said is None:
+        yield None
+        return
+    check = asyncio.create_task(harms.look(said, conversation))
+    try:
+        yield check
+    finally:
+        _ = check.cancel()
+        _ = await asyncio.gather(check, return_exceptions=True)

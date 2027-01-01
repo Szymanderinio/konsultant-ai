@@ -7,7 +7,13 @@ from pydantic import BaseModel, ConfigDict
 WANTS, SUMMARY = 200, 500  # characters
 
 type Reason = Literal[
-    "customer_asked", "no_answer_twice", "failed_twice", "offered_twice", "too_long"
+    "customer_asked",
+    "no_answer_twice",
+    "failed_twice",
+    "offered_twice",
+    "too_long",
+    "crisis",
+    "threat_twice",
 ]
 
 

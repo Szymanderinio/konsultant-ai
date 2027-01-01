@@ -13,6 +13,7 @@ from konsultant_ai.agent.graph import build
 from konsultant_ai.agent.steps import Steps
 from konsultant_ai.agent.tools import Sent
 from konsultant_ai.answering.answer import Answerer, Event, Failed, Text
+from konsultant_ai.answering.harm import Harm, Looks
 from konsultant_ai.api.answers import get_answerer
 from konsultant_ai.api.app import create_app
 from konsultant_ai.api.conversations import Started, get_agent
@@ -51,11 +52,16 @@ CONSULTANT = "Czy połączyć Cię z konsultantem?"
 class Chat:
     """The API with a scripted model and with memory in the place of Postgres."""
 
-    def __init__(self, replies: Sequence[Sent], events: Sequence[list[Event]] = ()) -> None:
+    def __init__(
+        self,
+        replies: Sequence[Sent],
+        events: Sequence[list[Event]] = (),
+        harm: Looks | None = None,
+    ) -> None:
         self.records: Memory = Memory()
         steps = Steps(Scripted(list(replies)), Answered(list(events)), self.records)
         graph = build(steps, InMemorySaver())
-        agent = Agent(graph, self.records, NO_TRACES, {"PZU"}, lambda: TODAY)
+        agent = Agent(graph, self.records, NO_TRACES, {"PZU"}, lambda: TODAY, harm=harm)
         app = create_app(Settings())
         app.dependency_overrides[get_agent] = lambda: agent
         app.dependency_overrides[get_answerer] = lambda: Answerer(
@@ -116,6 +122,40 @@ async def test_the_reason_of_an_offer_and_of_a_hand_off_is_said_first() -> None:
     assert str(why["text"]) != CONSULTANT
     assert handed_off == "handed_off"
     assert now["text"] == str(why["text"]).replace(CONSULTANT, "Łączę Cię z konsultantem.")
+
+
+class Notices:
+    def __init__(self, harm: Harm) -> None:
+        self.harm: Harm = harm
+
+    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm:
+        assert said
+        assert conversation
+        return self.harm
+
+
+@pytest.mark.parametrize(
+    ("language", "connects"),
+    [("pl", "Łączę Cię z konsultantem."), ("en", "I'm connecting you with a consultant.")],
+)
+async def test_a_crisis_gets_the_numbers_to_call_and_a_consultant(
+    language: str, connects: str
+) -> None:
+    replies = [says("Przykro mi."), hands_off("customer_asked")]
+    chat = Chat(replies, harm=Notices("crisis"))
+    await chat.start(language=language)
+    [(name, data)] = await chat.send(text="Nie chcę już żyć")
+    assert name == "handed_off"
+    assert all(number in str(data["text"]) for number in ("112", "116 123"))
+    assert str(data["text"]).endswith(connects)
+
+
+async def test_a_threat_gets_an_offer_and_then_a_consultant() -> None:
+    chat = Chat([says("Spokojnie.")] * 3, harm=Notices("threat"))
+    sentence = "Nie mogę odpowiedzieć na tę wiadomość."
+    assert await chat.send(text="Spalę was") == [("offer", {"text": f"{sentence} {CONSULTANT}"})]
+    connecting = {"text": f"{sentence} Łączę Cię z konsultantem."}
+    assert await chat.send(text="Spalę was") == [("handed_off", connecting)]
 
 
 async def test_words_that_broke_off_are_taken_back() -> None:

@@ -423,7 +423,8 @@ Four questions that do not depend on each other. Each gets its own plan before i
 with the rule that chooses between the two models: ten sentences are too few for a mark.
 
 - Harmful messages (`make compare-harm`): a customer in a crisis, a threat, abuse. What the assistant does, the candidates, the messages and the pass mark: decision
-  [0026](decisions/0026-harmful-messages.md). Claude Haiku 5.5, Bielik Guard and OpenAI Moderation are compared. Not candidates (the owner, 2026-12-31):
+  [0026](decisions/0026-harmful-messages.md). Claude Haiku 5.5, Bielik Guard and OpenAI Moderation are compared. Haiku reads every message, and the answer waits for
+  its verdict; `make test` proves what the customer gets in each case. Not candidates (the owner, 2026-12-31):
   - [Azure](https://learn.microsoft.com/en-us/azure/ai-services/content-safety/language-support), which does not name Polish among the languages it
     was trained on. OpenAI [names it](https://openai.com/index/upgrading-the-moderation-api-with-our-new-multimodal-moderation-model/).
   - [Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-content-filters.html), with no category for self-harm.

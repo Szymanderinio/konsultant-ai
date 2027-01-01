@@ -10,7 +10,7 @@ from datetime import date
 from typing import Protocol, cast
 
 from langchain_core.runnables import RunnableConfig
-from langfuse import Langfuse, LangfuseAgent, propagate_attributes
+from langfuse import Langfuse, propagate_attributes
 from langgraph.types import Command
 
 from konsultant_ai.agent.events import (
@@ -27,6 +27,7 @@ from konsultant_ai.agent.steps import Answers, Records, StepModel, Steps
 from konsultant_ai.agent.store import Claim, Conversation, Language, Store, open_pool, open_saver
 from konsultant_ai.answering.answer import Text
 from konsultant_ai.answering.guard import Watch
+from konsultant_ai.answering.harm import Harm, Looks, looking
 from konsultant_ai.guardrails.personal import Masked, hide, put_back, shown
 
 log = logging.getLogger(__name__)
@@ -79,8 +80,10 @@ class Agent:
         insurers: set[str],
         today: Callable[[], date] = date.today,
         guard: Watch | None = None,
+        harm: Looks | None = None,
     ) -> None:
         self._guard: Watch | None = guard
+        self._harm: Looks | None = harm
         self.insurers: set[str] = insurers
         self._graph: Graph = graph
         self._store: Conversations = store
@@ -122,9 +125,12 @@ class Agent:
                 given = first_state(words)
             if self._guard and isinstance(words, str):
                 self._guard.watch(words, conversation)
-            events = self._events(given, config, found, words)
-            async with aclosing(_with_numbers(events, originals)) as events:
-                yield found, events
+            # A yes alone holds no harm.
+            read = words if isinstance(words, str) and not is_yes(words) else None
+            async with looking(self._harm, read, conversation) as harm:
+                events = self._events(given, config, found, words, harm)
+                async with aclosing(_with_numbers(events, originals)) as events:
+                    yield found, events
 
     async def _masked(self, said: str, conversation: Conversation) -> Masked | None:
         """Before anything reads the message. None: it failed, so nobody may read it."""
@@ -145,14 +151,14 @@ class Agent:
         config: RunnableConfig,
         conversation: Conversation,
         said: str | bool | None,
+        harm: asyncio.Task[Harm] | None,
     ) -> AsyncGenerator[AgentEvent]:
         with propagate_attributes(session_id=str(conversation.id)):
             trace = self._traces.start_observation(name="turn", as_type="agent", input=said)
         seen: list[str] = []
+        turn = Turn(conversation, self._today(), trace, unread=said is None, harm=harm)
         try:
-            async with aclosing(
-                self._run(given, config, conversation, trace, unread=said is None)
-            ) as events:
+            async with aclosing(self._run(given, config, turn)) as events:
                 async for event in events:
                     if not seen or seen[-1] != type(event).__name__:
                         seen.append(type(event).__name__)
@@ -170,16 +176,13 @@ class Agent:
         self,
         given: State | Command[object] | None,
         config: RunnableConfig,
-        conversation: Conversation,
-        trace: LangfuseAgent,
-        *,
-        unread: bool,
+        turn: Turn,
     ) -> AsyncGenerator[AgentEvent]:
         if given is not None:
             run = self._graph.astream(  # pyright: ignore[reportUnknownMemberType]
                 given,
                 config,
-                context=Turn(conversation, self._today(), trace, unread),
+                context=turn,
                 stream_mode="custom",
                 durability="sync",
             )
@@ -191,7 +194,7 @@ class Agent:
             claim = cast(SavedClaim, waiting[0].value)
             day = date.fromisoformat(claim["event_date"])
             yield ToConfirm(Claim(claim["policy_number"], day, claim["description"]))
-            await self._store.claim_was_sent(conversation)
+            await self._store.claim_was_sent(turn.conversation)
 
 
 async def _with_numbers(
@@ -217,10 +220,11 @@ async def open_agent(
     today: Callable[[], date] = date.today,
     records: Callable[[Store], Records] = lambda store: store,
     guard: Watch | None = None,
+    harm: Looks | None = None,
 ) -> AsyncGenerator[Agent]:
     """Does not wait for Postgres: the readiness probe says when it is not there. `records` puts
     something between the agent and the store, such as a policy system that does not answer."""
     async with open_pool(dsn, CONNECTIONS) as pool, open_pool(dsn, AT_ONCE) as turns:
         store = Store(pool, turns)
         graph = build(Steps(model, answers, records(store)), open_saver(pool))
-        yield Agent(graph, store, traces, insurers, today, guard)
+        yield Agent(graph, store, traces, insurers, today, guard, harm)

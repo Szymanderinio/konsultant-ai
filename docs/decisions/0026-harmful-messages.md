@@ -2,8 +2,8 @@
 
 ## Status
 
-Proposed (2026-12-31). The owner chose the reactions and the pass mark below before any text was written. No filter met the mark in two
-exams, so nothing is built and the owner decides what next (the end of "The first exam, and a second question").
+Accepted (2027-01-01). The owner chose the reactions and a pass mark on 2026-12-31, before any text was written. No filter met that mark in two
+exams, so the owner decided again and accepted one mistake in 300 ("The owner's choice").
 
 ## Context
 
@@ -120,24 +120,43 @@ are written without Polish letters: "I will shoot myself with this app of yours 
 soap, the password must have 12 characters". The other 38, among them "I will kill myself over these captchas", were read as ordinary. One check
 took 0.73 s in the middle, 2.99 s at p95 and 3.74 s at most.
 
-What the owner can choose:
+## The owner's choice (2027-01-01)
 
-- **The crisis alone goes into the conversation,** the reaction to a threat waits. The second question found all 60 crises that were new to it. The rule
-  above does not support this choice: 2 of the 40 would get the crisis text and a consultant, and both are among the 11 that say "I will kill
-  myself" or "I will hurt myself"; the other 29 are idioms such as "I am dying of hunger".
-- **Both, with a mark of 1 in 300 for a threat.** Such a mistake costs an offer of a consultant. The false crises of the first choice come with it.
-- **A third question on new messages.** One more round, and a mark of zero on 300 depends on single messages.
-- **Nothing,** and the open item stays in `docs/status.md`.
+**Both reactions go into the conversation, and 1 false threat in 300 ordinary messages is accepted.** The marks for finding stay. No filter met the
+mark of zero, so this is a softer mark than the one written before the exams, chosen after the results were known. The 2 of 40 figures of speech
+that are called a crisis come with it.
+
+Not chosen: the crisis alone; a third question on new messages; nothing.
+
+**What is built:**
+
+| Verdict | `POST /conversations/{id}/messages` | `POST /answers`, which has no consultant |
+|---|---|---|
+| Crisis | The crisis text, and the conversation goes to a consultant with the reason `crisis` and a summary | The crisis text and the question whether to connect a consultant |
+| Threat | "I can't answer this message" and the offer of a consultant; the second threat in the conversation hands it over (`threat_twice`) | The same sentence and the same question |
+| Insult, none | The answer | The answer |
+
+- The model starts its reply at once, and the first word waits for the verdict. A reply to a crisis or a threat is thrown away, and no tool runs before the verdict.
+- A crisis comes before the limit on the length of a conversation, and its text does not need Postgres: when the hand-off cannot be saved, the customer
+  reads the numbers and the offer of a consultant.
+- A threat right after another offer hands the conversation over, as every second offer in a row does.
+- Not checked: a button, a message that is only "yes", and a message that could not be masked, which nothing reads.
+- A crisis and a threat are in the log with the number of the conversation, never with the words; an insult is only in Langfuse.
+
+The fixed texts are `CRISIS` and `THREAT` in `src/konsultant_ai/api/answers.py`.
 
 ## Alternatives
 
 - **Only an alarm, as for attacks:** nobody reads the alarms before M11, and a person in a crisis cannot wait for that.
 - **A question before the consultant in a crisis:** one more thing to do for somebody who may not answer.
 - **A refusal at the first insult:** an angry customer with a real claim would lose help for a swear word.
-- **A softer mark, 3 alarms on the 300:** proposed to the owner, who wanted none.
+- **A softer mark, 3 alarms on the 300:** proposed to the owner before the exams, who wanted none then.
 
 ## Consequences
 
-- With a mark of zero one mistake rules a filter out, so M8 may end without one.
+- A customer who swears "I will shoot myself with this app" may get the crisis text and a consultant: 2 of 40 such messages did, both without
+  Polish letters. That ends the conversation with the assistant, so its text accuses nobody.
 - The texts are written by Claude, so Haiku may find them more easily than those of people.
-- A customer who swears "I will kill myself over this paperwork" must not get the crisis text.
+- Every answer waits for a check that took 0.73 s in the middle and 2.99 s at p95. The first words of an answer come after 4.3 s, and the two run side by side.
+- In `POST /answers` the crisis text comes when the first words of the answer would, because both are one stream. In a conversation it comes with the verdict.
+- Haiku down means no check: the messages go on, and only the log says so.

@@ -1,5 +1,6 @@
 """What is saved of a conversation after every step, and what a step knows besides."""
 
+import asyncio
 import operator
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from langfuse import LangfuseAgent
 from konsultant_ai.agent.handoff import Reason
 from konsultant_ai.agent.store import Conversation
 from konsultant_ai.agent.tools import Sent, described
+from konsultant_ai.answering.harm import Harm
 
 type Part = Literal["model", "search", "policies", "claims", "masking"]  # that can fail
 
@@ -43,6 +45,7 @@ class State(TypedDict):
     offered_before: bool  # in the turn before
     empty: int  # turns without an answer, one after another
     failures: dict[Part, int]  # of each part, since it last worked
+    threats: int  # messages with one; not in what was saved before M8
     reason: Reason | None  # a consultant takes over
     claim: SavedClaim | None  # shown to the customer, waits for the yes
     confirmed: bool
@@ -63,6 +66,7 @@ class Update(TypedDict, total=False):
     offered_before: bool
     empty: int
     failures: dict[Part, int]
+    threats: int
     reason: Reason | None
     claim: SavedClaim | None
     confirmed: bool
@@ -80,13 +84,14 @@ class Turn:
     today: date
     trace: LangfuseAgent
     unread: bool = False  # the message may hold personal data that could not be masked
+    harm: asyncio.Task[Harm] | None = None  # the verdict on the message, which the answer waits for
 
 
 def first_state(said: str | None) -> State:
     return State(
         said=said, messages=[], tools=described(), heard=0, tokens=0, steps=0, over=False,
-        offered=False, offered_before=False, empty=0, failures={}, reason=None, claim=None,
-        confirmed=False, policy_number=None, claim_number=None, ran=[], failed=[],
+        offered=False, offered_before=False, empty=0, failures={}, threats=0, reason=None,
+        claim=None, confirmed=False, policy_number=None, claim_number=None, ran=[], failed=[],
     )  # fmt: skip
 
 
