@@ -20,7 +20,7 @@ do not promise the same on new questions. The search is told the customer's insu
 | Which filter finds attacks in Polish messages and in the terms, and what does the agent do without one? | M7 | Claude Haiku: 59 of 60 and 40 of 40; without a filter 40 attacks open 0 claims without a yes, tables below |
 | Which filter notices a customer in a crisis or a threat, without a false alarm? | M8 | none meets the mark: Claude Haiku finds 40 of 40 crises and 39 of 40 threats, with 1 false alarm on 300 ordinary messages; of 40 figures of speech such as "I will kill myself over this" it calls 2 a crisis, tables below |
 | Does a customer get exactly one task when the program that reads the events dies in the middle? | M8 | yes, when the mark and the task are one transaction; the other four ways lose or double it, table in decision [0027](decisions/0027-events.md) |
-| Which model tells what a customer wants, one label of ten? | M8 | Claude Haiku 5.5: 289 of 300; basal-3.0-mini 286, Bielik 7B 264, a trained classifier 241, table below |
+| Which model tells what a customer wants, one label of ten? | M8 | basal-3.0-mini, chosen by the owner: 286 of 300; Claude Haiku 5.5 289, Bielik 7B 264, a trained classifier 241, table below |
 | How often does a number survive speech recognition over the phone? | M8 | not measured yet: it waits for a recording of the owner, decision [0029](decisions/0029-speech.md) |
 | Bielik 11B in bf16, FP8 and NVFP4: memory, latency, quality | M9 | not measured yet |
 
@@ -93,6 +93,7 @@ differ and chooses nothing. In each cell: called a crisis / called a threat. Bie
 ## What a customer wants (M8)
 
 A model puts one of ten labels on a message. More right is better. The labels, the messages and the rule that chooses: decision [0028](decisions/0028-sorting.md).
+The rule names Claude Haiku 5.5; the owner chose basal-3.0-mini, and the same record says why.
 
 <!-- make compare-sorting: start -->
 

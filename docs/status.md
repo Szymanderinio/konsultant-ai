@@ -60,9 +60,9 @@ known weakness that no milestone removes.
 - **M9:** LiteLLM 1.116.0 and Langfuse 5.4.0 wait for `make gate`: the tests are green with both, and the Claude account had no credit on 2027-01-01
   ([audit](audits/2027-01-01.md)).
 - **M8:** Speech is not measured: `experiments/speech.py` is ready and waits for ten sentences read by the owner ([0029](decisions/0029-speech.md)).
-- **M11:** The label of what a customer wants is measured (Claude Haiku 5.5, decision [0028](decisions/0028-sorting.md)) and nothing in the service asks for it. The owner
-  has not confirmed the list and the mark.
+- **M11:** The label of what a customer wants is chosen (basal-3.0-mini, decision [0028](decisions/0028-sorting.md)) and nothing in the service asks for it.
+- **M9:** basal-3.0-mini was measured as the 8-bit version for Apple Silicon. The version for an NVIDIA card has not read the 300 messages.
 - **M8:** The tables are made by `create table if not exists`: a new column never reaches a database that already exists, and `make tables` then
-  fails. Decision [0030](decisions/0030-changing-tables.md) proposes Alembic with SQL by hand; the owner decides.
+  fails. Decision [0030](decisions/0030-changing-tables.md) proposes Alembic; the owner decides.
 - **Limit:** `check_policy` tells the car and the dates of any policy to anybody who types its number. No filter closes that: it needs
   a check of who is asking.

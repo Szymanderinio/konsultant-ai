@@ -429,8 +429,8 @@ with the rule that chooses between the two models: ten sentences are too few for
   - [Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-content-filters.html), with no category for self-harm.
 - Speech (`experiments/speech.py`): Whisper on sound as a phone sends it; whole numbers, wrong digits and wrong words apart. A policy number has no check digit, so
   the agent reads it back and the customer says yes. Decision [0029](decisions/0029-speech.md).
-- Sorting (`make compare-sorting`): one label of ten on a message, by a small model, an LLM and a trained classifier; right answers, time and cost. Decision
-  [0028](decisions/0028-sorting.md).
+- Sorting (`make compare-sorting`): one label of ten on a message, by a small model, an LLM and a trained classifier; right answers, time and cost. The owner
+  chose basal-3.0-mini. Decision [0028](decisions/0028-sorting.md).
 - Events (`experiments/events_twice.py`): a consumer that is killed in the middle gives each customer one task. Decision [0027](decisions/0027-events.md).
 
 How the tables of `src/konsultant_ai/agent/store.py` change with time: decision [0030](decisions/0030-changing-tables.md), and a test that adds a
@@ -448,6 +448,8 @@ go there from the laptop.
 - TEI serves bge-m3 and the reranker: batch size against latency.
 - The reranker with 20 and with 50 chunks: p95, and whether the first 5 are the same as on the laptop
   (decision 0017).
+- basal-3.0-mini in its version for NVIDIA: the same 300 messages under the marks of decision 0028 (270 right, 28 of 30 on the road), and the time of
+  one message. The laptop ran the 8-bit version for Apple Silicon.
 - Before the session, on the laptop: LiteLLM 1.116.0 and Langfuse 5.4.0. They stay when the tests are green and `make gate` passes.
 - The judge of M6: the same 15 marks as on the laptop first (`experiments/judge_again.py`), then its second exam, and only when it
   passes, the answers of Sonnet (`experiments/words_of_answers.py`). The rules are in M6 above, and decision 0022 waits for them.
@@ -473,7 +475,7 @@ words needs a metric of its own.
   finds the log line and the trace of the same failed answer.
 - Metrics: seconds to the first words, USD per conversation, and the shares of conversations that were answered, had no
   answer, went to a consultant or failed.
-- What customers ask about: the label of decision [0028](decisions/0028-sorting.md) on the trace of a conversation, and how many there are of each.
+- What customers ask about: the label of decision [0028](decisions/0028-sorting.md), from basal-3.0-mini, on the trace of a conversation, and how many there are of each.
   Open: the first message only, or every one.
 - An alarm of the filter for attacks, and a message that it could not check, reach a person: today they are only in the log and in
   Langfuse.

@@ -2,8 +2,8 @@
 
 ## Status
 
-Proposed (2026-12-31), written before any message and before any model ran, except the third way of asking (below); the evidence was added on 2027-01-01.
-The pass mark and the list are proposals that the owner has not confirmed; every number is reported, so another mark can be applied to the same run.
+Accepted (2027-01-01): the owner chose basal-3.0-mini from the results below, where the rule named Claude Haiku 5.5. Proposed on 2026-12-31, before any
+message and before any model ran, except the third way of asking (below).
 
 ## Context
 
@@ -94,6 +94,13 @@ The rule chooses Haiku: the most right answers, and nothing new to run. It costs
 - **Messages that look like the prepared ones do not decide it.** Six of the 300 share more than half of their pieces of four letters with one of the
   200. Without them the four have 283, 280, 258 and 235 of 294, and the same two pass.
 - **The seconds** are from a laptop for basal and Bielik, and over the network for Haiku. On a server with an NVIDIA card basal would be faster; not measured.
+
+**The owner chose basal.** Of the 300 messages 12 were right only with Haiku and 9 only with basal (p = 0.66), so this set shows no difference between them.
+
+- For it: it is made for such decisions in Polish, the messages stay on our machine, and it says how sure it is.
+- Against it: a server of its own with a model of 5.2 GB, 1.28 s instead of 0.69 s on the laptop, and few users (325 downloads in 30 days, read on 2026-12-31).
+- What was measured is the 8-bit version for Apple Silicon. The version for an NVIDIA card reads the same 300 in M9, under the same marks (270, and
+  28 of 30), before anything is built on it.
 
 Nothing is built into the service yet. The label has no reader before M11, which shows the topics of the conversations.
 
