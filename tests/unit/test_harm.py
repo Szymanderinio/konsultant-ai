@@ -106,8 +106,6 @@ async def test_a_check_ends_with_the_answer_that_it_was_for() -> None:
     assert asyncio.all_tasks() == before
 
 
-async def test_without_a_filter_or_a_message_there_is_no_check() -> None:
+async def test_without_a_filter_there_is_no_check() -> None:
     async with looking(None, SAID) as check:
-        assert check is None
-    async with looking(HarmFilter(None, NO_TRACES, breaks), None) as check:
         assert check is None

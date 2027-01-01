@@ -20,6 +20,7 @@ from konsultant_ai.agent.events import (
     AgentEvent,
     Because,
     Checking,
+    Crisis,
     HandedOff,
     Offered,
     Opened,
@@ -174,19 +175,18 @@ class Steps:
     ) -> Update:
         """What the customer gets instead of an answer (decision 0026)."""
         threats = state.get("threats", 0) + (harm == "threat")
-        try:
-            if harm == "crisis":
-                update = await self._connect(state, runtime, "crisis", "crisis")
-            elif threats >= TWICE:
-                update = await self._connect(state, runtime, "threat_twice", "threat")
-            else:
-                update = await self._settle(state, runtime, "threat")
-        except Exception as error:
-            if harm != "crisis":
-                raise
-            _log("hand_off", error)
-            _write(runtime, Offered("crisis"))  # the numbers to call do not wait for Postgres
-            return Update(over=True, offered=True)
+        if harm == "crisis":
+            _write(runtime, Crisis())  # the numbers to call do not wait for the hand-off
+            try:
+                update = await self._connect(state, runtime, "crisis")
+            except Exception as error:
+                _log("hand_off", error)
+                _write(runtime, Offered("failed"))
+                return Update(over=True, offered=True)
+        elif threats >= TWICE:
+            update = await self._connect(state, runtime, "threat_twice", "threat")
+        else:
+            update = await self._settle(state, runtime, "threat")
         if update.get("reason"):  # the model writes the summary
             note = from_customer(None, runtime.context.today, [prompt.CONNECTING])
             return update | Update(messages=[note], threats=threats)
@@ -458,7 +458,8 @@ class Steps:
 
 
 async def _verdict(turn: Turn) -> Harm:
-    return await turn.harm if turn.harm else "none"
+    """Shielded: the check goes on when the customer leaves."""
+    return await asyncio.shield(turn.harm) if turn.harm else "none"
 
 
 def _cannot_open(asked: OpenClaim, policy: Policy | None, today: date) -> str | None:

@@ -15,6 +15,7 @@ from langgraph.types import Command
 
 from konsultant_ai.agent.events import (
     AgentEvent,
+    Crisis,
     HandedOff,
     Offered,
     Opened,
@@ -22,12 +23,13 @@ from konsultant_ai.agent.events import (
     ToConfirm,
 )
 from konsultant_ai.agent.graph import Graph, build
+from konsultant_ai.agent.handoff import HandOff
 from konsultant_ai.agent.state import Answer, SavedClaim, State, Turn, first_state
-from konsultant_ai.agent.steps import Answers, Records, StepModel, Steps
+from konsultant_ai.agent.steps import STORE_S, Answers, Records, StepModel, Steps
 from konsultant_ai.agent.store import Claim, Conversation, Language, Store, open_pool, open_saver
 from konsultant_ai.answering.answer import Text
 from konsultant_ai.answering.guard import Watch
-from konsultant_ai.answering.harm import Harm, Looks, looking
+from konsultant_ai.answering.harm import Harm, Looks
 from konsultant_ai.guardrails.personal import Masked, hide, put_back, shown
 
 log = logging.getLogger(__name__)
@@ -57,6 +59,8 @@ class Conversations(Protocol):
         self, conversation: Conversation, originals: dict[str, str]
     ) -> None: ...
 
+    async def hand_off(self, conversation: Conversation, hand_off: HandOff) -> None: ...
+
 
 class HandedOffError(Exception):
     """A person answers this conversation now."""
@@ -84,6 +88,7 @@ class Agent:
     ) -> None:
         self._guard: Watch | None = guard
         self._harm: Looks | None = harm
+        self._running: set[asyncio.Task[None]] = set()  # asyncio itself does not hold them
         self.insurers: set[str] = insurers
         self._graph: Graph = graph
         self._store: Conversations = store
@@ -125,12 +130,41 @@ class Agent:
                 given = first_state(words)
             if self._guard and isinstance(words, str):
                 self._guard.watch(words, conversation)
-            # A yes alone holds no harm.
-            read = words if isinstance(words, str) and not is_yes(words) else None
-            async with looking(self._harm, read, conversation) as harm:
+            harm = None
+            if self._harm and isinstance(words, str) and not is_yes(words):  # a yes holds no harm
+                harm = asyncio.create_task(self._harm.look(words, conversation))
+            try:
                 events = self._events(given, config, found, words, harm)
                 async with aclosing(_with_numbers(events, originals)) as events:
                     yield found, events
+            finally:
+                if harm:
+                    after = asyncio.create_task(self._no_crisis_alone(harm, found))
+                    self._running.add(after)
+                    after.add_done_callback(self._running.discard)
+
+    async def close(self) -> None:
+        """The checks of customers who have left. Each has a deadline, so this does too."""
+        _ = await asyncio.gather(*self._running)
+
+    async def _no_crisis_alone(self, harm: asyncio.Task[Harm], conversation: Conversation) -> None:
+        """After the turn, which hands a crisis over unless the customer left or a save broke. When
+        the turn has done it, this changes nothing."""
+        if await harm != "crisis":
+            return
+        hand_off = HandOff(
+            reason="crisis", customer_wants="", summary="", policy_number=None, claim_number=None,
+            tools=[], failed=[],
+        )  # fmt: skip
+        try:
+            async with asyncio.timeout(STORE_S):
+                await self._store.hand_off(conversation, hand_off)
+        except Exception as error:
+            log.warning(
+                "a crisis without a consultant, conversation %s: %s",
+                conversation.id,
+                type(error).__name__,
+            )
 
     async def _masked(self, said: str, conversation: Conversation) -> Masked | None:
         """Before anything reads the message. None: it failed, so nobody may read it."""
@@ -166,6 +200,9 @@ class Agent:
         except Exception as error:  # Postgres, or a fault of ours: the customer is not left alone
             log.warning("a turn failed: %s", type(error).__name__)
             _ = trace.update(level="ERROR", status_message=type(error).__name__)
+            if harm and await asyncio.shield(harm) == "crisis" and Crisis.__name__ not in seen:
+                seen.append(Crisis.__name__)
+                yield Crisis()
             if not seen or seen[-1] not in LAST:
                 yield Offered("failed")
         finally:
@@ -227,4 +264,8 @@ async def open_agent(
     async with open_pool(dsn, CONNECTIONS) as pool, open_pool(dsn, AT_ONCE) as turns:
         store = Store(pool, turns)
         graph = build(Steps(model, answers, records(store)), open_saver(pool))
-        yield Agent(graph, store, traces, insurers, today, guard, harm)
+        agent = Agent(graph, store, traces, insurers, today, guard, harm)
+        try:
+            yield agent
+        finally:
+            await agent.close()

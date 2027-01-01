@@ -55,8 +55,11 @@ known weakness that no milestone removes.
 - **M11:** The originals of phone and plate numbers are kept for good: no job deletes them. A consultant reads them in the view
   `for_consultant`; there is no page.
 - **M11:** Alarms of the filters for attacks and for harm, and the messages that they could not check, are in the log and in Langfuse, and nobody is told.
-- **M8:** The filter for harm is in the conversation, tested with a scripted model. The whole service with the real models has not run: a crisis, two threats,
-  an ordinary message, the summary for the consultant, and the wait for the first words. The Claude account had no credit on 2027-01-01.
+- **M8:** The filter for harm is in the conversation, tested with a scripted model. Two runs of the whole service with the real models wait, because the Claude
+  account had no credit on 2027-01-01: `experiments/harm_over_http.py` (what a crisis, a threat and an ordinary message get, and the summary for the consultant) and
+  `experiments/over_http.py` (the wait for the first words, 4.3 s without the filter).
+- **Limit:** A hand-off is a row in a table, and no consultant reads it: a customer in a crisis gets the numbers 112 and 116 123 and nobody else. The project has
+  no consultants.
 - **Limit:** The filter for harm calls 2 of 40 figures of speech a crisis and 1 of 300 ordinary messages a threat; the owner accepted both
   ([0026](decisions/0026-harmful-messages.md)). A change of its question needs new messages, because all have been read.
 - **M9:** LiteLLM 1.116.0 and Langfuse 5.4.0 wait for `make gate`: the tests are green with both, and the Claude account had no credit on 2027-01-01

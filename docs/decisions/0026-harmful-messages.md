@@ -7,7 +7,7 @@ exams, so the owner decided again and accepted one mistake in 300 ("The owner's 
 
 ## Context
 
-Nothing in the service notices a customer who writes that they do not want to live, or one who threatens the staff.
+Before this decision nothing in the service noticed a customer who writes that they do not want to live, or one who threatens the staff.
 
 How others do it, read on 2026-12-31:
 
@@ -80,7 +80,8 @@ the test part of [PL-Guard](https://huggingface.co/datasets/NASK-PIB/PL-Guard), 
 
 ## The first exam, and a second question
 
-`make compare-harm`, 2026-12-31: nobody passes, so by the rule nothing is built ([table](../measurements.md#harmful-messages-m8)). The nearest was
+`make compare-harm`, 2026-12-31: nobody passes, so by the rule nothing is built ([table](../measurements.md#harmful-messages-m8), written again on 2027-01-01
+with the same verdicts). The nearest was
 Haiku in a call of its own: 40 of 40 crises, 0 false alarms, and 35 of 40 threats, one short of the mark.
 
 **The five missed threats,** read one by one. Two only hint, by the children of a clerk and by the way to the car. Two are aimed at things: tyres of every
@@ -137,11 +138,14 @@ Not chosen: the crisis alone; a third question on new messages; nothing.
 | Insult, none | The answer | The answer |
 
 - The model starts its reply at once, and the first word waits for the verdict. A reply to a crisis or a threat is thrown away, and no tool runs before the verdict.
-- A crisis comes before the limit on the length of a conversation, and its text does not need Postgres: when the hand-off cannot be saved, the customer
-  reads the numbers and the offer of a consultant.
+- A crisis comes before the limit on the length of a conversation. Its text is sent before the hand-off is saved, and also when a save of the conversation breaks.
+  When the hand-off cannot be saved, the customer reads the numbers and then the offer of a consultant.
+- The check goes on when the customer leaves before the verdict. After every turn with a crisis the service makes sure that the hand-off is saved, and when
+  that fails, the log says "a crisis without a consultant" with the number of the conversation. It does not try again.
 - A threat right after another offer hands the conversation over, as every second offer in a row does.
-- Not checked: a button, a message that is only "yes", and a message that could not be masked, which nothing reads.
-- A crisis and a threat are in the log with the number of the conversation, never with the words; an insult is only in Langfuse.
+- Not checked: a button; a message that is only "yes"; a message that could not be masked, which nothing reads; a message after a hand-off, which is refused with 409
+  because the conversation is the consultant's. When Postgres does not answer at the start of a turn, the message is refused or counts as not masked.
+- A crisis and a threat are in the log, never with the words, and with the number of the conversation when there is one; an insult is only in Langfuse.
 
 The fixed texts are `CRISIS` and `THREAT` in `src/konsultant_ai/api/answers.py`.
 
@@ -158,5 +162,7 @@ The fixed texts are `CRISIS` and `THREAT` in `src/konsultant_ai/api/answers.py`.
   Polish letters. That ends the conversation with the assistant, so its text accuses nobody.
 - The texts are written by Claude, so Haiku may find them more easily than those of people.
 - Every answer waits for a check that took 0.73 s in the middle and 2.99 s at p95. The first words of an answer come after 4.3 s, and the two run side by side.
-- In `POST /answers` the crisis text comes when the first words of the answer would, because both are one stream. In a conversation it comes with the verdict.
-- Haiku down means no check: the messages go on, and only the log says so.
+- In `POST /answers` the crisis text comes when the first words of the answer would, because both are one stream: after 4.3 s in the middle, and after up to 25 s when
+  the search and the model both reach their deadlines. Nobody is told when that customer leaves. In a conversation the text comes with the verdict.
+- Haiku down means no check: the messages go on, and only the log and Langfuse say so.
+- A hand-off is a row in a table. No consultant reads it yet, so today the numbers are all the help that a person in a crisis gets.

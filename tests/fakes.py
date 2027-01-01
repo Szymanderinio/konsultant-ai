@@ -202,7 +202,8 @@ class Memory:
         await self._works("hand_off")
         first = self.hand_offs.setdefault(conversation.id, hand_off)
         texts = {"customer_wants": hand_off.customer_wants, "summary": hand_off.summary}
-        self.hand_offs[conversation.id] = first.model_copy(update=texts)
+        written = {name: text for name, text in texts.items() if text}
+        self.hand_offs[conversation.id] = first.model_copy(update=written)
 
     async def originals(self, conversation: Conversation) -> dict[str, str]:
         await self._works("originals")

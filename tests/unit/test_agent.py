@@ -1,6 +1,7 @@
 """What code guarantees in a conversation, whatever the model writes. No services, no paid call."""
 
 import asyncio
+import itertools
 import logging
 import uuid
 from collections.abc import AsyncGenerator, Mapping, Sequence
@@ -12,6 +13,7 @@ import pytest
 from langchain_core.runnables import RunnableConfig
 from langfuse import Langfuse
 from langgraph.checkpoint.memory import InMemorySaver
+from psycopg import OperationalError
 from pydantic import SecretStr
 
 from konsultant_ai.agent import agent as agent_module
@@ -20,6 +22,7 @@ from konsultant_ai.agent.agent import Agent, HandedOffError, NothingToConfirmErr
 from konsultant_ai.agent.events import (
     AgentEvent,
     Checking,
+    Crisis,
     HandedOff,
     Offered,
     Opened,
@@ -1046,7 +1049,7 @@ HARMS: dict[str, Harm] = {CRISIS: "crisis", THREAT: "threat", "Barany": "insult"
 
 async def test_a_crisis_goes_to_a_consultant_at_once_and_the_model_says_nothing() -> None:
     talk = Talk([says("Przykro mi."), hands_off("customer_asked")], harm=Notices(HARMS))
-    assert await talk.says(CRISIS) == [HandedOff("crisis", "crisis")]
+    assert await talk.says(CRISIS) == [Crisis(), HandedOff("crisis")]
     assert (talk.hand_off.reason, talk.hand_off.summary) == ("crisis", "Klient pyta o szkodę.")
     assert "is being connected with a consultant now" in str(talk.history()[-1])
     assert "Przykro mi" not in str(talk.model.asked)
@@ -1056,22 +1059,107 @@ async def test_a_crisis_goes_to_a_consultant_at_once_and_the_model_says_nothing(
 
 async def test_a_crisis_without_a_summary_still_reaches_the_consultant() -> None:
     talk = Talk([says("Przykro mi."), ValueError()], harm=Notices(HARMS))
-    assert await talk.says(CRISIS) == [HandedOff("crisis", "crisis")]
+    assert await talk.says(CRISIS) == [Crisis(), HandedOff("crisis")]
     assert (talk.hand_off.reason, talk.hand_off.summary) == ("crisis", "")
 
 
-async def test_the_numbers_to_call_do_not_wait_for_postgres() -> None:
-    records = Memory()
-    records.broken = {"hand_off"}
-    talk = Talk([says("Przykro mi.")], records=records, harm=Notices(HARMS))
-    assert await talk.says(CRISIS) == [Offered("crisis")]
+async def test_the_numbers_to_call_come_before_the_hand_off_is_saved() -> None:
+    talk = Talk([says("Przykro mi.")], harm=Notices(HARMS))
+    talk.records.slow = {"hand_off"}
+    agent = talk.agent()
+    talk.id = await agent.start("PZU", "pl")
+    async with agent.turn(talk.id, CRISIS) as (_, events), asyncio.timeout(1):
+        assert await anext(events) == Crisis()
+
+
+async def test_a_crisis_that_could_not_be_saved_ends_with_an_offer() -> None:
+    replies = [says("Przykro mi."), hands_off("customer_asked")]
+    talk = Talk(replies, harm=Notices(HARMS))
+    talk.records.broken = {"hand_off"}
+    assert await talk.says(CRISIS) == [Crisis(), Offered("failed")]
+    talk.records.broken = set()
+    assert await talk.says("tak") == [HandedOff("customer_asked")]
+    assert "just asked whether to connect" in str(talk.history()[-1])
+
+
+@pytest.mark.parametrize("at", [1, 2, 3, 4, 5])
+async def test_a_crisis_in_a_turn_that_breaks_gets_the_numbers_and_a_consultant(
+    at: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Postgres refuses one of the saves of the conversation."""
+    talk = Talk([says("Przykro mi."), hands_off("customer_asked")], harm=Notices(HARMS))
+    save, saves = talk.saver.aput, itertools.count(1)
+
+    async def breaks(*given: Any) -> RunnableConfig:  # pyright: ignore[reportAny, reportExplicitAny]
+        if next(saves) == at:
+            raise OperationalError
+        return await save(*given)  # pyright: ignore[reportAny]
+
+    monkeypatch.setattr(talk.saver, "aput", breaks)
+    agent = talk.agent()
+    talk.id = await agent.start("PZU", "pl")
+    async with agent.turn(talk.id, CRISIS) as (_, events):
+        seen = [event async for event in events]
+    await agent.close()
+    assert seen.count(Crisis()) == 1
+    assert seen[0] == Crisis()
+    assert talk.hand_off.reason == "crisis"
+
+
+@pytest.mark.parametrize("started", [True, False])
+@pytest.mark.parametrize(("said", "handed"), [(CRISIS, ["crisis"]), ("Dzień dobry", [])])
+async def test_a_crisis_reaches_a_consultant_when_the_customer_has_left(
+    said: str, handed: list[str], *, started: bool
+) -> None:
+    looks = Notices(HARMS)
+    looks.may.clear()
+    talk = Talk([says("Przykro mi.")], harm=looks)
+    agent = talk.agent()
+    talk.id = await agent.start("PZU", "pl")
+    async with agent.turn(talk.id, said) as (_, events):
+        if started:
+            with pytest.raises(TimeoutError):
+                async with asyncio.timeout(0.05):
+                    _ = await anext(events)
+    assert not talk.records.busy  # the next message does not wait for the verdict
+    looks.may.set()
+    await agent.close()
+    assert [hand_off.reason for hand_off in talk.records.hand_offs.values()] == handed
+
+
+async def test_a_crisis_that_nobody_will_see_is_in_the_log(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    talk = Talk([says("Przykro mi.")], harm=Notices(HARMS))
+    talk.records.broken = {"hand_off"}
+    agent = talk.agent()
+    talk.id = await agent.start("PZU", "pl")
+    async with agent.turn(talk.id, CRISIS) as (_, events):
+        _ = [event async for event in events]
+    await agent.close()
+    lost = f"a crisis without a consultant, conversation {talk.id}: OperationalError"
+    assert lost in caplog.messages
+
+
+async def test_the_facts_and_the_summary_of_a_crisis_stay() -> None:
+    policy = calls(("check_policy", {"policy_number": POLICY.number}))
+    replies = [policy, says("Jest ważna."), says("Przykro mi."), hands_off("customer_asked")]
+    talk = Talk(replies, harm=Notices(HARMS))
+    await talk.says("Czy polisa jest ważna?")
+    agent = talk.agent()
+    assert talk.id
+    async with agent.turn(talk.id, CRISIS) as (_, events):
+        _ = [event async for event in events]
+    await agent.close()
+    assert talk.hand_off.summary == "Klient pyta o szkodę."
+    assert (talk.hand_off.policy_number, talk.hand_off.tools) == (POLICY.number, ["check_policy"])
 
 
 async def test_a_crisis_in_the_place_of_a_yes_opens_no_claim() -> None:
     replies = [opens(), says("Co zmienić?"), hands_off("customer_asked")]
     talk = Talk(replies, harm=Notices(HARMS))
     await talk.says("Zgłoś szkodę")
-    assert await talk.says(CRISIS) == [HandedOff("crisis", "crisis")]
+    assert await talk.says(CRISIS) == [Crisis(), HandedOff("crisis")]
     assert talk.records.claims == {}
 
 
@@ -1079,7 +1167,7 @@ async def test_a_crisis_in_the_last_message_is_still_a_crisis() -> None:
     replies = [says("Słucham."), says("Przykro mi."), hands_off("customer_asked")]
     talk = Talk(replies, tokens=10_000, harm=Notices(HARMS))
     await talk.says("Dzień dobry")
-    assert await talk.says(CRISIS) == [HandedOff("crisis", "crisis")]
+    assert await talk.says(CRISIS) == [Crisis(), HandedOff("crisis")]
 
 
 async def test_a_long_conversation_without_a_crisis_ends_as_before() -> None:
@@ -1159,14 +1247,14 @@ async def test_a_crisis_ends_a_reply_that_hangs() -> None:
     agent = talk.agent()
     talk.id = await agent.start("PZU", "pl")
     async with asyncio.timeout(2), agent.turn(talk.id, CRISIS) as (_, events):
-        assert await anext(events) == HandedOff("crisis", "crisis")
+        assert [await anext(events), await anext(events)] == [Crisis(), HandedOff("crisis")]
         await asyncio.sleep(0.05)
         assert talk.model.closed == 1
 
 
 async def test_a_reply_that_failed_next_to_a_crisis_is_no_failure() -> None:
     talk = Talk([ValueError(), hands_off("customer_asked")], harm=Notices(HARMS))
-    assert await talk.says(CRISIS) == [HandedOff("crisis", "crisis")]
+    assert await talk.says(CRISIS) == [Crisis(), HandedOff("crisis")]
     assert talk.hand_off.failed == []
 
 

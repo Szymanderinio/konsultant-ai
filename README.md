@@ -79,8 +79,8 @@ flowchart LR
   customer sees, and once for a policy and a day ([decision 0020](docs/decisions/0020-agent.md)).
 - **PESEL, NIP, phones and plates are masked before a model reads them.** The first two are removed; the others become placeholders, with
   the originals for the consultant only ([decision 0025](docs/decisions/0025-masking.md)).
-- **Claude Haiku reads each message for attacks and for harm.** An attack is only logged
-  ([0024](docs/decisions/0024-attack-filter.md)); a crisis gets 112, 116 123 and a person
+- **Claude Haiku reads messages for attacks and for harm.** An attack is only logged
+  ([0024](docs/decisions/0024-attack-filter.md)); a crisis gets 112, 116 123 and a hand-off
   ([0026](docs/decisions/0026-harmful-messages.md)).
 - **A failure has a plan.** Every step has a deadline. After three failures of the model in a row the customer
   is offered a person at once ([decision 0023](docs/decisions/0023-no-weak-backup.md)).

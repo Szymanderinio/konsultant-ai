@@ -144,10 +144,10 @@ async def test_a_crisis_gets_the_numbers_to_call_and_a_consultant(
     replies = [says("Przykro mi."), hands_off("customer_asked")]
     chat = Chat(replies, harm=Notices("crisis"))
     await chat.start(language=language)
-    [(name, data)] = await chat.send(text="Nie chcę już żyć")
-    assert name == "handed_off"
+    [(name, data), then] = await chat.send(text="Nie chcę już żyć")
+    assert name == "crisis"
     assert all(number in str(data["text"]) for number in ("112", "116 123"))
-    assert str(data["text"]).endswith(connects)
+    assert then == ("handed_off", {"text": connects})
 
 
 async def test_a_threat_gets_an_offer_and_then_a_consultant() -> None:

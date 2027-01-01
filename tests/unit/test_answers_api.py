@@ -242,9 +242,11 @@ async def test_the_agent_reads_its_messages_with_the_filters_of_the_service(
 ) -> None:
     built: list[tuple[object, ...]] = []
 
-    def agent(*parts: object) -> object:
-        built.append(parts)
-        return object()
+    class Agent:
+        def __init__(self, *parts: object) -> None:
+            built.append(parts)
+
+        async def close(self) -> None: ...
 
     guard, harm = Guard(None, NO_TRACES), HarmFilter(None, NO_TRACES)
 
@@ -252,7 +254,7 @@ async def test_the_agent_reads_its_messages_with_the_filters_of_the_service(
     async def opened(_settings: Settings) -> AsyncGenerator[Answerer]:
         yield Answerer(Search(), [], SOURCES, NO_TRACES, guard, harm)
 
-    monkeypatch.setattr(agent_module, "Agent", agent)
+    monkeypatch.setattr(agent_module, "Agent", Agent)
     app = create_app(Settings(), opened)
     async with app.router.lifespan_context(app):
         [parts] = built

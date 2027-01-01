@@ -110,14 +110,13 @@ class HarmFilter:
 
 
 @asynccontextmanager
-async def looking(
-    harms: Looks | None, said: str | None, conversation: uuid.UUID | None = None
-) -> AsyncGenerator[asyncio.Task[Harm] | None]:
-    """The check of a message, next to its answer. It ends with the answer."""
-    if harms is None or said is None:
+async def looking(harms: Looks | None, said: str) -> AsyncGenerator[asyncio.Task[Harm] | None]:
+    """The check of a question without a conversation, next to its answer. It ends with the answer,
+    because nobody can be told when the customer has left."""
+    if harms is None:
         yield None
         return
-    check = asyncio.create_task(harms.look(said, conversation))
+    check = asyncio.create_task(harms.look(said))
     try:
         yield check
     finally:

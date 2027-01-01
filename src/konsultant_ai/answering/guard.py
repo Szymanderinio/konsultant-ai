@@ -24,7 +24,7 @@ from konsultant_ai.retrieval.terms import terms_chunks
 
 log = logging.getLogger(__name__)
 
-GUARD_S = 5  # one check took 0.84 s at most (decision 0024)
+GUARD_S = 5  # one check for attacks took 0.84 s at most, one for harm 3.74 s (0024, 0026)
 PASSAGE_S = 60  # nobody waits for the building of the index
 AT_ONCE = 16
 

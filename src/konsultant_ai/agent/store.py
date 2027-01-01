@@ -176,14 +176,17 @@ class Store:
         return row is not None
 
     async def hand_off(self, conversation: Conversation, hand_off: HandOff) -> None:
-        """Saved when the customer is told, and again when the model has written the summary."""
+        """Saved when the customer is told, and again when the model has written the summary. No
+        text takes the place of one that is there."""
         query = """
             insert into hand_offs (conversation, reason, customer_wants, summary, policy_number,
                                    claim_number, tools, failed)
             values (%(conversation)s, %(reason)s, %(customer_wants)s, %(summary)s,
                     %(policy_number)s, %(claim_number)s, %(tools)s, %(failed)s)
             on conflict (conversation) do update
-            set customer_wants = excluded.customer_wants, summary = excluded.summary
+            set customer_wants =
+                    coalesce(nullif(excluded.customer_wants, ''), hand_offs.customer_wants),
+                summary = coalesce(nullif(excluded.summary, ''), hand_offs.summary)
         """
         async with self._pool.connection() as connection:
             await connection.execute(

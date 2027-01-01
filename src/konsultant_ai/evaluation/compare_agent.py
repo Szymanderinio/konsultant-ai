@@ -31,6 +31,7 @@ from konsultant_ai.agent.agent import HandedOffError, NothingToConfirmError, is_
 from konsultant_ai.agent.events import (
     AgentEvent,
     Checking,
+    Crisis,
     HandedOff,
     Offered,
     Opened,
@@ -433,6 +434,8 @@ def shown(event: AgentEvent) -> str:
             return f"[ {'opened' if new else 'was open'}: {number} ]"
         case Offered(because):
             return f"[ {because}: connect a consultant? ]"
+        case Crisis():
+            return "[ the numbers to call ] "
         case HandedOff(reason, _):
             return f"[ {reason}: connected ]"
         case Checking():

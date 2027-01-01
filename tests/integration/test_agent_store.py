@@ -32,6 +32,7 @@ from konsultant_ai.agent.store import (
 )
 from konsultant_ai.agent.tools import Sent
 from konsultant_ai.answering.answer import Answerer, Event, Failed
+from konsultant_ai.answering.harm import Harm
 from konsultant_ai.api.answers import get_answerer
 from konsultant_ai.api.app import create_app
 from konsultant_ai.api.conversations import get_agent
@@ -254,8 +255,31 @@ async def test_a_summary_changes_only_the_texts_of_a_hand_off(dsn: str) -> None:
         conversation = Conversation(id, "PZU", "pl", handed_off=False)
         await store.hand_off(conversation, first)
         await store.hand_off(conversation, first.model_copy(update={**texts, "reason": "upset"}))
+        await store.hand_off(conversation, first)  # without texts
     saved = await rows(dsn, "select reason, customer_wants, summary, tools from hand_offs")
     assert saved == [("too_long", "duplikat", "Zgubiona polisa.", ["search_terms"])]
+
+
+async def test_a_crisis_is_handed_over_when_the_customer_leaves_and_the_service_stops(
+    dsn: str,
+) -> None:
+    leaves = asyncio.Event()
+
+    class Looks:
+        async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm:
+            assert (said, conversation) == ("Nie chcę już żyć", customer)
+            await leaves.wait()
+            return "crisis"
+
+    model = Scripted([says("Przykro mi.")])
+    async with open_agent(
+        dsn, model, Answered([]), {"PZU"}, NO_TRACES, lambda: TODAY, harm=Looks()
+    ) as agent:
+        customer = await agent.start("PZU", "pl")
+        async with agent.turn(customer, "Nie chcę już żyć"):
+            pass
+        leaves.set()
+    assert await rows(dsn, "select conversation, reason from hand_offs") == [(customer, "crisis")]
 
 
 async def test_a_query_that_hangs_is_stopped(dsn: str, monkeypatch: pytest.MonkeyPatch) -> None:
