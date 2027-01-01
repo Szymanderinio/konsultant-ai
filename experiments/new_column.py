@@ -1,9 +1,9 @@
 """How does a new column reach a database that already has rows? Four ways on a real Postgres.
 
     docker compose up -d --wait postgres
-    uv run --with alembic==1.20.1 python -m experiments.new_column
+    uv run python -m experiments.new_column
 
-The tables of today get a customer and a hand-off, then `hand_offs` gets a column `topic`. The ways:
+The first tables get a customer and a hand-off, then `hand_offs` gets a column `topic`. The ways:
 SQL with numbers and a small loop of our own; Alembic with SQL written by hand; Alembic with its own
 functions, and SQL only for the view; Alembic with models of SQLAlchemy, which writes the change
 itself. LangGraph has its tables in the same database, so
@@ -23,7 +23,7 @@ import psycopg
 from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg import sql
 
-from konsultant_ai.agent.store import TABLES
+from konsultant_ai.agent.migrations.versions.v0001_first_tables import TABLES
 from konsultant_ai.config import Settings
 
 LOCK = 30  # any number: every copy of the program asks for the same one
@@ -215,7 +215,7 @@ WAYS: dict[str, Way] = {
 
 
 def with_rows(name: str, admin: psycopg.Connection) -> str:
-    """A database as it is today, with one customer who waits for a consultant."""
+    """A database with the first tables and one customer who waits for a consultant."""
     _ = admin.execute(sql.SQL("create database {}").format(sql.Identifier(name)))
     dsn = f"{Settings().postgres_dsn.get_secret_value().rsplit('/', 1)[0]}/{name}"
     with psycopg.connect(dsn, autocommit=True) as db:
@@ -268,7 +268,7 @@ def dropped_without_a_filter(dsn: str) -> list[str]:
     """The tables that Alembic would drop, because no model describes them."""
     with tempfile.TemporaryDirectory() as folder:
         _ = alembic_with_models(Path(folder), dsn, [TABLES, ""], every=True)
-        step = (Path(folder) / "migrations" / "versions").glob("001*.py")
+        step = (Path(folder) / "migrations" / "versions").glob("*001*.py")
         return re.findall(r"op\.drop_table\('(\w+)'\)", next(step).read_text(encoding="utf-8"))
 
 
@@ -287,9 +287,9 @@ def main() -> int:
                 _ = db.execute(ADD)
                 try:
                     _ = db.execute(TABLES, prepare=False)
-                    print("`make tables` after a new column: ok")
+                    print("the first tables again after a new column: ok")
                 except psycopg.Error as error:
-                    print(f"`make tables` after a new column: {error}".split("\n")[0])
+                    print(f"the first tables again after a new column: {error}".split("\n")[0])
             print(
                 "| Way | the old row has | the view shows it | two at once | a step that breaks |"
             )

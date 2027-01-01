@@ -433,7 +433,7 @@ with the rule that chooses between the two models: ten sentences are too few for
   chose basal-3.0-mini. Decision [0028](decisions/0028-sorting.md).
 - Events (`experiments/events_twice.py`): a consumer that is killed in the middle gives each customer one task. Decision [0027](decisions/0027-events.md).
 
-How the tables of `src/konsultant_ai/agent/store.py` change with time: decision [0030](decisions/0030-changing-tables.md), and a test that adds a
+How the tables of the agent change with time: Alembic, decision [0030](decisions/0030-changing-tables.md), and a test that adds a
 column to a database that already has rows.
 
 ### M9 GPU session

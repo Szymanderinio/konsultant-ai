@@ -2,13 +2,13 @@
 
 ## Status
 
-Proposed (2027-01-01). The owner decides, because it adds a dependency. The mark was not written before the first run: the experiment shows what each
+Accepted (2027-01-01): the owner takes Alembic because it is the standard. The mark was not written before the first run: the experiment shows what each
 way does, and the reasons below choose. The fifth way had its rule first.
 
 ## Context
 
-`make tables` runs `create table if not exists`. A database that already has the tables never gets a new column, and the same command then fails:
-the view `for_consultant` lists every column of `hand_offs`, and Postgres refuses to rename a column of a view (`cannot change name of view column
+Until 2027-01-01 `make tables` ran `create table if not exists`. A database that already had the tables never got a new column, and the same command then failed:
+the view `for_consultant` lists every column of `hand_offs`, and Postgres refused to rename a column of a view (`cannot change name of view column
 "originals" to "topic"`). The tables of LangGraph in the same database have their own numbered changes and are not touched here.
 
 How others do it, read on 2027-01-01:
@@ -42,8 +42,14 @@ It takes the place of SQL by hand when all four columns read the same as for SQL
 
 ## Decision
 
-Alembic with its own functions, SQL by hand for what they do not cover (the view, and a change of the rows), and the lock. The first step is today's
-`TABLES`, so a new database and an old one go the same way.
+Alembic with its own functions, SQL by hand for what they do not cover (the view, and a change of the rows), and the lock. The steps are in
+`src/konsultant_ai/agent/migrations/`. The first one is the SQL of M7 as it was, with `if not exists`, so a new database and an old one go the same way.
+`make tables` runs the steps that a database has not had yet, all of them or none.
+
+Alembic keeps what it is doing in variables of its module. `make compare-agent` gives tables to several conversations at once in one process, and
+there two of them mixed and hung, so `upgrade` in `agent/store.py` lets in one at a time.
+
+`tests/integration/test_migrations.py` has the four columns of the table above, and a database from before Alembic.
 
 ## Alternatives
 
@@ -57,7 +63,6 @@ Alembic with its own functions, SQL by hand for what they do not cover (the view
 ## Consequences
 
 - One more dependency, and SQLAlchemy comes with it although the service does not import it.
-- When it is accepted: `make tables` runs Alembic, and a test in `tests/integration/` adds a column to a database that has rows, as this
-  experiment does. Neither exists yet.
+- There is no way back: a step has no `downgrade`. A mistake is corrected by the next step.
 - Nobody writes the step for us: without models Alembic cannot compare, so a person writes `op.add_column` and the view.
 - SQL by hand is not protected by a library. Values still go in as parameters of psycopg, never into the text of a query.

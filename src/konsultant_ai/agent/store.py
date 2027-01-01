@@ -1,17 +1,21 @@
 """What the agent keeps in Postgres next to the saved conversations of LangGraph.
 
-make tables    # create the tables and load the invented customers
+make tables    # bring the tables up to date and load the invented customers
 """
 
 import asyncio
 import sys
+import threading
 import uuid
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date
-from typing import Literal, LiteralString, cast
+from pathlib import Path
+from typing import Literal, cast
 
+from alembic import command
+from alembic.config import Config
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from psycopg import AsyncConnection
@@ -24,57 +28,8 @@ from konsultant_ai.agent.handoff import HandOff
 from konsultant_ai.agent.policies import Policy, load_policies
 from konsultant_ai.config import Settings
 
-TABLES: LiteralString = """
-create table if not exists policies (
-    number text primary key,
-    insurer text not null,
-    covers text not null,
-    car text not null,
-    valid_from date not null,
-    valid_to date not null
-);
-create table if not exists conversations (
-    id uuid primary key,
-    insurer text not null,
-    language text not null,
-    created_at timestamptz not null default now()
-);
-create table if not exists claims (
-    id bigint generated always as identity primary key,
-    policy_number text not null references policies,
-    event_date date not null,
-    description text not null,
-    conversation uuid not null references conversations,
-    created_at timestamptz not null default now(),
-    unique (policy_number, event_date)
-);
-create table if not exists sent_claims (
-    conversation uuid primary key references conversations
-);
-create table if not exists originals (
-    conversation uuid not null references conversations,
-    placeholder text not null,
-    value text not null,
-    primary key (conversation, placeholder)
-);
-create table if not exists hand_offs (
-    conversation uuid primary key references conversations,
-    reason text not null,
-    customer_wants text not null,
-    summary text not null,
-    policy_number text,
-    claim_number text,
-    tools text[] not null,
-    failed text[] not null,
-    created_at timestamptz not null default now()
-);
-create or replace view for_consultant as
-    select hand_offs.*, coalesce(
-        (select jsonb_object_agg(placeholder, value) from originals
-         where originals.conversation = hand_offs.conversation), '{}') as originals
-    from hand_offs;
-"""
-
+MIGRATIONS = Path(__file__).parent / "migrations"  # the steps that make the tables (0030)
+ONE_UPGRADE = threading.Lock()  # Alembic keeps what it is doing in variables of its module
 WAIT_S = 2  # for a free connection: then the customer is asked to try again
 QUERY_MS = 5000
 
@@ -241,25 +196,32 @@ def in_schema(dsn: str, schema: str) -> str:
     return make_conninfo(dsn, options=f"-c search_path={schema}")
 
 
+def upgrade(dsn: str) -> None:
+    """Every step that this database has not had yet, all of them or none."""
+    config = Config(attributes={"dsn": dsn})
+    config.set_main_option("script_location", str(MIGRATIONS))
+    with ONE_UPGRADE:
+        command.upgrade(config, "head")
+
+
 async def create_tables(dsn: str, policies: Sequence[Policy]) -> None:
     """A policy that is already there stays as it is. Without a deadline: an index of LangGraph is
     built when every transaction in the database has ended, and each answer to a customer is one."""
     async with open_pool(dsn, 1, deadline=False) as pool:
         await AsyncPostgresSaver(pool).setup()
-        async with pool.connection() as connection:
-            await connection.execute(TABLES, prepare=False)  # several commands in one
-            async with connection.cursor() as cursor:
-                await cursor.executemany(
-                    """insert into policies values (%(number)s, %(insurer)s, %(covers)s, %(car)s,
-                    %(valid_from)s, %(valid_to)s) on conflict do nothing""",
-                    [policy.model_dump() for policy in policies],
-                )
+        await asyncio.to_thread(upgrade, dsn)
+        async with pool.connection() as connection, connection.cursor() as cursor:
+            await cursor.executemany(
+                """insert into policies values (%(number)s, %(insurer)s, %(covers)s, %(car)s,
+                %(valid_from)s, %(valid_to)s) on conflict do nothing""",
+                [policy.model_dump() for policy in policies],
+            )
 
 
 def main() -> int:
     policies = load_policies()
     asyncio.run(create_tables(Settings().postgres_dsn.get_secret_value(), policies))
-    print(f"the tables are there, with {len(policies)} invented policies")
+    print(f"the tables are up to date, with {len(policies)} invented policies")
     return 0
 
 
