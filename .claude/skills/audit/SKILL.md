@@ -19,6 +19,7 @@ has written nothing for ten minutes, look at its last command.
    - **Scenarios.** For every criterion of the milestone and every path that changed, write what can happen before opening a test: the
      usual case, the edges, each dependency that fails or is slow, two at once, somebody who leaves in the middle, a restart, a
      database that already has rows. Name the one test that would go red for each; two tests that hold half of it each do not count.
+     For a dependency that fails, say what the customer sees then, what it costs them, and what their next message gets; a rule copied from another part is asked anew.
      A scenario without a test is a finding, also when every line is covered: try in a copy what the code does, then write the test.
    - **Tests that exist.** In each test file changed since the last audit pick the most important test, break the code it guards for a
      moment, and confirm that it fails (then restore). Report any test that did not.

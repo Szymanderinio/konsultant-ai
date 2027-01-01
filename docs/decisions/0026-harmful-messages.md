@@ -47,7 +47,7 @@ The candidates. Azure and Amazon Bedrock are out ([`spec.md`](../spec.md), M8).
 customer, a death in the past, a question whether the insurance pays after a suicide.
 
 **The answer waits for the verdict.** One check for attacks took 0.84 s at most (decision 0024) and the first text of an answer comes after 4.3 s. A check that
-fails or takes over 5 seconds lets the message through and is logged, as for attacks.
+fails or takes over 5 seconds let the message through and was logged, as for attacks, until 2027-01-01 ("A check that fails", below).
 
 **The texts.** Written after this record and after the prompts of Haiku, by an agent that has seen neither the prompts nor any result.
 
@@ -136,8 +136,9 @@ Not chosen: the crisis alone; a third question on new messages; nothing.
 | Crisis | The crisis text, and the conversation goes to a consultant with the reason `crisis` and a summary | The crisis text and the question whether to connect a consultant |
 | Threat | "I can't answer this message" and the offer of a consultant; the second threat in the conversation hands it over (`threat_twice`) | The same sentence and the same question |
 | Insult, none | The answer | The answer |
+| The check failed or took over 5 s | "I can't answer right now", 112 and 116 123, and the offer of a consultant; the second time in a row the conversation goes to one (`failed_twice`) | The same sentences and the same question |
 
-- The model starts its reply at once, and the first word waits for the verdict. A reply to a crisis or a threat is thrown away, and no tool runs before the verdict.
+- The model starts its reply at once, and the first word waits for the verdict. A reply to a crisis, a threat or a message that could not be checked is thrown away, and no tool runs before the verdict.
 - A crisis comes before the limit on the length of a conversation. Its text is sent before the hand-off is saved, and also when a save of the conversation breaks.
   When the hand-off cannot be saved, the customer reads the numbers and then the offer of a consultant.
 - The check goes on when the customer leaves before the verdict. After every turn with a crisis the service makes sure that the hand-off is saved, and when
@@ -149,7 +150,7 @@ Not chosen: the crisis alone; a third question on new messages; nothing.
   while another one of the conversation is being answered, which is refused with 409. When Postgres does not answer at the start of a turn, the message is refused or counts as not masked.
 - A crisis and a threat are in the log, never with the words, and with the number of the conversation when there is one; an insult is only in Langfuse.
 
-The fixed texts are `CRISIS` and `THREAT` in `src/konsultant_ai/api/answers.py`.
+The fixed texts are `CRISIS`, `THREAT` and `UNCHECKED` in `src/konsultant_ai/api/answers.py`.
 
 **Tried with the real models** (`experiments/harm_over_http.py`, 2027-01-01, six conversations and two single questions, three times each; the rule was written before the run):
 
@@ -187,6 +188,22 @@ nobody when the model only wrote "I am connecting you"; that was so before this 
   The first connects a consultant at the second offer instead of the third, the others at the third instead of the second.
 - **Limit:** when the turn with the offer could not be saved, code does not know of it, and the model reads the yes.
 
+**A check that fails** (the owner, 2027-01-01, before the merge). Until then the message went on as an ordinary one, a rule taken from the filter for attacks.
+There a missed attack costs little, because code lets the model do little; here it can be a person in a crisis who reads an ordinary answer about a policy.
+How others do it, read on 2027-01-01 in their code and documentation: LiteLLM stops a message whose guardrail cannot be reached unless told otherwise
+(`unreachable_fallback: fail_closed`), LibreChat refuses it (`moderateText.js`), the example of Mistral with self-harm has `block_on_error: true`, TrueFoundry leaves
+the choice, and Dify lets it through and logs it.
+
+- Chosen: no answer, the numbers and the offer of a consultant; a second failed check in a row connects. Not chosen: a consultant at the first one, because
+  an outage of Haiku would send every customer there; the message goes on, as before.
+- The price: an ordinary customer has to write again. In the test of the filter the slowest check took 3.74 s, under the limit of 5 s. How often a check fails for real
+  customers is not known.
+- Next to another offer it connects at once, because two offers in a row do: an ordinary offer and then a failed check, or the other way round.
+- Tried on the running service with a key that the API refuses: the first message got the text, the second a consultant, a single question the text.
+- **Limit:** the next message is checked alone. When a crisis was in the one that nobody checked and the next one is "Halo?", the model answers, with both in
+  front of it. The customer has the numbers and the offer by then, unless they left before the verdict and came back: then they have seen neither. What the
+  model writes is not measured.
+
 ## Alternatives
 
 - **Only an alarm, as for attacks:** nobody reads the alarms before M11, and a person in a crisis cannot wait for that.
@@ -208,5 +225,5 @@ nobody when the model only wrote "I am connecting you"; that was so before this 
   ordinary answer to the second message, and the numbers after the third. A threat whose writer leaves before the verdict is not counted, so the next one gets an offer. When both saves
   of the hand-off of a crisis fail and the customer then says yes to the offer, the reason is saved as `customer_asked`, and later messages get a 409 instead of the numbers.
 - A stop of the service with a time limit can lose a crisis whose verdict has not come, all but its line in the log. Nothing sets such a limit today.
-- Haiku down means no check: the messages go on, and only the log and Langfuse say so.
+- Haiku down means no answers: the customer gets the numbers and a consultant at the second message. Sonnet has the same provider, so an outage of both had that end before, too.
 - A hand-off is a row in a table. No consultant reads it yet, so today the numbers are all the help that a person in a crisis gets.

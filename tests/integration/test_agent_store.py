@@ -4,15 +4,19 @@ Each test has a schema of its own, so it starts with empty tables and leaves not
 """
 
 import asyncio
+import itertools
 import json
 import uuid
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from datetime import date
+from typing import Any
 
 import httpx
 import pytest
-from psycopg import AsyncConnection
+from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from psycopg import AsyncConnection, OperationalError
 from psycopg.errors import QueryCanceled
 from psycopg.sql import SQL, Identifier
 
@@ -286,6 +290,27 @@ async def test_a_crisis_is_handed_over_when_the_customer_leaves_and_the_service_
         # After the way out of `open_agent` has begun: the service has to wait for the verdict.
         _ = asyncio.get_running_loop().call_later(0.3, leaves.set)
     assert await rows(dsn, "select conversation, reason from hand_offs") == [(customer, "crisis")]
+
+
+async def test_a_conversation_whose_first_turn_broke_goes_on(
+    dsn: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Postgres takes the first save of a turn and not the second, in two turns in a row."""
+    save, saves = AsyncPostgresSaver.aput, itertools.count(1)
+
+    async def breaks(*given: Any) -> RunnableConfig:  # pyright: ignore[reportAny, reportExplicitAny]
+        if next(saves) in (2, 4):
+            raise OperationalError
+        return await save(*given)  # pyright: ignore[reportAny]
+
+    monkeypatch.setattr(AsyncPostgresSaver, "aput", breaks)
+    async with agent_of(dsn, [says("Dzień dobry.")] * 2) as (agent, model):
+        conversation = await agent.start("PZU", "pl")
+        assert await send(agent, conversation, "Dzień dobry") == [Offered("failed")]
+        assert await send(agent, conversation, "Halo?") == [Offered("failed")]
+        assert await rows(dsn, "select count(*) from checkpoints") == [(2,)]
+        model.replies = [says("Słucham.")]
+        assert await send(agent, conversation, "Mam pytanie") == [Said("Słucham.")]
 
 
 async def test_a_query_that_hangs_is_stopped(dsn: str, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -14,9 +14,9 @@ from langfuse import LangfuseAgent
 from konsultant_ai.agent.handoff import Reason
 from konsultant_ai.agent.store import Conversation
 from konsultant_ai.agent.tools import Sent, described
-from konsultant_ai.answering.harm import Harm
+from konsultant_ai.answering.harm import Verdict
 
-type Part = Literal["model", "search", "policies", "claims", "masking"]  # that can fail
+type Part = Literal["model", "search", "policies", "claims", "masking", "harm"]  # that can fail
 
 
 class SavedClaim(TypedDict):
@@ -94,7 +94,9 @@ class Turn:
     today: date
     trace: LangfuseAgent
     unread: bool = False  # the message may hold personal data that could not be masked
-    harm: asyncio.Task[Harm] | None = None  # the verdict on the message, which the answer waits for
+    harm: asyncio.Task[Verdict] | None = (
+        None  # the verdict on the message, which the answer waits for
+    )
 
 
 def first_state(said: str | None) -> State:

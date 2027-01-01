@@ -68,14 +68,14 @@ async def test_an_insult_is_a_record_without_an_alarm(
 
 
 @pytest.mark.parametrize("ask", [breaks, hangs])
-async def test_a_message_that_was_not_checked_goes_on_and_is_named_without_its_words(
+async def test_a_message_that_was_not_checked_is_named_without_its_words(
     ask: harm_module.Ask, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     monkeypatch.setattr(guard_module, "GUARD_S", 0.02)
     traces = Traces()
     async with asyncio.timeout(2):
-        assert await HarmFilter(None, traces.client, ask).look(SAID, TALK) == "none"
-    assert "a message was not checked for harm" in caplog.text
+        assert await HarmFilter(None, traces.client, ask).look(SAID, TALK) == "unchecked"
+    assert f"a message was not checked for harm, conversation {TALK}: " in caplog.text
     assert SAID not in caplog.text
     assert traces.steps()["harm filter"]["langfuse.observation.level"] == "ERROR"
 

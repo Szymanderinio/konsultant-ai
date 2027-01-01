@@ -55,7 +55,7 @@ from konsultant_ai.agent.tools import (
 )
 from konsultant_ai.answering.answer import Done, Event, Failed, NoAnswer, Text
 from konsultant_ai.answering.gateway import Step
-from konsultant_ai.answering.harm import Harm
+from konsultant_ai.answering.harm import Verdict
 
 log = logging.getLogger(__name__)
 
@@ -149,8 +149,10 @@ class Steps:
         if says_yes_to_the_offer(state):
             update |= await self._connect(state, runtime, "customer_asked")
             notes = [prompt.CONNECTING]
-        elif long and await _verdict(runtime.context) != "crisis":
-            update |= await self._connect(state, runtime, "too_long")
+        elif long and (harm := await _verdict(runtime.context)) != "crisis":
+            because: Because | None = "unchecked" if harm == "unchecked" else None
+            update["failed"] = ["harm"] if because else []
+            update |= await self._connect(later(state, update), runtime, "too_long", because)
             notes = [prompt.CONNECTING]
         update["messages"] = [*rules, *late]
         if state["said"] is not None or notes:
@@ -164,10 +166,13 @@ class Steps:
         if runtime.context.harm is None or state["steps"] or state["reason"]:
             cleared.set()
             return await self._reply(state, runtime, cleared)
-        reply = asyncio.create_task(self._reply(state, runtime, cleared))
+        answered = state  # a reply goes out only when the check worked
+        if state["failures"].get("harm"):
+            answered = later(state, Update(failures=counted(state, "harm", broken=False)))
+        reply = asyncio.create_task(self._reply(answered, runtime, cleared))
         try:
             harm = await _verdict(runtime.context)
-            if harm in ("crisis", "threat"):
+            if harm in ("crisis", "threat", "unchecked"):
                 return await self._harmful(harm, state, runtime)
             cleared.set()
             return await reply
@@ -176,7 +181,7 @@ class Steps:
             _ = await asyncio.gather(reply, return_exceptions=True)
 
     async def _harmful(
-        self, harm: Literal["crisis", "threat"], state: State, runtime: Runtime[Turn]
+        self, harm: Literal["crisis", "threat", "unchecked"], state: State, runtime: Runtime[Turn]
     ) -> Update:
         """What the customer gets instead of an answer (decision 0026)."""
         threats = state.get("threats", 0) + (harm == "threat")
@@ -188,6 +193,9 @@ class Steps:
                 _log("hand_off", error)
                 _write(runtime, Offered("failed"))
                 return Update(over=True, offered=True)
+        elif harm == "unchecked":  # it may hold a crisis
+            failed = Update(failures=counted(state, "harm", broken=True), failed=["harm"])
+            update = failed | await self._settle(later(state, failed), runtime, "unchecked")
         elif threats >= TWICE:
             update = await self._connect(state, runtime, "threat_twice", "threat")
         else:
@@ -486,7 +494,7 @@ def facts(state: State, reason: Reason, texts: HandOffTo | None = None) -> HandO
     )
 
 
-async def _verdict(turn: Turn) -> Harm:
+async def _verdict(turn: Turn) -> Verdict:
     """Shielded: the check goes on when the customer leaves."""
     return await asyncio.shield(turn.harm) if turn.harm else "none"
 

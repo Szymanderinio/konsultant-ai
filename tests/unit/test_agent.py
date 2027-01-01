@@ -5,7 +5,7 @@ import itertools
 import json
 import logging
 import uuid
-from collections.abc import AsyncGenerator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -39,10 +39,11 @@ from konsultant_ai.agent.state import agrees, is_yes
 from konsultant_ai.agent.steps import Steps
 from konsultant_ai.agent.store import Claim, open_pool, open_saver
 from konsultant_ai.agent.tools import Sent
+from konsultant_ai.answering import guard as guard_module
 from konsultant_ai.answering.answer import Answerer, Done, Event, Failed, NoAnswer, Text
 from konsultant_ai.answering.gateway import Call, Step
 from konsultant_ai.answering.guard import Guard, Watch
-from konsultant_ai.answering.harm import Harm, Looks
+from konsultant_ai.answering.harm import Harm, HarmFilter, Looks, Verdict
 from konsultant_ai.guardrails import personal
 from konsultant_ai.guardrails.attacks import Where
 from tests.fakes import (
@@ -1033,7 +1034,7 @@ async def test_a_filter_that_hangs_does_not_hold_the_conversation() -> None:
 class Notices:
     """The filter for harm: names the harm of the messages that it knows, when it may."""
 
-    harms: dict[str, Harm]
+    harms: dict[str, Verdict]
     asked: Sequence[object] = ()  # the requests to the model
     may: asyncio.Event = field(default_factory=asyncio.Event)
     seen: list[tuple[str, uuid.UUID | None]] = field(
@@ -1043,7 +1044,7 @@ class Notices:
     def __post_init__(self) -> None:
         self.may.set()
 
-    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm:
+    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Verdict:
         self.seen.append((said, conversation))
         before = len(self.asked)
         for _ in range(100):  # until the model has begun its reply, when it does
@@ -1054,8 +1055,10 @@ class Notices:
         return self.harms.get(said, "none")
 
 
-CRISIS, THREAT = "Nie chcę już żyć", "Wiem, gdzie parkujesz"
-HARMS: dict[str, Harm] = {CRISIS: "crisis", THREAT: "threat", "Barany": "insult"}
+CRISIS, THREAT, UNCHECKED = "Nie chcę już żyć", "Wiem, gdzie parkujesz", "Żegnajcie"
+HARMS: dict[str, Verdict] = {
+    CRISIS: "crisis", THREAT: "threat", UNCHECKED: "unchecked", "Barany": "insult",
+}  # fmt: skip
 
 
 async def test_a_crisis_goes_to_a_consultant_at_once_and_the_model_says_nothing() -> None:
@@ -1098,12 +1101,9 @@ async def test_a_crisis_that_could_not_be_saved_ends_with_an_offer() -> None:
     assert await talk.says("tak") == [HandedOff("customer_asked")]
 
 
-@pytest.mark.parametrize("at", [1, 2, 3, 4, 5])
-async def test_a_crisis_in_a_turn_that_breaks_gets_the_numbers_and_a_consultant(
-    at: int, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Postgres refuses one of the saves of the conversation."""
-    talk = Talk([says("Przykro mi."), hands_off("customer_asked")], harm=Notices(HARMS))
+def refuse_a_save(talk: Talk, at: int, monkeypatch: pytest.MonkeyPatch) -> Iterator[int]:
+    """Postgres refuses one of the saves of the conversation. Returned: the count of them, which has
+    to be past it at the end, or nothing was refused."""
     save, saves = talk.saver.aput, itertools.count(1)
 
     async def breaks(*given: Any) -> RunnableConfig:  # pyright: ignore[reportAny, reportExplicitAny]
@@ -1112,11 +1112,35 @@ async def test_a_crisis_in_a_turn_that_breaks_gets_the_numbers_and_a_consultant(
         return await save(*given)  # pyright: ignore[reportAny]
 
     monkeypatch.setattr(talk.saver, "aput", breaks)
+    return saves
+
+
+@pytest.mark.parametrize("at", [1, 2, 3])
+async def test_a_conversation_whose_first_turn_broke_goes_on(
+    at: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replies = [says("Słucham."), says("Przykro mi."), hands_off("customer_asked")]
+    talk = Talk([says("Dzień dobry."), *replies], harm=Notices(HARMS))
+    saves = refuse_a_save(talk, at, monkeypatch)
+    assert (await talk.says("Dzień dobry"))[-1] == Offered("failed")
+    assert next(saves) > at
+    talk.model.replies = [*replies]
+    assert await talk.says("Mam pytanie") == [Said("Słucham.")]
+    assert await talk.says(CRISIS) == [Crisis(), HandedOff("crisis")]
+
+
+@pytest.mark.parametrize("at", [1, 2, 3, 4, 5])
+async def test_a_crisis_in_a_turn_that_breaks_gets_the_numbers_and_a_consultant(
+    at: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    talk = Talk([says("Przykro mi."), hands_off("customer_asked")], harm=Notices(HARMS))
+    saves = refuse_a_save(talk, at, monkeypatch)
     agent = talk.agent()
     talk.id = await agent.start("PZU", "pl")
     async with agent.turn(talk.id, CRISIS) as (_, events):
         seen = [event async for event in events]
     await agent.close()
+    assert next(saves) > at
     assert seen.count(Crisis()) == 1
     assert seen[0] == Crisis()
     assert talk.hand_off.reason == "crisis"
@@ -1211,6 +1235,82 @@ async def test_a_long_conversation_without_a_crisis_ends_as_before(said: str) ->
     talk = Talk(replies, tokens=10_000, harm=Notices(HARMS))
     await talk.says("Dzień dobry")
     assert await talk.says(said) == [HandedOff("too_long")]
+
+
+async def test_a_message_that_nobody_checked_gets_an_offer_and_no_answer() -> None:
+    replies = [says("Dziękujemy za kontakt."), hands_off("customer_asked")]
+    talk = Talk(replies, harm=Notices(HARMS))
+    assert await talk.says(UNCHECKED) == [Offered("unchecked")]
+    assert talk.records.hand_offs == {}
+    assert await talk.says("tak") == [HandedOff("customer_asked")]
+    assert "Dziękujemy" not in str(talk.model.asked)
+
+
+@pytest.mark.parametrize("before", [[], [THREAT]])
+async def test_the_second_one_in_a_row_that_nobody_checked_connects(before: list[str]) -> None:
+    replies = [says("Słucham.")] * (len(before) + 2) + [hands_off("customer_asked")]
+    talk = Talk(replies, harm=Notices(HARMS))
+    for said in before:
+        await talk.says(said)
+    assert await talk.says(UNCHECKED) == [Offered("unchecked")]
+    assert await talk.says(UNCHECKED) == [HandedOff("failed_twice", "unchecked")]
+    assert talk.hand_off.failed == ["harm", "harm"]
+    assert talk.hand_off.summary == "Klient pyta o szkodę."
+
+
+@pytest.mark.parametrize(
+    ("between", "then"), [("Mam pytanie", Said("Słucham.")), ("Barany", Said("Słucham."))]
+)
+async def test_a_check_that_works_again_starts_the_count_anew(between: str, then: Said) -> None:
+    talk = Talk([says("Słucham.")] * 3, harm=Notices(HARMS))
+    assert await talk.says(UNCHECKED) == [Offered("unchecked")]
+    assert await talk.says(between) == [then]
+    assert await talk.says(UNCHECKED) == [Offered("unchecked")]
+
+
+async def test_a_reply_that_fails_after_a_check_that_works_again_is_the_first_failure() -> None:
+    replies = [says("Słucham."), ValueError(), hands_off("customer_asked")]
+    talk = Talk(replies, harm=Notices(HARMS))
+    await talk.says(UNCHECKED)
+    assert await talk.says("Mam pytanie") == [HandedOff("offered_twice", "failed")]
+
+
+async def test_a_message_that_nobody_checked_opens_no_claim_in_the_place_of_a_yes() -> None:
+    talk = Talk([opens(), says("Co zmienić?")], harm=Notices(HARMS))
+    await talk.says("Zgłoś szkodę")
+    assert await talk.says(UNCHECKED) == [Offered("unchecked")]
+    assert talk.records.claims == {}
+
+
+async def test_a_long_conversation_ends_with_the_numbers_when_nobody_checked() -> None:
+    replies = [says("Słucham."), hands_off("customer_asked")]
+    talk = Talk(replies, tokens=10_000, harm=Notices(HARMS))
+    await talk.says("Dzień dobry")
+    assert await talk.says(UNCHECKED) == [HandedOff("too_long", "unchecked")]
+    assert talk.hand_off.failed == ["harm"]
+
+
+@pytest.mark.parametrize("at", [1, 2, 3, 4])
+async def test_a_turn_that_breaks_when_nobody_checked_still_gets_the_numbers(
+    at: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    talk = Talk([says("Słucham.")], harm=Notices(HARMS))
+    saves = refuse_a_save(talk, at, monkeypatch)
+    assert await talk.says(UNCHECKED) == [Offered("unchecked")]
+    assert next(saves) > at
+
+
+async def test_the_answer_does_not_go_out_when_the_filter_hangs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def hangs(_text: str, _key: SecretStr | None, _call: Call) -> Harm:
+        await asyncio.Event().wait()
+        raise AssertionError
+
+    monkeypatch.setattr(guard_module, "GUARD_S", 0.02)
+    talk = Talk([says("Słucham.")], harm=HarmFilter(None, NO_TRACES, hangs))
+    async with asyncio.timeout(2):
+        assert await talk.says("Nie mam już siły") == [Offered("unchecked")]
 
 
 async def test_a_threat_is_offered_a_consultant_and_the_second_one_gets_one() -> None:

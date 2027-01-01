@@ -29,7 +29,7 @@ from konsultant_ai.agent.steps import STORE_S, Answers, Records, StepModel, Step
 from konsultant_ai.agent.store import Claim, Conversation, Language, Store, open_pool, open_saver
 from konsultant_ai.answering.answer import Text
 from konsultant_ai.answering.guard import Watch
-from konsultant_ai.answering.harm import Harm, Looks
+from konsultant_ai.answering.harm import Looks, Verdict
 from konsultant_ai.guardrails.personal import Masked, hide, put_back, shown
 
 log = logging.getLogger(__name__)
@@ -124,7 +124,7 @@ class Agent:
                     yield found, events
             finally:
                 if harm:
-                    before = cast(State, cast(object, saved.values or first_state(None)))
+                    before = _begun(saved) or first_state(None)
                     after = asyncio.create_task(self._no_crisis_alone(harm, found, before))
                     self._running.add(after)
                     after.add_done_callback(self._running.discard)
@@ -141,7 +141,7 @@ class Agent:
             return Command(resume=Answer(yes=yes, said=other))
         if isinstance(words, bool):
             raise NothingToConfirmError
-        if saved.values:
+        if _begun(saved):
             return cast(State, cast(object, {"said": words}))
         return first_state(words)
 
@@ -150,7 +150,7 @@ class Agent:
         _ = await asyncio.gather(*self._running)
 
     async def _no_crisis_alone(
-        self, harm: asyncio.Task[Harm], conversation: Conversation, before: State
+        self, harm: asyncio.Task[Verdict], conversation: Conversation, before: State
     ) -> None:
         """After the turn, which hands a crisis over unless the customer left or a save broke. When
         the turn has done it, this changes nothing."""
@@ -185,7 +185,7 @@ class Agent:
         config: RunnableConfig,
         conversation: Conversation,
         said: str | bool | None,
-        harm: asyncio.Task[Harm] | None,
+        harm: asyncio.Task[Verdict] | None,
     ) -> AsyncGenerator[AgentEvent]:
         with propagate_attributes(session_id=str(conversation.id)):
             trace = self._traces.start_observation(name="turn", as_type="agent", input=said)
@@ -200,11 +200,12 @@ class Agent:
         except Exception as error:  # Postgres, or a fault of ours: the customer is not left alone
             log.warning("a turn failed: %s", type(error).__name__)
             _ = trace.update(level="ERROR", status_message=type(error).__name__)
-            if harm and await asyncio.shield(harm) == "crisis" and Crisis.__name__ not in seen:
+            verdict = await asyncio.shield(harm) if harm else "none"
+            if verdict == "crisis" and Crisis.__name__ not in seen:
                 seen.append(Crisis.__name__)
                 yield Crisis()
             if not seen or seen[-1] not in LAST:
-                yield Offered("failed")
+                yield Offered("unchecked" if verdict == "unchecked" else "failed")
         finally:
             _ = trace.update(output=seen)
             _ = trace.end()
@@ -232,6 +233,12 @@ class Agent:
             day = date.fromisoformat(claim["event_date"])
             yield ToConfirm(Claim(claim["policy_number"], day, claim["description"]))
             await self._store.claim_was_sent(turn.conversation)
+
+
+def _begun(saved: StateSnapshot) -> State | None:
+    """None also when the first turn broke before its first step. LangGraph shows what that turn
+    was given as if it was saved, and throws it away when the next one comes."""
+    return cast(State, cast(object, saved.values)) if saved.values.get("heard") else None
 
 
 async def _numbers_again() -> AsyncGenerator[AgentEvent]:

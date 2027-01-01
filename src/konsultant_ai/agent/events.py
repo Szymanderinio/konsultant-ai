@@ -16,6 +16,7 @@ type Because = Literal[
     "upset",
     "out_of_scope",
     "threat",
+    "unchecked",
 ]
 
 

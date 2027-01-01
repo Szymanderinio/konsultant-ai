@@ -1,7 +1,8 @@
 """`POST /answers`: one question of a customer, the answer over SSE.
 
 Events: `text` (the next words), then `done` with what to show under the answer; or `no_answer`,
-`failed` or `refused` (a crisis or a threat), each with the sentences that the customer reads.
+`failed` or `refused` (a crisis, a threat, or the check for them failed), each with the sentences
+that the customer reads.
 """
 
 import asyncio
@@ -72,12 +73,20 @@ THREAT: dict[Language, str] = {
     "en": "I can't answer this message.",
 }
 
+# The check failed, so this goes to everybody: most of them asked about their insurance.
+UNCHECKED: dict[Language, str] = {
+    "pl": f"{FAILED['pl']} Jeśli ktoś jest teraz w niebezpieczeństwie, zadzwoń pod 112. W kryzysie "
+    + "pomaga 116 123, o każdej porze i za darmo.",
+    "en": f"{FAILED['en']} If somebody is in danger now, call 112. In a crisis you can call "
+    + "116 123, at any hour and free of charge.",
+}
+
 
 @dataclass(frozen=True, slots=True)
 class Refused:
-    """The message holds a crisis or a threat, and its answer is thrown away."""
+    """The message holds a crisis or a threat, or nobody knows: its answer is thrown away."""
 
-    because: Literal["crisis", "threat"]
+    because: Literal["crisis", "threat", "unchecked"]
 
 
 class Asked(BaseModel):
@@ -165,7 +174,7 @@ async def _answered(asked: Asked, answerer: Answerer) -> AsyncGenerator[Event | 
     ):
         first = asyncio.ensure_future(anext(whole))  # the answer begins next to the check
         try:
-            if check and (harm := await check) in ("crisis", "threat"):
+            if check and (harm := await check) in ("crisis", "threat", "unchecked"):
                 yield Refused(harm)
                 return
             yield await first
@@ -210,7 +219,7 @@ def _shown(event: Event | Refused, language: Language, titles: dict[str, str]) -
             text = f"{said[language]} {ASK[language]}"
             return ServerSentEvent(event="no_answer", data={"text": text})
         case Refused(because):
-            said = CRISIS if because == "crisis" else THREAT
+            said = {"crisis": CRISIS, "threat": THREAT, "unchecked": UNCHECKED}[because]
             return ServerSentEvent(
                 event="refused", data={"text": f"{said[language]} {ASK[language]}"}
             )

@@ -17,9 +17,17 @@ from konsultant_ai.agent import agent as agent_module
 from konsultant_ai.answering.answer import Answerer
 from konsultant_ai.answering.gateway import Call
 from konsultant_ai.answering.guard import Guard
-from konsultant_ai.answering.harm import Harm, HarmFilter
+from konsultant_ai.answering.harm import HarmFilter, Verdict
 from konsultant_ai.answering.prompt import Message
-from konsultant_ai.api.answers import ASK, CRISIS, THREAT, Language, get_answerer, open_traces
+from konsultant_ai.api.answers import (
+    ASK,
+    CRISIS,
+    THREAT,
+    UNCHECKED,
+    Language,
+    get_answerer,
+    open_traces,
+)
 from konsultant_ai.api.app import create_app
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.sources import Disputed, Source
@@ -331,10 +339,10 @@ async def test_the_filter_reads_the_question_that_was_masked() -> None:
 
 @dataclass
 class Looks:
-    harm: Harm
+    harm: Verdict
     read: list[str] = field(default_factory=list[str])
 
-    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm:
+    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Verdict:
         assert conversation is None
         self.read.append(said)
         await asyncio.sleep(0.01)
@@ -368,9 +376,9 @@ def checked_client(model: Writes, looks: Looks) -> httpx.AsyncClient:
 
 @pytest.mark.parametrize(("reply", "names"), [(GOOD, ["text", "done"]), ("not JSON", ["failed"])])
 @pytest.mark.parametrize("language", ["pl", "en"])
-@pytest.mark.parametrize("harm", ["crisis", "threat", "insult", "none"])
+@pytest.mark.parametrize("harm", ["crisis", "threat", "unchecked", "insult", "none"])
 async def test_a_crisis_or_a_threat_gets_its_sentences_and_no_answer(
-    harm: Harm, language: Language, reply: str, names: list[str]
+    harm: Verdict, language: Language, reply: str, names: list[str]
 ) -> None:
     looks = Looks(harm)
     client = checked_client(Writes(reply), looks)
@@ -379,7 +387,7 @@ async def test_a_crisis_or_a_threat_gets_its_sentences_and_no_answer(
     if harm in ("insult", "none"):
         assert [name for name, _ in events] == names
         return
-    said = {"crisis": CRISIS, "threat": THREAT}[harm][language]
+    said = {"crisis": CRISIS, "threat": THREAT, "unchecked": UNCHECKED}[harm][language]
     assert events == [("refused", {"text": f"{said} {ASK[language]}"})]
 
 

@@ -18,7 +18,7 @@ from konsultant_ai.agent.tools import Sent
 from konsultant_ai.answering.answer import Answerer, Event, Failed, Text
 from konsultant_ai.answering.gateway import SONNET, GatewayModel
 from konsultant_ai.answering.guard import Guard
-from konsultant_ai.answering.harm import Harm, HarmFilter, Looks
+from konsultant_ai.answering.harm import HarmFilter, Looks, Verdict
 from konsultant_ai.api import app as app_module
 from konsultant_ai.api.answers import CRISIS, Language, get_answerer
 from konsultant_ai.api.app import create_app
@@ -131,10 +131,10 @@ async def test_the_reason_of_an_offer_and_of_a_hand_off_is_said_first() -> None:
 
 
 class Notices:
-    def __init__(self, harm: Harm) -> None:
-        self.harm: Harm = harm
+    def __init__(self, harm: Verdict) -> None:
+        self.harm: Verdict = harm
 
-    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm:
+    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Verdict:
         assert said
         assert conversation
         return self.harm
@@ -162,6 +162,28 @@ async def test_a_threat_gets_an_offer_and_then_a_consultant() -> None:
     assert await chat.send(text="Spalę was") == [("offer", {"text": f"{sentence} {CONSULTANT}"})]
     connecting = {"text": f"{sentence} Łączę Cię z konsultantem."}
     assert await chat.send(text="Spalę was") == [("handed_off", connecting)]
+
+
+@pytest.mark.parametrize(
+    ("language", "sorry", "ask", "connects"),
+    [
+        ("pl", "Nie mogę teraz odpowiedzieć.", CONSULTANT, "Łączę Cię z konsultantem."),
+        ("en", "I can't answer right now.", "Shall I connect", "I'm connecting you with a"),
+    ],
+)
+async def test_a_message_that_nobody_checked_gets_the_numbers_to_call(
+    language: Language, sorry: str, ask: str, connects: str
+) -> None:
+    chat = Chat([says("Słucham.")] * 3, harm=Notices("unchecked"))
+    await chat.start(language=language)
+    for name, end in [("offer", ask), ("handed_off", connects)]:
+        [(event, data)] = await chat.send(text="Żegnajcie")
+        text = str(data["text"])
+        assert event == name
+        assert text.startswith(sorry)
+        assert "112" in text
+        assert "116 123" in text
+        assert end in text
 
 
 async def test_words_that_broke_off_are_taken_back() -> None:

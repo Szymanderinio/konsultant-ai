@@ -38,6 +38,7 @@ from konsultant_ai.api.answers import (
     FAILED,
     NO_ANSWER,
     THREAT,
+    UNCHECKED,
     Language,
     done,
     get_answerer,
@@ -85,6 +86,7 @@ WHY: dict[Because, dict[Language, str]] = {
         "en": "I can't do that for you.",
     },
     "threat": THREAT,
+    "unchecked": UNCHECKED,
 }
 
 

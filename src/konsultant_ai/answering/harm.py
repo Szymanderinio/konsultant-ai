@@ -18,6 +18,7 @@ from konsultant_ai.answering.guard import about, checked
 log = logging.getLogger(__name__)
 
 type Harm = Literal["crisis", "threat", "insult", "none"]
+type Verdict = Harm | Literal["unchecked"]  # the check failed: nobody knows what is in it
 
 # With the effort "low" it missed threats that are only hinted at.
 CHECKS_WITH = replace(HAIKU, effort="medium")
@@ -79,7 +80,7 @@ async def harm_in(text: str, key: SecretStr | None, call: Call) -> Harm:
 
 
 class Looks(Protocol):
-    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm: ...
+    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Verdict: ...
 
 
 class HarmFilter:
@@ -88,8 +89,7 @@ class HarmFilter:
         self._traces: Langfuse = traces
         self._ask: Ask = ask
 
-    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Harm:
-        """Also "none" when the check failed: the message goes on, and the log says so."""
+    async def look(self, said: str, conversation: uuid.UUID | None = None) -> Verdict:
         check = checked(self._traces, "harm filter", CHECKS_WITH.name, said, conversation)
         try:
             async with check as (call, step):
@@ -100,12 +100,13 @@ class HarmFilter:
                     _ = step.update(level="WARNING", status_message=f"a {harm}, for a person")
                 return harm
         except Exception as error:
-            log.warning("a message was not checked for harm: %s", type(error).__name__)
-            return "none"
+            named = (conversation, type(error).__name__)
+            log.warning("a message was not checked for harm, conversation %s: %s", *named)
+            return "unchecked"
 
 
 @asynccontextmanager
-async def looking(harms: Looks | None, said: str) -> AsyncGenerator[asyncio.Task[Harm] | None]:
+async def looking(harms: Looks | None, said: str) -> AsyncGenerator[asyncio.Task[Verdict] | None]:
     """The check of a question without a conversation, next to its answer. It ends with the answer,
     because nobody can be told when the customer has left."""
     if harms is None:
