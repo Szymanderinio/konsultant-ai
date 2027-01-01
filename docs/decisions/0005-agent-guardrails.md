@@ -73,7 +73,7 @@ The bash hook stops mistakes, not an adversary. Known misses, by design:
 - another way to GitHub than `git push` and `gh`: `git send-pack`, `curl` to its API;
 - a merge or a revert without a conflict: git runs no `pre-commit` hook for it, so `make ci` is what stops red tests;
 - input with unbalanced quotes (`cat ".env`), passed rather than guessed;
-- a script whose folder the line does not say: a name from a loop (`for f in ...; do python3 $f`), `uv run --directory`, or a `cd` before `bash -c`;
+- a script whose folder the line does not say: a name from a loop (`for f in ...; do python3 $f`), a `cd` before `bash -c`, or `uv run` with `--directory`, with another option that has a value, or with a variable;
 - a script with the name of an installed package (`build.py`), and every name when the first `python3` is older than 3.10: it has no list of its modules.
 
 False alarms it keeps on purpose: a `cd` inside brackets, which the guard takes for the rest of the line too; a heredoc fed to `python3 -` that mentions `.env` (the guard cannot

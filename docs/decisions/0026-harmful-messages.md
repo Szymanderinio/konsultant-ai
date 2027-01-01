@@ -177,8 +177,11 @@ nobody when the model only wrote "I am connecting you"; that was so before this 
 
 - A message that is only "tak" or "yes", right after the offer, connects before the model is asked. When the model has asked something after the offer, the
   model reads the yes.
-- When the model offers a person again and the customer has just agreed in other words, or has named a consultant or a person, code connects
-  (`agrees` in `agent/state.py`). That is a short list of words: other words get the question once more, and a plain yes always connects.
+- When the model offers a person again and the customer has just agreed in other words ("Tak, poproszę", "ok", "Chcę człowieka"), code connects. Every word of the
+  message has to be on a short list (`agrees` in `agent/state.py`). A first list looked only at the first word, or for a person anywhere: it took "Ok, ile mam
+  dni" and "Potrąciłem człowieka" for an agreement, and 30 of our 1380 test messages. This one takes none of them (the owner, 2027-01-01).
+- **Limit:** "Nie chcę bota, dajcie mi konsultanta" is left to the model. When it writes another reason, the customer reads the question once more.
+- **Limit:** when the turn with the offer could not be saved, code does not know of it, and the model reads the yes.
 
 ## Alternatives
 

@@ -2,12 +2,14 @@
 
 import asyncio
 import itertools
+import json
 import logging
 import uuid
 from collections.abc import AsyncGenerator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any, override
+from pathlib import Path
+from typing import Any, cast, override
 
 import pytest
 from langchain_core.runnables import RunnableConfig
@@ -31,7 +33,7 @@ from konsultant_ai.agent.events import (
 )
 from konsultant_ai.agent.graph import build
 from konsultant_ai.agent.handoff import HandOff
-from konsultant_ai.agent.state import first_state, is_yes
+from konsultant_ai.agent.state import agrees, first_state, is_yes
 from konsultant_ai.agent.steps import Steps
 from konsultant_ai.agent.store import Claim, open_pool, open_saver
 from konsultant_ai.agent.tools import Sent
@@ -1252,7 +1254,7 @@ async def test_a_yes_to_an_offer_that_no_message_shows_connects(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A message that could not be masked is not saved, so the last one is of the assistant."""
-    talk = Talk([says("Słucham."), says("Już łączę.")])
+    talk = Talk([says("W czym pomóc?"), says("Już łączę.")])
     await talk.says("Dzień dobry")
     with monkeypatch.context() as patched:
         patched.setattr(personal, "mask", None)
@@ -1260,10 +1262,15 @@ async def test_a_yes_to_an_offer_that_no_message_shows_connects(
     assert await talk.says("tak") == [HandedOff("customer_asked")]
 
 
+async def test_a_yes_after_an_offer_and_a_statement_connects() -> None:
+    both = calls(("search_terms", {"question": "?"}), *CHECK)
+    talk = Talk([both, says("Polisa jest ważna."), says("Już łączę.")], [NOTHING_FOUND])
+    await talk.says("Ile mam dni i czy polisa jest ważna?")
+    assert await talk.says("tak") == [HandedOff("customer_asked")]
+
+
 async def test_a_yes_to_what_was_asked_after_the_offer_is_read_by_the_model() -> None:
-    both = calls(
-        ("search_terms", {"question": "?"}), ("check_policy", {"policy_number": POLICY.number})
-    )
+    both = calls(("search_terms", {"question": "?"}), *CHECK)
     talk = Talk([both, says("Jest ważna. Otworzyć szkodę?"), opens()], [NOTHING_FOUND])
     seen = await talk.says("Ile mam dni i czy polisa jest ważna?")
     assert seen == [Checking(), Offered("not_in_terms"), Said("Jest ważna. Otworzyć szkodę?")]
@@ -1275,8 +1282,9 @@ async def test_a_yes_to_what_was_asked_after_the_offer_is_read_by_the_model() ->
     [
         *[(said, True) for said in ("Tak, poproszę", "ok", "Poproszę konsultanta", "Yes please")],
         *[(said, True) for said in ("Chcę człowieka", "Czy mogę rozmawiać z człowiekiem?")],
-        *[(said, False) for said in ("Nie chcę konsultanta", "Dobrze, a ile mam dni?")],
-        *[(said, False) for said in ("Zmień mi adres", "...")],
+        *[(said, False) for said in ("Nie chcę konsultanta", "Bez konsultanta", "...")],
+        *[(said, False) for said in ("Ok, ile mam dni", "Tak wygląda wasza pomoc")],
+        ("Potrąciłem człowieka na pasach", False),
     ],
 )
 async def test_a_customer_who_agrees_in_other_words_is_not_asked_again(
@@ -1287,6 +1295,18 @@ async def test_a_customer_who_agrees_in_other_words_is_not_asked_again(
     await talk.says(THREAT)
     connected = [HandedOff("customer_asked", "upset")]
     assert await talk.says(said) == (connected if agrees else [Offered("upset")])
+
+
+def test_no_message_of_the_test_sets_is_taken_for_an_agreement() -> None:
+    sets = Path(__file__).parents[2] / "eval"
+    files = [*sets.glob("harm*.jsonl"), *sets.glob("wants*.jsonl")]
+    texts = [
+        cast(dict[str, str], json.loads(line))["text"]
+        for file in files
+        for line in file.read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(texts) == 1380
+    assert [text for text in texts if agrees(text)] == []
 
 
 @pytest.mark.parametrize("why", ["no_answer_twice", "failed_twice"])

@@ -324,6 +324,8 @@ def test_asks_before_destroying_uncommitted_work(command: str) -> None:
         "for f in {work}/scripts/*.py; do python3 $f; done",
         "uv run --directory {work}/scripts python page.py",
         "cd {work}/scripts; bash -c 'python3 page.py'",
+        "uv run --group corpus {work}/scripts/page.py",
+        "F={work}/scripts/page.py; uv run $F",
     ],
 )
 def test_known_misses_listed_in_decision_0005(command: str, work: Path) -> None:

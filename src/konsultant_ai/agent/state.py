@@ -26,9 +26,12 @@ class SavedClaim(TypedDict):
 
 
 YES = {"tak", "yes"}
-AGREED = YES | {"ok", "okej", "okay", "dobrze", "jasne", "poproszę", "proszę", "sure", "please"}
-REFUSED = {"nie", "no", "not", "don't"}
-PERSON = ("konsultant", "człowiek", "consultant", "human", "person")
+AGREEING = {
+    *YES, "ok", "okej", "okay", "dobrze", "jasne", "poproszę", "proszę", "chcę", "czy", "mogę",
+    "rozmawiać", "połącz", "mnie", "z", "konsultantem", "konsultanta", "człowiekiem", "człowieka",
+    "sure", "please", "i", "want", "connect", "me", "to", "talk", "with", "a", "consultant",
+    "human", "person",
+}  # fmt: skip
 
 
 class Answer(TypedDict):
@@ -119,12 +122,10 @@ def is_yes(said: str) -> bool:
 
 
 def agrees(said: str) -> bool:
-    """To a person, in other words than a yes. A list of words, so it only counts next to a model
-    that wants a person too."""
+    """To a person, in other words than a yes: nothing else is in the message, so a question or a
+    story is not taken for it ("Ok, ile mam dni", "Potrąciłem człowieka")."""
     words: list[str] = re.findall(r"[\w']+", said.casefold())
-    if not words or REFUSED & set(words):
-        return False
-    return (words[0] in AGREED and "?" not in said) or any(w.startswith(PERSON) for w in words)
+    return bool(words) and AGREEING.issuperset(words)
 
 
 def says_yes_to_the_offer(state: State) -> bool:
@@ -132,7 +133,8 @@ def says_yes_to_the_offer(state: State) -> bool:
     that could not be masked is not in the history, and its offer is the last thing said."""
     if not state["offered"] or not is_yes(state["said"] or ""):
         return False
-    asked_since = state["messages"][-1]["role"] == "assistant"
+    last = state["messages"][-1]
+    asked_since = last["role"] == "assistant" and "?" in str(last.get("content"))
     return not asked_since or bool(state["failures"].get("masking"))
 
 
