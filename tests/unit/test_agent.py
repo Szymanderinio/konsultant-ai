@@ -988,6 +988,27 @@ async def test_a_turn_that_breaks_after_a_failed_masking_still_gets_the_numbers(
     assert next(saves) > at
 
 
+async def test_a_hand_off_that_breaks_after_a_failed_masking_still_gives_the_numbers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    talk = Talk([])
+    monkeypatch.setattr(personal, "mask", None)
+    talk.records.broken = {"hand_off"}
+    for _ in range(2):
+        assert await talk.says(PERSONAL) == [Offered("unchecked")]
+    talk.records.broken = set()
+    assert await talk.says(PERSONAL) == [HandedOff("failed_twice", "unchecked")]
+
+
+async def test_a_failed_masking_in_a_long_conversation_gives_the_numbers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    talk = Talk([says("Słucham.")], tokens=10_000)
+    await talk.says("Dzień dobry")
+    monkeypatch.setattr(personal, "mask", None)
+    assert await talk.says(PERSONAL) == [Offered("unchecked")]
+
+
 async def test_a_failed_masking_and_a_failed_check_are_two_failures_in_a_row(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

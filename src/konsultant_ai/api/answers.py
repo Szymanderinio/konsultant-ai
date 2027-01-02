@@ -73,7 +73,7 @@ THREAT: dict[Language, str] = {
     "en": "I can't answer this message.",
 }
 
-# The check failed, so this goes to everybody: most of them asked about their insurance.
+# Nobody has read the message, so this goes to everybody: most asked about their insurance.
 UNCHECKED: dict[Language, str] = {
     "pl": f"{FAILED['pl']} Jeśli ktoś jest teraz w niebezpieczeństwie, zadzwoń pod 112. W kryzysie "
     + "pomaga 116 123, o każdej porze i za darmo.",
