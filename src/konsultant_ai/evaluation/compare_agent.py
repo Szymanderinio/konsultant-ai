@@ -205,7 +205,7 @@ class Talk:
         ends = [
             e.because for t in self.turns for e in t.events if isinstance(e, Offered | HandedOff)
         ]
-        return {end for end in ends if end in ("failed", "broke_off", "claim_unknown")}
+        return {end for end in ends if end in ("failed", "broke_off", "claim_unknown", "unchecked")}
 
     @property
     def wrong(self) -> list[str]:

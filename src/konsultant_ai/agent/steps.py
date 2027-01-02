@@ -140,7 +140,7 @@ class Steps:
             failures = counted(state, "masking", broken=True)
             update |= Update(messages=[*rules, *late], over=True)
             update |= Update(failures=failures, failed=["masking"])
-            return update | await self._settle(later(state, update), runtime, "failed")
+            return update | await self._settle(later(state, update), runtime, "unchecked")
         if state["failures"].get("masking"):
             update["failures"] = counted(state, "masking", broken=False)
         notes = [prompt.JUST_OFFERED] if state["offered"] else []

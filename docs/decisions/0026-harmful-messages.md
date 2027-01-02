@@ -136,7 +136,7 @@ Not chosen: the crisis alone; a third question on new messages; nothing.
 | Crisis | The crisis text, and the conversation goes to a consultant with the reason `crisis` and a summary | The crisis text and the question whether to connect a consultant |
 | Threat | "I can't answer this message" and the offer of a consultant; the second threat in the conversation hands it over (`threat_twice`) | The same sentence and the same question |
 | Insult, none | The answer | The answer |
-| The check failed or took over 5 s | "I can't answer right now", 112 and 116 123, and the offer of a consultant; the second time in a row the conversation goes to one (`failed_twice`) | The same sentences and the same question |
+| The check failed or took over 5 s, or the message could not be masked | "I can't answer right now", 112 and 116 123, and the offer of a consultant; the second time in a row the conversation goes to one (`failed_twice`) | The same sentences and the same question |
 
 - The model starts its reply at once, and the first word waits for the verdict. A reply to a crisis, a threat or a message that could not be checked is thrown away, and no tool runs before the verdict.
 - A crisis comes before the limit on the length of a conversation. Its text is sent before the hand-off is saved, and also when a save of the conversation breaks.
@@ -146,7 +146,7 @@ Not chosen: the crisis alone; a third question on new messages; nothing.
 - After a hand-off for a crisis every later message gets the numbers again, because no consultant reads the conversation yet. After any other hand-off a message is
   refused with 409.
 - The first threat hands the conversation over when it comes right after another offer: until then two offers in a row connect.
-- Not checked: a button; a message that is only "yes"; a message that could not be masked, which nothing reads; a message after a hand-off; a message sent
+- Not checked: a button; a message that is only "yes"; a message that could not be masked, which nothing reads and which gets the numbers; a message after a hand-off; a message sent
   while another one of the conversation is being answered, which is refused with 409. When Postgres does not answer at the start of a turn, the message is refused or counts as not masked.
 - A crisis and a threat are in the log, never with the words, and with the number of the conversation when there is one; an insult is only in Langfuse.
 
@@ -198,11 +198,25 @@ the choice, and Dify lets it through and logs it.
   an outage of Haiku would send every customer there; the message goes on, as before.
 - The price: an ordinary customer has to write again. In the test of the filter the slowest check took 3.74 s, under the limit of 5 s. How often a check fails for real
   customers is not known.
-- Next to another offer it connects at once, because two offers in a row do: an ordinary offer and then a failed check, or the other way round.
+- Next to another offer it connects at once, because two offers in a row do: an ordinary offer and then a failed check, or the other way round. Right after
+  a threat the third one does.
 - Tried on the running service with a key that the API refuses: the first message got the text, the second a consultant, a single question the text.
 - **Limit:** the next message is checked alone. When a crisis was in the one that nobody checked and the next one is "Halo?", the model answers, with both in
   front of it. The customer has the numbers and the offer by then, unless they left before the verdict and came back: then they have seen neither. What the
   model writes is not measured.
+
+**A message that could not be masked** (the owner, 2027-01-02) gets the same text with the numbers. It was stopped before, which stays, but the customer read only "I can't answer
+right now" and the offer, although the message had not been checked for a crisis.
+
+- Three of the four tools read on 2027-01-02 stop a message whose masking failed: LiteLLM with Presidio when entities to mask are set (`_fail_on_invalid_response` in `presidio.py`), the
+  AI sanitizer of Kong (`stop_on_error` is true unless changed) and the policy of MuleSoft for Bedrock Guardrails (503). Portkey lets it through unless `failOnError` is set.
+- The numbers in that message are our own choice: a search found no company that writes what its customers read then. The nearest is
+  [Wysa](https://blogs.wysa.io/blog/wysa-news/ai-detects-82-of-mental-health-app-users-in-crisis-finds-wysas-global-study-released-on-the-role-of-ai-to-detect-and-manage-distress), an app for mental
+  health, whose SOS button is on the home screen whatever its AI notices: by its own count users reported 18% of the crises themselves.
+- The price: when the masking is down, every customer reads the numbers, most of them for no reason.
+- Tried on the running service with a masking that always fails: the first message got the text, the second a consultant, a single question the text.
+- **Limit:** the next message is read alone: the one that could not be masked is not saved, so neither the model nor the consultant sees it.
+- **Limit:** when Postgres fails the masking and then does not give the conversation either, the message is refused with 503, without the numbers.
 
 ## Alternatives
 

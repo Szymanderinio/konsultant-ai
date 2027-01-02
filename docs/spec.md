@@ -396,7 +396,7 @@ A filter lowers the risk of an attack; what stops the harm is the code, which op
   sees the originals. The policy number stays, because `check_policy` and `open_claim` need it. Names stay until a better
   model than `pl_core_news_sm` is measured.
 - The filter fails or is late: the message goes on, and the log says that it was not checked. The masking fails: the
-  message stops there, and the customer is offered a consultant.
+  message stops there, and the customer gets the numbers 112 and 116 123 and the offer of a consultant (since 2027-01-02).
 
 **Criteria:**
 

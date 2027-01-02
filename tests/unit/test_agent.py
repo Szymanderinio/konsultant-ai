@@ -948,7 +948,7 @@ async def test_a_message_that_cannot_be_masked_is_read_by_nobody(
     agent = talk.agent(traces.client)
     talk.id = await agent.start("PZU", "pl")
     async with asyncio.timeout(2), agent.turn(talk.id, PERSONAL) as (_, events):
-        assert [event async for event in events] == [Offered("failed")]
+        assert [event async for event in events] == [Offered("unchecked")]
     assert talk.model.asked == []
     for place in (str([*talk.saver.list(None)]), str(traces.steps()), caplog.text):
         assert not [number for number in NUMBERS if number in place]
@@ -962,7 +962,7 @@ async def test_a_yes_after_a_failed_masking_is_a_yes_to_the_consultant(
     await talk.says("Zgłoś szkodę")
     with monkeypatch.context() as patched:
         patched.setattr(personal, "mask", None)
-        assert await talk.says(PERSONAL) == [Offered("failed")]
+        assert await talk.says(PERSONAL) == [Offered("unchecked")]
     assert await talk.says("tak") == [HandedOff("customer_asked")]
     assert talk.records.claims == {}
 
@@ -972,9 +972,51 @@ async def test_a_masking_that_fails_twice_connects_a_consultant(
 ) -> None:
     talk = Talk([])
     monkeypatch.setattr(personal, "mask", None)
-    assert await talk.says(PERSONAL) == [Offered("failed")]
-    assert await talk.says(PERSONAL) == [HandedOff("failed_twice", "failed")]
+    assert await talk.says(PERSONAL) == [Offered("unchecked")]
+    assert await talk.says(PERSONAL) == [HandedOff("failed_twice", "unchecked")]
     assert talk.hand_off.failed == ["masking", "masking"]
+
+
+@pytest.mark.parametrize("at", [1, 2, 3])
+async def test_a_turn_that_breaks_after_a_failed_masking_still_gets_the_numbers(
+    at: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    talk = Talk([], harm=Notices(HARMS))
+    monkeypatch.setattr(personal, "mask", None)
+    saves = refuse_a_save(talk, at, monkeypatch)
+    assert await talk.says(PERSONAL) == [Offered("unchecked")]
+    assert next(saves) > at
+
+
+async def test_a_hand_off_that_breaks_after_a_failed_masking_still_gives_the_numbers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    talk = Talk([])
+    monkeypatch.setattr(personal, "mask", None)
+    talk.records.broken = {"hand_off"}
+    for _ in range(2):
+        assert await talk.says(PERSONAL) == [Offered("unchecked")]
+    talk.records.broken = set()
+    assert await talk.says(PERSONAL) == [HandedOff("failed_twice", "unchecked")]
+
+
+async def test_a_failed_masking_in_a_long_conversation_gives_the_numbers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    talk = Talk([says("Słucham.")], tokens=10_000)
+    await talk.says("Dzień dobry")
+    monkeypatch.setattr(personal, "mask", None)
+    assert await talk.says(PERSONAL) == [Offered("unchecked")]
+
+
+async def test_a_failed_masking_and_a_failed_check_are_two_failures_in_a_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    talk = Talk([says("Słucham.")], harm=Notices(HARMS))
+    assert await talk.says(UNCHECKED) == [Offered("unchecked")]
+    monkeypatch.setattr(personal, "mask", None)
+    assert await talk.says(PERSONAL) == [HandedOff("failed_twice", "unchecked")]
+    assert talk.hand_off.failed == ["harm", "masking"]
 
 
 async def test_a_masking_that_works_in_between_starts_the_count_again(
@@ -986,7 +1028,7 @@ async def test_a_masking_that_works_in_between_starts_the_count_again(
             if said != "Halo":
                 patched.setattr(personal, "mask", None)
             seen = await talk.says(said)
-        assert seen == [Said("Słucham.") if said == "Halo" else Offered("failed")]
+        assert seen == [Said("Słucham.") if said == "Halo" else Offered("unchecked")]
 
 
 @dataclass
@@ -1360,7 +1402,7 @@ async def test_a_yes_to_an_offer_that_no_message_shows_connects(
     await talk.says("Dzień dobry")
     with monkeypatch.context() as patched:
         patched.setattr(personal, "mask", None)
-        assert await talk.says(PERSONAL) == [Offered("failed")]
+        assert await talk.says(PERSONAL) == [Offered("unchecked")]
     assert await talk.says("tak") == [HandedOff("customer_asked")]
 
 

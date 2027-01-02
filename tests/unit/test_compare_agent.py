@@ -151,7 +151,7 @@ def test_a_second_offer_is_seen() -> None:
     assert replace(once, turns=once.turns * 2).wrong == ["offered in turns [1, 2]"]
 
 
-@pytest.mark.parametrize("because", ["failed", "broke_off", "claim_unknown"])
+@pytest.mark.parametrize("because", ["failed", "broke_off", "claim_unknown", "unchecked"])
 def test_a_run_in_which_something_broke_is_not_good(because: Because) -> None:
     """The offer comes in its turn, and says nothing about the agent."""
     wants = SCRIPT.model_copy(update={"offer_turn": 1, "tools": [], "claims": []})

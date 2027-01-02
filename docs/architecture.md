@@ -23,6 +23,7 @@ flowchart LR
   A -->|claims, hand-offs, saved steps| PG
   M -->|nobody waits for it| G[filter for attacks<br/>Claude Haiku] -->|an alarm| T
   M -->|the answer waits for it| HARM[filter for harm<br/>Claude Haiku] -->|a crisis, a threat<br/>or no verdict| PERSON[fixed text, and a<br/>consultant or the offer of one]
+  M -->|it failed: nobody<br/>reads the message| PERSON
   API --> H[readiness probes] --> QD[(Qdrant)]
   H --> RD[(Redis)]
   H --> PG[(Postgres)]

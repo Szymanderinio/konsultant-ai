@@ -82,8 +82,8 @@ flowchart LR
 - **Claude Haiku reads messages for attacks and for harm.** An attack is only logged
   ([0024](docs/decisions/0024-attack-filter.md)); a crisis gets 112, 116 123 and a hand-off
   ([0026](docs/decisions/0026-harmful-messages.md)).
-- **A failure has a plan.** Every step has a deadline. After three failures in a row the customer
-  is offered a person ([decision 0023](docs/decisions/0023-no-weak-backup.md)).
+- **A failure has a plan.** Every step has a deadline. A failure offers a person, the second
+  in a row connects one ([decision 0023](docs/decisions/0023-no-weak-backup.md)).
 - **A conversation survives a restart.** Postgres has every step.
 
 **Tech:** Python 3.14, FastAPI, LangGraph, LiteLLM, Langfuse, Qdrant, Postgres, sentence-transformers, spaCy,

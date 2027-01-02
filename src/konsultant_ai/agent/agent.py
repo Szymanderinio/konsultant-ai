@@ -205,7 +205,8 @@ class Agent:
                 seen.append(Crisis.__name__)
                 yield Crisis()
             if not seen or seen[-1] not in LAST:
-                yield Offered("unchecked" if verdict == "unchecked" else "failed")
+                unchecked = turn.unread or verdict == "unchecked"
+                yield Offered("unchecked" if unchecked else "failed")
         finally:
             _ = trace.update(output=seen)
             _ = trace.end()
