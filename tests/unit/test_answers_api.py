@@ -306,19 +306,21 @@ async def test_personal_data_of_a_question_reaches_no_model_trace_or_log(
         assert not [number for number in numbers if number in place]
 
 
-async def test_a_question_that_cannot_be_masked_is_not_asked(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize("language", ["pl", "en"])
+async def test_a_question_that_cannot_be_masked_gets_the_numbers_and_is_not_asked(
+    language: Language, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     def fails(text: str, _originals: Mapping[str, str]) -> personal.Masked:
         raise ValueError(text)
 
     monkeypatch.setattr(personal, "mask", fails)
     search = Search()
-    [(name, data)] = await ask(client_for(GOOD, search), insurer="PZU", question="601 234 567?")
-    assert (name, search.asked) == ("failed", [])
+    client = client_for(GOOD, search)
+    events = await ask(client, insurer="PZU", question="601 234 567?", language=language)
+    assert events == [("refused", {"text": f"{UNCHECKED[language]} {ASK[language]}"})]
+    assert search.asked == []
     assert "the masking failed: ValueError" in caplog.text
     assert "601 234 567" not in caplog.text
-    assert "Czy połączyć Cię z konsultantem?" in str(data)
 
 
 async def test_the_filter_reads_the_question_that_was_masked() -> None:

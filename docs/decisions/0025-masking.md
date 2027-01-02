@@ -44,7 +44,8 @@ between two pieces of the stream. `/answers` keeps nothing.
 hand-off hold only placeholders, and the view `for_consultant` joins them. The originals of a conversation can be deleted
 without touching the rest; no job deletes them yet.
 
-**When it fails,** nobody reads the message, and the customer is offered a consultant. It fails after 1 second of searching, after 2 with the
+**When it fails,** nobody reads the message, the filter for harm included, so the customer gets the numbers 112 and 116 123 and the offer of a
+consultant ([0026](0026-harmful-messages.md), "A message that could not be masked"). It fails after 1 second of searching, after 2 with the
 wait for a free thread, and in a conversation after 5 with the table of the originals. In a conversation the second failure in a
 row connects the consultant; `/answers` has no memory, so it offers one each time.
 

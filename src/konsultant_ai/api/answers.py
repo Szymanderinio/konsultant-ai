@@ -18,7 +18,7 @@ from langfuse import Langfuse
 from pydantic import BaseModel, Field
 from qdrant_client import AsyncQdrantClient
 
-from konsultant_ai.answering.answer import Answerer, Done, Event, Failed, NoAnswer, Text
+from konsultant_ai.answering.answer import Answerer, Done, Event, NoAnswer, Text
 from konsultant_ai.answering.gateway import ANSWERS_WITH, GatewayModel
 from konsultant_ai.answering.guard import Guard
 from konsultant_ai.answering.harm import HarmFilter, looking
@@ -84,7 +84,7 @@ UNCHECKED: dict[Language, str] = {
 
 @dataclass(frozen=True, slots=True)
 class Refused:
-    """The message holds a crisis or a threat, or nobody knows: its answer is thrown away."""
+    """The message holds a crisis or a threat, or nobody knows: it gets no answer."""
 
     because: Literal["crisis", "threat", "unchecked"]
 
@@ -163,7 +163,7 @@ async def _answered(asked: Asked, answerer: Answerer) -> AsyncGenerator[Event | 
         masked = await hide(asked.question, {})
     except Exception as error:
         log.warning("the masking failed: %s", type(error).__name__)
-        yield Failed(after_words=False)
+        yield Refused("unchecked")
         return
     if answerer.guard:
         answerer.guard.watch(masked.text)

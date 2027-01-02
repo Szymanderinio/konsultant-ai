@@ -25,6 +25,7 @@ from konsultant_ai.api.app import create_app
 from konsultant_ai.api.conversations import Started, get_agent
 from konsultant_ai.config import Settings
 from konsultant_ai.corpus.sources import Source
+from konsultant_ai.guardrails import personal
 from tests.fakes import (
     ANSWER,
     CLAIM,
@@ -171,10 +172,18 @@ async def test_a_threat_gets_an_offer_and_then_a_consultant() -> None:
         ("en", "I can't answer right now.", "Shall I connect", "I'm connecting you with a"),
     ],
 )
+@pytest.mark.parametrize("fails", ["masking", "harm"])
 async def test_a_message_that_nobody_checked_gets_the_numbers_to_call(
-    language: Language, sorry: str, ask: str, connects: str
+    fails: str,
+    language: Language,
+    sorry: str,
+    ask: str,
+    connects: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    chat = Chat([says("Słucham.")] * 3, harm=Notices("unchecked"))
+    chat = Chat([says("Słucham.")] * 3, harm=Notices("unchecked" if fails == "harm" else "none"))
+    if fails == "masking":
+        monkeypatch.setattr(personal, "mask", None)
     await chat.start(language=language)
     for name, end in [("offer", ask), ("handed_off", connects)]:
         [(event, data)] = await chat.send(text="Żegnajcie")
